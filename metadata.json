@@ -1,0 +1,6 @@
+{
+  "name": "Petey Plant Care Lab",
+  "description": "Calm botanical testing and validation workbench for the Petey Plant care workflow—simulating 31 deterministic rules, managing independent plants, reviewing species detections, comparing rule versions, and logging real-world field observations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
