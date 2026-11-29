@@ -41,6 +41,7 @@ const VALID_VIEWS: ViewId[] = [
   'lab',
   'garden',
   'species',
+  'botany',
   'states',
   'lens',
   'models',
@@ -89,11 +90,17 @@ interface LabContextValue {
     mode: 'confirmed' | 'corrected' | 'unresolved',
     chosenSpeciesId?: string
   ) => void;
+  bulkResolveDetections: (
+    detectionIds: string[],
+    mode: 'confirmed' | 'corrected' | 'unresolved',
+    chosenSpeciesId?: string
+  ) => { updatedDetections: number; updatedPlants: number };
   evaluations: MlEvaluationRecord[];
   addEvaluation: (
     record: Omit<MlEvaluationRecord, 'id' | 'createdAt'>
   ) => MlEvaluationRecord;
   linkDetectionToEvaluation: (detectionId: string) => void;
+  bulkLinkDetectionsToEvaluation: (detectionIds: string[]) => number;
   cleaningRecords: CleaningRecord[];
   addCleaningRecord: (
     sample: string,
@@ -553,6 +560,133 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [detections, plants, ruleVersion, persistPlants, pushNotice]
   );
 
+  const bulkResolveDetections = useCallback(
+    (
+      detectionIds: string[],
+      mode: 'confirmed' | 'corrected' | 'unresolved',
+      chosenSpeciesId?: string
+    ): { updatedDetections: number; updatedPlants: number } => {
+      const idSet = new Set(detectionIds);
+      if (idSet.size === 0) return { updatedDetections: 0, updatedPlants: 0 };
+
+      const matchedScans = detections.filter((d) => idSet.has(d.id));
+      if (matchedScans.length === 0) return { updatedDetections: 0, updatedPlants: 0 };
+
+      const now = new Date().toISOString();
+
+      if (mode === 'unresolved') {
+        const nextDetections = detections.map((d) =>
+          idSet.has(d.id)
+            ? {
+                ...d,
+                resolution: 'unresolved' as const,
+                resolvedSpeciesId: null,
+                resolvedAt: null,
+                impactSummary: [
+                  'Left unresolved in batch review — the plant’s existing confirmed species and care profile remain untouched.',
+                ],
+              }
+            : d
+        );
+        setDetections(nextDetections);
+        pushNotice(persistKey('scans', nextDetections));
+        return { updatedDetections: matchedScans.length, updatedPlants: 0 };
+      }
+
+      // Process oldest-to-newest so if multiple selected observations target the same plant,
+      // the newest observation determines the final confirmed plant profile while every scan records accurate impact.
+      const plantMap = new Map<string, PlantRecord>(plants.map((p) => [p.id, p]));
+      const touchedPlantIds = new Set<string>();
+      const detectionUpdates = new Map<
+        string,
+        {
+          resolution: 'confirmed' | 'corrected';
+          resolvedSpeciesId: string;
+          resolvedAt: string;
+          impactSummary: string[];
+        }
+      >();
+
+      const orderedScans = [...matchedScans].reverse();
+      for (const scan of orderedScans) {
+        const topCandidate = scan.candidates[0];
+        const finalSpeciesId =
+          mode === 'confirmed'
+            ? topCandidate?.speciesId ?? UNKNOWN_SPECIES_ID
+            : chosenSpeciesId ?? topCandidate?.speciesId ?? UNKNOWN_SPECIES_ID;
+
+        const targetPlant = plantMap.get(scan.plantId);
+        let impactSummary: string[] = [];
+
+        if (targetPlant) {
+          const matchedCand = scan.candidates.find((c) => c.speciesId === finalSpeciesId);
+          const lensConfString =
+            mode === 'confirmed' && matchedCand
+              ? String(matchedCand.confidence)
+              : mode === 'corrected'
+                ? '100'
+                : '';
+
+          const impact = describeSpeciesChangeImpact(
+            targetPlant.input,
+            finalSpeciesId,
+            ruleVersion
+          );
+          impactSummary = [
+            ...impact.summaryPoints,
+            'Previously saved trials retained their original frozen species and inputs.',
+          ];
+
+          plantMap.set(targetPlant.id, {
+            ...targetPlant,
+            speciesId: finalSpeciesId,
+            speciesConfirmed: finalSpeciesId !== UNKNOWN_SPECIES_ID,
+            unresolvedDetectionId:
+              targetPlant.unresolvedDetectionId === scan.id
+                ? null
+                : targetPlant.unresolvedDetectionId,
+            input: {
+              ...targetPlant.input,
+              speciesId: finalSpeciesId,
+              lens: lensConfString,
+              updatedAt: now,
+            },
+            lastSpeciesChange: {
+              ...impact,
+              summaryPoints: impactSummary,
+            },
+          });
+          touchedPlantIds.add(targetPlant.id);
+        }
+
+        detectionUpdates.set(scan.id, {
+          resolution: mode,
+          resolvedSpeciesId: finalSpeciesId,
+          resolvedAt: now,
+          impactSummary,
+        });
+      }
+
+      if (touchedPlantIds.size > 0) {
+        const nextPlants = plants.map((p) => plantMap.get(p.id) ?? p);
+        persistPlants(nextPlants);
+      }
+
+      const nextDetections = detections.map((d) => {
+        const upd = detectionUpdates.get(d.id);
+        return upd ? { ...d, ...upd } : d;
+      });
+      setDetections(nextDetections);
+      pushNotice(persistKey('scans', nextDetections));
+
+      return {
+        updatedDetections: detectionUpdates.size,
+        updatedPlants: touchedPlantIds.size,
+      };
+    },
+    [detections, plants, ruleVersion, persistPlants, pushNotice]
+  );
+
   const addEvaluation = useCallback(
     (record: Omit<MlEvaluationRecord, 'id' | 'createdAt'>): MlEvaluationRecord => {
       const nextItem: MlEvaluationRecord = {
@@ -627,6 +761,89 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigate('models');
     },
     [detections, addEvaluation, cleaningRecords, navigate, pushNotice]
+  );
+
+  const bulkLinkDetectionsToEvaluation = useCallback(
+    (detectionIds: string[]): number => {
+      const idSet = new Set(detectionIds);
+      const targets = detections.filter((d) => idSet.has(d.id) && !d.linkedEvaluationId);
+      if (targets.length === 0) return 0;
+
+      const now = new Date().toISOString();
+      const newEvals: MlEvaluationRecord[] = [];
+      const newCleanItems: CleaningRecord[] = [];
+      const linkedEvalByDetectionId = new Map<string, string>();
+
+      targets.forEach((scan, idx) => {
+        const predicted = getSpeciesById(scan.candidates[0]?.speciesId ?? UNKNOWN_SPECIES_ID);
+        const resolved = scan.resolvedSpeciesId ? getSpeciesById(scan.resolvedSpeciesId) : null;
+        const evalId = `eval-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+
+        newEvals.push({
+          id: evalId,
+          kind: 'annotated',
+          modelRole: 'other',
+          modelVersion: scan.modelVersion || 'manual-lens',
+          checkpointVersion: '',
+          datasetVersion: 'Field Lens batch capture',
+          splitName: 'field-review',
+          classCoverage: resolved
+            ? `${predicted.commonName} -> ${resolved.commonName}`
+            : predicted.commonName,
+          decisionThreshold: '70% confirmation gate',
+          sampleSize: '1',
+          metric: scan.resolution === 'corrected' ? 'Label correction' : 'Detection verification',
+          measuredResult:
+            scan.resolution === 'corrected'
+              ? `Predicted ${predicted.commonName} (${scan.candidates[0]?.confidence ?? 0}%), corrected to ${resolved?.commonName ?? 'Unresolved'}`
+              : scan.resolution === 'confirmed'
+                ? `Confirmed ${predicted.commonName} (${scan.candidates[0]?.confidence ?? 0}%)`
+                : `Unresolved candidate ${predicted.commonName} (${scan.candidates[0]?.confidence ?? 0}%)`,
+          failureExample:
+            scan.resolution === 'corrected'
+              ? `${scan.sampleId}: predicted ${predicted.commonName} instead of ${resolved?.commonName}`
+              : '',
+          linkedDetectionId: scan.id,
+          notes: `Batch-linked from Detection Lens (${scan.sampleId}) for ${scan.plantNameAtCapture}. ${
+            scan.captureContext || 'No capture notes.'
+          }`,
+          createdAt: now,
+        });
+        linkedEvalByDetectionId.set(scan.id, evalId);
+
+        if (scan.resolution === 'corrected') {
+          newCleanItems.push({
+            id: `clean-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+            sample: scan.sampleId,
+            issue: 'Label mismatch',
+            status: 'Corrected',
+            linkedDetectionId: scan.id,
+            note: `Lens predicted ${predicted.commonName}; batch-corrected to ${resolved?.commonName}`,
+            updatedAt: now,
+          });
+        }
+      });
+
+      const nextEvals = [...newEvals, ...evaluations];
+      setEvaluations(nextEvals);
+      pushNotice(persistKey('notes', nextEvals));
+
+      if (newCleanItems.length > 0) {
+        const nextClean = [...newCleanItems, ...cleaningRecords];
+        setCleaningRecords(nextClean);
+        pushNotice(persistKey('records', nextClean));
+      }
+
+      const nextDetections = detections.map((d) => {
+        const linkedId = linkedEvalByDetectionId.get(d.id);
+        return linkedId ? { ...d, linkedEvaluationId: linkedId } : d;
+      });
+      setDetections(nextDetections);
+      pushNotice(persistKey('scans', nextDetections));
+
+      return targets.length;
+    },
+    [detections, evaluations, cleaningRecords, pushNotice]
   );
 
   const addCleaningRecord = useCallback(
@@ -715,9 +932,11 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     detections,
     recordDetection,
     resolveDetection,
+    bulkResolveDetections,
     evaluations,
     addEvaluation,
     linkDetectionToEvaluation,
+    bulkLinkDetectionsToEvaluation,
     cleaningRecords,
     addCleaningRecord,
     updateCleaningDisposition,

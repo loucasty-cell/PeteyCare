@@ -10,6 +10,7 @@ import {
   ListChecks,
   ScanSearch,
   Sliders,
+  Sprout,
 } from 'lucide-react';
 import { LabProvider, useLab } from './store/LabContext';
 import { ViewId } from './types/lab';
@@ -21,6 +22,7 @@ import { WalkthroughModal } from './components/WalkthroughModal';
 import { SimulatorView } from './views/SimulatorView';
 import { GardenView } from './views/GardenView';
 import { SpeciesView } from './views/SpeciesView';
+import { BotanySoilLabView } from './views/BotanySoilLabView';
 import { StatusCatalogView } from './views/StatusCatalogView';
 import { DetectionLensView } from './views/DetectionLensView';
 import { ModelLabView } from './views/ModelLabView';
@@ -45,9 +47,10 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    heading: 'Reference',
+    heading: 'Reference & bioscience',
     items: [
       { id: 'species', label: 'Species Library', icon: BookOpen },
+      { id: 'botany', label: 'Botany & Soil Lab', icon: Sprout },
       { id: 'states', label: 'Status Catalog', icon: ListChecks },
     ],
   },
@@ -66,6 +69,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   lab: 'Care Simulator',
   garden: 'My Garden',
   species: 'Species Library',
+  botany: 'Botany & Soil Lab',
   states: 'Status Catalog',
   lens: 'Detection Lens',
   models: 'Model Lab',
@@ -92,6 +96,8 @@ const LabShell: React.FC = () => {
         return <GardenView />;
       case 'species':
         return <SpeciesView />;
+      case 'botany':
+        return <BotanySoilLabView />;
       case 'states':
         return <StatusCatalogView />;
       case 'lens':

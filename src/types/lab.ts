@@ -2,6 +2,7 @@ export type ViewId =
   | 'lab'
   | 'garden'
   | 'species'
+  | 'botany'
   | 'states'
   | 'lens'
   | 'models'
