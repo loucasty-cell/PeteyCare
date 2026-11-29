@@ -1,8 +1,12 @@
 import {
   AnnotationTask,
+  CarbonMaterialType,
+  DataOrigin,
   DatasetSplit,
   DiseaseSeverity,
   HybridSensorSnapshot,
+  PETEYPLANT_SYMPTOM_KEYS,
+  PeteyPlantSymptomMap,
   QualityIssueTag,
   SubstrateSampleMeta,
   SymptomTag,
@@ -17,6 +21,8 @@ import {
 import {
   DISEASE_LIBRARY,
   getBotanicalProfile,
+  potSizeToHeightCm,
+  potSizeToVolumeL,
   runHybridMultimodalDecision,
 } from '../engine/botanicalScience';
 import { DetectionRecord } from '../types/lab';
@@ -79,7 +85,7 @@ export async function loadAnnotationTasks(): Promise<{
       req.onerror = () => {
         resolve({
           tasks: [],
-          error: 'Could not read annotation dataset from IndexedDB; starting empty in memory.',
+          error: 'Could not read offline cache from IndexedDB; starting empty in memory.',
         });
       };
     });
@@ -89,7 +95,7 @@ export async function loadAnnotationTasks(): Promise<{
       error:
         err instanceof Error
           ? err.message
-          : 'IndexedDB storage unavailable; annotations remain active in memory.',
+          : 'IndexedDB offline cache unavailable; tasks remain active in memory.',
     };
   }
 }
@@ -106,13 +112,13 @@ export async function saveAnnotationTasks(
       tx.oncomplete = () => resolve(null);
       tx.onerror = () =>
         resolve(
-          'IndexedDB could not persist the latest annotation batch. Export a backup JSON before closing.'
+          'IndexedDB could not persist the offline cache. Export a backup JSON before closing.'
         );
     });
   } catch (err) {
     return err instanceof Error
-      ? `IndexedDB save warning: ${err.message}`
-      : 'IndexedDB save failed; annotations remain active in memory.';
+      ? `IndexedDB offline cache warning: ${err.message}`
+      : 'IndexedDB offline cache failed; tasks remain active in memory.';
   }
 }
 
@@ -138,6 +144,14 @@ export function buildTasksFromDetections(
       id: `task-lens-${scan.id}`,
       sampleId: scan.sampleId,
       source: 'lens-import',
+      dataOrigin: isResolved ? 'observed' : 'predicted',
+      plantInstanceId: `plant-${scan.plantId || scan.sampleId}`,
+      clusterId: `cluster-${scan.sampleId}`,
+      humanReviewed: Boolean(isResolved),
+      rightsReview: 'unreviewed',
+      domain: 'indoor',
+      originalPhoto: false,
+      proposalStatus: isResolved ? 'approved' : 'pending_human_approval',
       captureContext:
         scan.captureContext || `Imported from Detection Lens (${scan.plantNameAtCapture})`,
       split: 'unassigned',
@@ -171,7 +185,7 @@ export function buildTasksFromDetections(
 
 /**
  * Deterministic seeded PRNG (Mulberry32) so synthetic fixture batches are reproducible
- * and clearly labeled as 'fixture-batch'.
+ * and explicitly tagged as dataOrigin='synthetic' (strictly blocked from Gold PeteyPlant releases).
  */
 function mulberry32(seed: number) {
   return function () {
@@ -192,12 +206,12 @@ function stableHash(str: string): number {
 }
 
 const CONTEXT_POOL = [
-  'North window diffused morning light, 45° top angle',
-  'Warm evening indoor lamp, close foliage crop',
-  'South sill bright indirect light, full pot frame',
-  'Overcast afternoon conservatory shelf, side silhouette',
-  'Low-light bookshelf corner, slight hand blur',
-  'Terracotta pot top-down soil and lower leaf view',
+  'Synthetic fixture — north window diffused morning light, 45° top angle',
+  'Synthetic fixture — warm evening indoor lamp, close foliage crop',
+  'Synthetic fixture — south sill bright indirect light, full pot frame',
+  'Synthetic fixture — overcast afternoon shelf, side silhouette',
+  'Synthetic fixture — low-light corner, slight blur simulation',
+  'Synthetic fixture — terracotta pot top-down soil and lower leaf view',
 ];
 
 const CONFUSION_PAIRS: Record<string, string> = {
@@ -212,8 +226,9 @@ const CONFUSION_PAIRS: Record<string, string> = {
 };
 
 /**
- * Generates a clearly labeled synthetic fixture batch (e.g., 120, 500, or 2500 rows)
- * to benchmark virtualized big-data annotation, analytics, confusion matrices, and training exports.
+ * Generates a clearly labeled synthetic fixture batch (dataOrigin: 'synthetic', humanReviewed: false)
+ * strictly for UI virtualization benchmarks, workflow testing, and explicitly labeled distillation experiments.
+ * Hard-blocked from PeteyPlant Gold release manifests.
  */
 export function generateFixtureDatasetBatch(
   count: number,
@@ -223,7 +238,6 @@ export function generateFixtureDatasetBatch(
   const tasks: AnnotationTask[] = [];
   const baseTime = Date.now() - count * 45_000;
 
-  // Slightly realistic imbalanced species weights so analytics class-imbalance alerts work meaningfully
   const weights = [0.2, 0.18, 0.16, 0.12, 0.1, 0.09, 0.08, 0.07];
   const pickSpecies = () => {
     const r = rand();
@@ -259,7 +273,15 @@ export function generateFixtureDatasetBatch(
             ? 'val'
             : 'test';
 
-    const symptomPool: SymptomTag[] = ['Healthy', 'Wilting', 'Yellowing', 'Brown tips', 'Leaf scorch', 'Pests', 'Root rot cue'];
+    const symptomPool: SymptomTag[] = [
+      'Healthy',
+      'Wilting',
+      'Yellowing',
+      'Brown tips',
+      'Leaf scorch',
+      'Pests',
+      'Root rot cue',
+    ];
     const symRoll = rand();
     const symptomTags: SymptomTag[] =
       symRoll < 0.62
@@ -268,7 +290,8 @@ export function generateFixtureDatasetBatch(
 
     const botany = getBotanicalProfile(trueSp);
     const hasDisease = symRoll >= 0.62 && rand() < 0.72;
-    const diseasePool = botany.commonDiseaseIds.length > 0 ? botany.commonDiseaseIds : ['root-rot-pythium'];
+    const diseasePool =
+      botany.commonDiseaseIds.length > 0 ? botany.commonDiseaseIds : ['root-rot-pythium'];
     const trueDisease = hasDisease
       ? diseasePool[Math.floor(rand() * diseasePool.length)]
       : 'healthy';
@@ -293,10 +316,21 @@ export function generateFixtureDatasetBatch(
           ? 'chunky-aroid'
           : 'moisture-aerated';
 
+    const carbonRoll = rand();
+    const carbonMaterial: CarbonMaterialType =
+      carbonRoll < 0.48
+        ? 'none'
+        : carbonRoll < 0.72
+          ? 'biochar_amended'
+          : carbonRoll < 0.88
+            ? 'horticultural_charcoal'
+            : 'activated_carbon';
+
     const substrateMeta: SubstrateSampleMeta = {
       soilMixType: rand() < 0.74 ? idealMix : 'standard-peat',
-      hasStoneLayer: rand() < 0.78,
-      hasCarbonLayer: rand() < 0.72,
+      hasStoneLayer: rand() < 0.28, // Minority still have bottom gravel (useful for perched-water audit tests)
+      hasCarbonLayer: carbonMaterial !== 'none',
+      carbonMaterial,
       hasDrainageHole: rand() < 0.88,
     };
 
@@ -315,14 +349,22 @@ export function generateFixtureDatasetBatch(
               ? 'spots'
               : 'healthy';
 
+    const potSize: HybridSensorSnapshot['potSize'] =
+      rand() < 0.25 ? 'small' : rand() < 0.78 ? 'medium' : 'large';
+
     const sensorSnapshot: HybridSensorSnapshot = {
       moisture,
+      rawMoistureIndexPct: moisture,
+      volumetricWaterContentPct: null,
       temp: Math.round(17 + rand() * 11),
       humidity: Math.round(30 + rand() * 45),
-      potSize: rand() < 0.25 ? 'small' : rand() < 0.78 ? 'medium' : 'large',
+      potSize,
+      potVolumeL: potSizeToVolumeL(potSize),
+      potHeightCm: potSizeToHeightCm(potSize),
       light: rand() < 0.25 ? 'low' : rand() < 0.72 ? 'medium' : 'bright',
       leafState,
       hoursSinceWatered: Math.round(12 + rand() * 220),
+      measurementOrigin: 'synthetic',
     };
 
     const qualityIssue: QualityIssueTag =
@@ -344,7 +386,7 @@ export function generateFixtureDatasetBatch(
               y: 0.1,
               width: 0.6,
               height: 0.54,
-              source: 'human',
+              source: 'pre-annotation',
             },
             {
               id: `box-${seedOffset}-${i}-2`,
@@ -353,28 +395,39 @@ export function generateFixtureDatasetBatch(
               y: 0.63,
               width: 0.32,
               height: 0.26,
-              source: 'human',
+              source: 'pre-annotation',
             },
             ...(hasDisease
               ? [
                   {
                     id: `box-${seedOffset}-${i}-3`,
-                    label: (trueDisease === 'root-rot-pythium' ? 'Root zone' : 'Disease lesion') as AnnotationTask['boxes'][number]['label'],
+                    label: (trueDisease === 'root-rot-pythium'
+                      ? 'Root zone'
+                      : 'Disease lesion') as AnnotationTask['boxes'][number]['label'],
                     x: 0.36,
                     y: trueDisease === 'root-rot-pythium' ? 0.66 : 0.24,
                     width: 0.24,
                     height: 0.2,
-                    source: 'human' as const,
+                    source: 'pre-annotation' as const,
                   },
                 ]
               : []),
           ]
         : [];
 
+    const sampleId = `petey-fx-${String(seedOffset).padStart(2, '0')}-${String(i + 1).padStart(5, '0')}`;
     tasks.push({
       id: `fx-${seedOffset}-${i + 1}`,
-      sampleId: `petey-fx-${String(seedOffset).padStart(2, '0')}-${String(i + 1).padStart(5, '0')}`,
+      sampleId,
       source: 'fixture-batch',
+      dataOrigin: 'synthetic',
+      plantInstanceId: `syn-plant-${seedOffset}-${i + 1}`,
+      clusterId: `syn-cluster-${seedOffset}-${i + 1}`,
+      humanReviewed: false,
+      rightsReview: 'unreviewed',
+      domain: 'indoor',
+      originalPhoto: false,
+      proposalStatus: 'none',
       captureContext: CONTEXT_POOL[i % CONTEXT_POOL.length],
       split,
       status,
@@ -388,8 +441,7 @@ export function generateFixtureDatasetBatch(
         predictedDiseaseId: predictedDisease,
         diseaseConfidence: Math.round((64 + rand() * 34) * 10) / 10,
       },
-      groundTruthSpeciesId:
-        status === 'labeled' || status === 'review' ? trueSp : null,
+      groundTruthSpeciesId: status === 'labeled' || status === 'review' ? trueSp : null,
       diseaseLabel: status === 'labeled' || status === 'review' ? trueDisease : undefined,
       diseaseSeverity: status === 'labeled' || status === 'review' ? diseaseSeverity : 'none',
       substrateMeta,
@@ -398,8 +450,8 @@ export function generateFixtureDatasetBatch(
       boxes,
       annotatorNote:
         qualityIssue === 'Label mismatch'
-          ? 'Synthetic fixture example showing baseline vision confusion on angled leaf geometry.'
-          : '',
+          ? 'Synthetic fixture row (excluded from PeteyPlant Gold release) illustrating visual confusion.'
+          : 'Synthetic benchmark fixture — excluded from biological ground truth.',
       createdAt,
       annotatedAt: status === 'labeled' ? createdAt : null,
       annotationDurationMs: status === 'labeled' ? Math.round(2800 + rand() * 8200) : undefined,
@@ -411,9 +463,8 @@ export function generateFixtureDatasetBatch(
 }
 
 /**
- * Deterministic stratified Train / Val / Test split grouped by sampleId
- * to guarantee zero data leakage across splits while preserving class balance
- * and avoiding chronological order bias via deterministic sampleId hashing.
+ * Deterministic grouped stratified Train / Val / Test split keyed by plantInstanceId / clusterId / sampleId
+ * to guarantee zero cross-split leakage across physical plant instances and duplicate clusters.
  */
 export function applyStratifiedSplit(
   tasks: AnnotationTask[],
@@ -421,30 +472,33 @@ export function applyStratifiedSplit(
   valRatio = 0.15
 ): { updated: AnnotationTask[]; splitCounts: Record<DatasetSplit, number> } {
   const byClass = new Map<string, string[]>();
-  const sampleSplitMap = new Map<string, DatasetSplit>();
+  const groupSplitMap = new Map<string, DatasetSplit>();
+
+  const getGroupKey = (t: AnnotationTask): string =>
+    (t.plantInstanceId?.trim() || t.clusterId?.trim() || t.sampleId).toLowerCase();
 
   for (const t of tasks) {
     if (t.status !== 'labeled' || !t.groundTruthSpeciesId) continue;
-    if (sampleSplitMap.has(t.sampleId)) continue;
-    const key = t.groundTruthSpeciesId;
-    const arr = byClass.get(key) ?? [];
-    arr.push(t.sampleId);
-    byClass.set(key, arr);
-    sampleSplitMap.set(t.sampleId, 'unassigned');
+    const gKey = getGroupKey(t);
+    if (groupSplitMap.has(gKey)) continue;
+    const spKey = t.groundTruthSpeciesId;
+    const arr = byClass.get(spKey) ?? [];
+    arr.push(gKey);
+    byClass.set(spKey, arr);
+    groupSplitMap.set(gKey, 'unassigned');
   }
 
-  for (const [, sampleIds] of byClass.entries()) {
-    // Sort deterministically by FNV-1a hash of sampleId so temporal ordering never skews val/test
-    sampleIds.sort((a, b) => stableHash(a) - stableHash(b));
-    const total = sampleIds.length;
+  for (const [, groupKeys] of byClass.entries()) {
+    groupKeys.sort((a, b) => stableHash(a) - stableHash(b));
+    const total = groupKeys.length;
     const trainEnd = Math.max(1, Math.round(total * trainRatio));
     const valCount =
       total >= 3 ? Math.max(1, Math.round(total * valRatio)) : Math.round(total * valRatio);
     const valEnd = Math.min(total, trainEnd + valCount);
-    sampleIds.forEach((sid, idx) => {
-      if (idx < trainEnd) sampleSplitMap.set(sid, 'train');
-      else if (idx < valEnd) sampleSplitMap.set(sid, 'val');
-      else sampleSplitMap.set(sid, 'test');
+    groupKeys.forEach((gk, idx) => {
+      if (idx < trainEnd) groupSplitMap.set(gk, 'train');
+      else if (idx < valEnd) groupSplitMap.set(gk, 'val');
+      else groupSplitMap.set(gk, 'test');
     });
   }
 
@@ -456,7 +510,10 @@ export function applyStratifiedSplit(
   };
 
   const updated = tasks.map((t) => {
-    const assigned = sampleSplitMap.get(t.sampleId) ?? 'unassigned';
+    const assigned =
+      t.status === 'labeled' && t.groundTruthSpeciesId
+        ? groupSplitMap.get(getGroupKey(t)) ?? 'unassigned'
+        : 'unassigned';
     splitCounts[assigned]++;
     return { ...t, split: assigned };
   });
@@ -554,7 +611,10 @@ const VALID_STATUSES = new Set<TaskStatus>([
 function parseYoloBoxesString(raw: unknown, idx: number): AnnotationTask['boxes'] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   const boxes: AnnotationTask['boxes'] = [];
-  const parts = raw.split('|').map((p) => p.trim()).filter(Boolean);
+  const parts = raw
+    .split('|')
+    .map((p) => p.trim())
+    .filter(Boolean);
   parts.forEach((part, bIdx) => {
     const colonIdx = part.lastIndexOf(':');
     if (colonIdx <= 0) return;
@@ -582,8 +642,7 @@ function parseYoloBoxesString(raw: unknown, idx: number): AnnotationTask['boxes'
 }
 
 /**
- * Parse uploaded Label Studio JSON, flat JSON, JSONL, or RFC-4180 CSV (including exported YOLO manifests)
- * into AnnotationTask records without losing labels, boxes, symptoms, or splits.
+ * Parse uploaded Label Studio JSON, flat JSON, JSONL, or RFC-4180 CSV into AnnotationTask records.
  */
 export function parseImportedDatasetText(
   filename: string,
@@ -596,7 +655,6 @@ export function parseImportedDatasetText(
   const batchStamp = Date.now();
 
   const normalizeRecord = (raw: Record<string, unknown>, idx: number): AnnotationTask => {
-    // Support Label Studio export envelope ({ data: {...}, predictions: [...], annotations: [...] })
     const lsData =
       raw.data && typeof raw.data === 'object' ? (raw.data as Record<string, unknown>) : null;
     const lsPred =
@@ -641,7 +699,9 @@ export function parseImportedDatasetText(
           );
         } else if (item.type === 'rectanglelabels') {
           const labels = Array.isArray(val.rectanglelabels) ? val.rectanglelabels : [];
-          const labelName = String(labels[0] ?? 'Foliage') as AnnotationTask['boxes'][number]['label'];
+          const labelName = String(
+            labels[0] ?? 'Foliage'
+          ) as AnnotationTask['boxes'][number]['label'];
           const x = Number(val.x ?? 0) / 100;
           const y = Number(val.y ?? 0) / 100;
           const w = Number(val.width ?? 0) / 100;
@@ -676,6 +736,7 @@ export function parseImportedDatasetText(
       raw.groundTruthSpeciesId ??
       raw.ground_truth_species ??
       raw.ground_truth ??
+      raw.species_id ??
       raw.label ??
       raw.species;
     const confRaw =
@@ -733,10 +794,41 @@ export function parseImportedDatasetText(
     const validDiseaseIds = new Set(['healthy', ...DISEASE_LIBRARY.map((d) => d.id)]);
     const diseaseLabel = validDiseaseIds.has(rawDisease) ? rawDisease : undefined;
 
+    const rawOrigin = String(raw.dataOrigin ?? raw.data_origin ?? '').toLowerCase() as DataOrigin;
+    const validOrigins = new Set<DataOrigin>([
+      'measured',
+      'observed',
+      'literature_supported',
+      'inferred',
+      'predicted',
+      'synthetic',
+      'unknown',
+    ]);
+    const dataOrigin: DataOrigin = validOrigins.has(rawOrigin) ? rawOrigin : 'observed';
+
     return {
       id: `imp-${batchStamp}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
       sampleId,
       source: 'file-import',
+      dataOrigin,
+      plantInstanceId: String(raw.plant_instance_id ?? raw.plantInstanceId ?? '').trim() || undefined,
+      clusterId: String(raw.cluster_id ?? raw.clusterId ?? '').trim() || undefined,
+      humanReviewed: Boolean(raw.human_reviewed ?? raw.humanReviewed ?? false),
+      rightsReview:
+        raw.rights_review === 'approved' || raw.rightsReview === 'approved'
+          ? 'approved'
+          : raw.rights_review === 'rejected' || raw.rightsReview === 'rejected'
+            ? 'rejected'
+            : 'unreviewed',
+      domain:
+        raw.domain === 'indoor' || raw.domain === 'outdoor'
+          ? raw.domain
+          : 'unknown',
+      originalPhoto: Boolean(raw.original ?? raw.originalPhoto ?? false),
+      sourceUrl: String(raw.source_url ?? raw.sourceUrl ?? '').trim() || undefined,
+      creator: String(raw.creator ?? '').trim() || undefined,
+      license: String(raw.license ?? '').trim() || undefined,
+      proposalStatus: 'none',
       captureContext: String(
         lsData?.capture_context ?? raw.captureContext ?? raw.context ?? `Imported from ${filename}`
       ),
@@ -816,6 +908,416 @@ export function parseImportedDatasetText(
 }
 
 /**
+ * PeteyPlant Downstream Export Contract (Phase 6 — exact parity with PeteyPlant/backend/lens_pipeline/manifest.py @ 8ec780c)
+ */
+export const PETEYPLANT_TAXONOMY_VERSION = 'petey-lens-1';
+
+export function mapSpeciesToPeteyPlantKey(speciesId: string | null | undefined): string {
+  if (!speciesId || speciesId === UNKNOWN_SPECIES_ID) return '__unknown__';
+  const profile = getBotanicalProfile(speciesId);
+  return profile.peteyPlantTaxonKey || '__unknown__';
+}
+
+export function mapSymptomsToPeteyPlantTernary(tags: SymptomTag[]): PeteyPlantSymptomMap {
+  const has = (tag: SymptomTag) => tags.includes(tag);
+  const chlorosis = has('Yellowing');
+  const necrosis = has('Brown tips') || has('Leaf scorch');
+  const spotsRot = has('Root rot cue');
+  const wilting = has('Wilting');
+  const pests = has('Pests');
+  const anySymptom = chlorosis || necrosis || spotsRot || wilting || pests;
+  const explicitlyHealthy = has('Healthy') && !anySymptom;
+
+  return {
+    healthy: anySymptom ? 0 : explicitlyHealthy ? 1 : -1,
+    chlorosis_yellowing: chlorosis ? 1 : explicitlyHealthy ? 0 : -1,
+    necrosis_brown_tips_edges: necrosis ? 1 : explicitlyHealthy ? 0 : -1,
+    spots_lesions_rot: spotsRot ? 1 : explicitlyHealthy ? 0 : -1,
+    wilting_turgor_loss: wilting ? 1 : explicitlyHealthy ? 0 : -1,
+    pest_damage_signs: pests ? 1 : explicitlyHealthy ? 0 : -1,
+    etiolation_light_stress: explicitlyHealthy ? 0 : -1,
+    mechanical_or_senescence: explicitlyHealthy ? 0 : -1,
+  };
+}
+
+export interface PeteyPlantManifestAuditResult {
+  ok: boolean;
+  releaseBlocked: boolean;
+  taxonomyVersion: string;
+  totalInspected: number;
+  eligibleCount: number;
+  blockedCount: number;
+  syntheticExcludedCount: number;
+  splitCounts: { train: number; val: number; test: number };
+  leakagePlantInstances: string[];
+  leakageClusters: string[];
+  blockers: string[];
+  eligibleRows: Array<Record<string, unknown>>;
+}
+
+export function auditPeteyPlantManifest(
+  tasks: AnnotationTask[]
+): PeteyPlantManifestAuditResult {
+  const blockers: string[] = [];
+  let syntheticExcludedCount = 0;
+  let blockedCount = 0;
+
+  const missingRights: string[] = [];
+  const missingAttribution: string[] = [];
+  const missingOriginal: string[] = [];
+  const missingGroupingIds: string[] = [];
+  const unreviewedEvalRows: string[] = [];
+  const nonIndoorEvalRows: string[] = [];
+  const unassignedOrUnlabeled: string[] = [];
+  const pendingProposals: string[] = [];
+
+  const plantSplits = new Map<string, Set<string>>();
+  const clusterSplits = new Map<string, Set<string>>();
+  const splitCounts = { train: 0, val: 0, test: 0 };
+  const eligibleRows: Array<Record<string, unknown>> = [];
+
+  for (const t of tasks) {
+    if (t.source === 'fixture-batch' || t.dataOrigin === 'synthetic') {
+      syntheticExcludedCount++;
+      blockedCount++;
+      continue;
+    }
+
+    if (t.proposalStatus === 'pending_human_approval') {
+      pendingProposals.push(t.sampleId);
+      blockedCount++;
+      continue;
+    }
+
+    if (t.status !== 'labeled' || !t.groundTruthSpeciesId || t.split === 'unassigned') {
+      unassignedOrUnlabeled.push(t.sampleId);
+      blockedCount++;
+      continue;
+    }
+
+    let rowFailed = false;
+    if (t.rightsReview !== 'approved') {
+      missingRights.push(t.sampleId);
+      rowFailed = true;
+    }
+    if (!t.sourceUrl?.trim() || !t.creator?.trim() || !t.license?.trim()) {
+      missingAttribution.push(t.sampleId);
+      rowFailed = true;
+    }
+    if (!t.originalPhoto) {
+      missingOriginal.push(t.sampleId);
+      rowFailed = true;
+    }
+    if (!t.plantInstanceId?.trim() || !t.clusterId?.trim()) {
+      missingGroupingIds.push(t.sampleId);
+      rowFailed = true;
+    }
+    if ((t.split === 'val' || t.split === 'test') && !t.humanReviewed) {
+      unreviewedEvalRows.push(t.sampleId);
+      rowFailed = true;
+    }
+    if ((t.split === 'val' || t.split === 'test') && t.domain !== 'indoor') {
+      nonIndoorEvalRows.push(t.sampleId);
+      rowFailed = true;
+    }
+
+    if (rowFailed) {
+      blockedCount++;
+      continue;
+    }
+
+    const plantId = t.plantInstanceId!.trim();
+    const clusterId = t.clusterId!.trim();
+    const pSet = plantSplits.get(plantId) ?? new Set<string>();
+    pSet.add(t.split);
+    plantSplits.set(plantId, pSet);
+
+    const cSet = clusterSplits.get(clusterId) ?? new Set<string>();
+    cSet.add(t.split);
+    clusterSplits.set(clusterId, cSet);
+
+    splitCounts[t.split]++;
+    const symptoms = mapSymptomsToPeteyPlantTernary(t.symptomTags);
+    eligibleRows.push({
+      id: t.sampleId,
+      path: t.imageFileName?.trim() || `${t.sampleId}.jpg`,
+      source_url: t.sourceUrl!.trim(),
+      creator: t.creator!.trim(),
+      license: t.license!.trim(),
+      rights_review: 'approved',
+      source_id: t.source,
+      plant_instance_id: plantId,
+      cluster_id: clusterId,
+      split: t.split,
+      species_id: mapSpeciesToPeteyPlantKey(t.groundTruthSpeciesId),
+      domain: t.domain ?? 'unknown',
+      original: true,
+      human_reviewed: Boolean(t.humanReviewed),
+      symptoms,
+    });
+  }
+
+  const leakagePlantInstances: string[] = [];
+  for (const [pid, splits] of plantSplits.entries()) {
+    if (splits.size > 1) leakagePlantInstances.push(pid);
+  }
+  const leakageClusters: string[] = [];
+  for (const [cid, splits] of clusterSplits.entries()) {
+    if (splits.size > 1) leakageClusters.push(cid);
+  }
+
+  if (syntheticExcludedCount > 0) {
+    blockers.push(
+      `${syntheticExcludedCount} synthetic fixture rows hard-blocked (synthetic data cannot enter PeteyPlant Gold manifests).`
+    );
+  }
+  if (pendingProposals.length > 0) {
+    blockers.push(
+      `${pendingProposals.length} agent-proposed tasks awaiting mandatory human adjudication.`
+    );
+  }
+  if (missingRights.length > 0) {
+    blockers.push(
+      `${missingRights.length} real records lack rights_review="approved".`
+    );
+  }
+  if (missingAttribution.length > 0) {
+    blockers.push(
+      `${missingAttribution.length} real records lack required attribution (source_url, creator, license).`
+    );
+  }
+  if (missingOriginal.length > 0) {
+    blockers.push(
+      `${missingOriginal.length} real records are not verified original photographs (original=true required).`
+    );
+  }
+  if (missingGroupingIds.length > 0) {
+    blockers.push(
+      `${missingGroupingIds.length} real records lack plant_instance_id or cluster_id for grouped leakage checks.`
+    );
+  }
+  if (unreviewedEvalRows.length > 0) {
+    blockers.push(
+      `${unreviewedEvalRows.length} val/test rows lack human_reviewed=true.`
+    );
+  }
+  if (nonIndoorEvalRows.length > 0) {
+    blockers.push(
+      `${nonIndoorEvalRows.length} val/test rows do not have domain="indoor".`
+    );
+  }
+  if (leakagePlantInstances.length > 0) {
+    blockers.push(
+      `Cross-split plant_instance_id leakage detected on ${leakagePlantInstances.length} physical plants (${leakagePlantInstances.slice(0, 5).join(', ')}).`
+    );
+  }
+  if (leakageClusters.length > 0) {
+    blockers.push(
+      `Cross-split cluster_id duplicate leakage detected on ${leakageClusters.length} clusters (${leakageClusters.slice(0, 5).join(', ')}).`
+    );
+  }
+  if (eligibleRows.length === 0) {
+    blockers.push(
+      'Zero PeteyPlant-eligible real indoor records exist. Collect rights-approved, human-reviewed original photographs across train/val/test.'
+    );
+  } else {
+    if (splitCounts.train === 0) blockers.push('Missing eligible rows in train split.');
+    if (splitCounts.val === 0) blockers.push('Missing eligible indoor human-reviewed rows in val split.');
+    if (splitCounts.test === 0) blockers.push('Missing eligible indoor human-reviewed rows in test split.');
+  }
+
+  // Ensure every row satisfies the exact 8 ternary PeteyPlant SYMPTOMS keys without healthy==1 conflict
+  for (const row of eligibleRows) {
+    const syms = row.symptoms as PeteyPlantSymptomMap;
+    const keysOk = PETEYPLANT_SYMPTOM_KEYS.every((k) => k in syms);
+    const conflict =
+      syms.healthy === 1 &&
+      PETEYPLANT_SYMPTOM_KEYS.some((k) => k !== 'healthy' && syms[k] === 1);
+    if (!keysOk || conflict) {
+      blockers.push(`Symptom schema conflict on row ${String(row.id)}.`);
+      break;
+    }
+  }
+
+  const ok =
+    eligibleRows.length > 0 &&
+    splitCounts.train > 0 &&
+    splitCounts.val > 0 &&
+    splitCounts.test > 0 &&
+    leakagePlantInstances.length === 0 &&
+    leakageClusters.length === 0 &&
+    missingRights.length === 0 &&
+    missingAttribution.length === 0 &&
+    missingOriginal.length === 0 &&
+    missingGroupingIds.length === 0 &&
+    unreviewedEvalRows.length === 0 &&
+    nonIndoorEvalRows.length === 0 &&
+    pendingProposals.length === 0;
+
+  return {
+    ok,
+    releaseBlocked: !ok,
+    taxonomyVersion: PETEYPLANT_TAXONOMY_VERSION,
+    totalInspected: tasks.length,
+    eligibleCount: eligibleRows.length,
+    blockedCount,
+    syntheticExcludedCount,
+    splitCounts,
+    leakagePlantInstances,
+    leakageClusters,
+    blockers,
+    eligibleRows,
+  };
+}
+
+export function buildPeteyPlantManifestJsonl(tasks: AnnotationTask[]): {
+  audit: PeteyPlantManifestAuditResult;
+  jsonl: string;
+} {
+  const audit = auditPeteyPlantManifest(tasks);
+  const jsonl = audit.eligibleRows.map((row) => JSON.stringify(row)).join('\n');
+  return { audit, jsonl };
+}
+
+/**
+ * Configurable Data Quality Intelligence Scanner (Section 09)
+ * Classifies findings into blocking, review_required, and informational queues.
+ */
+export interface QualityFinding {
+  id: string;
+  sampleId: string;
+  ruleCode: string;
+  severity: 'blocking' | 'review_required' | 'informational';
+  summary: string;
+}
+
+export function runDataQualityAudit(tasks: AnnotationTask[]): {
+  blockingCount: number;
+  reviewRequiredCount: number;
+  informationalCount: number;
+  findings: QualityFinding[];
+} {
+  const findings: QualityFinding[] = [];
+  const plantSplits = new Map<string, Set<string>>();
+  const validSpeciesIds = new Set(ALL_SPECIES_WITH_UNKNOWN.map((s) => s.id));
+
+  for (const t of tasks) {
+    if (t.plantInstanceId && t.split !== 'unassigned') {
+      const s = plantSplits.get(t.plantInstanceId) ?? new Set<string>();
+      s.add(t.split);
+      plantSplits.set(t.plantInstanceId, s);
+    }
+
+    if (t.dataOrigin === 'synthetic' || t.source === 'fixture-batch') {
+      findings.push({
+        id: `dq-syn-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-SYNTHETIC-CONTAMINATION',
+        severity: 'blocking',
+        summary: 'Synthetic fixture record — strictly blocked from Gold PeteyPlant release manifests.',
+      });
+    }
+
+    if (t.groundTruthSpeciesId && !validSpeciesIds.has(t.groundTruthSpeciesId)) {
+      findings.push({
+        id: `dq-tax-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-INVALID-TAXONOMY',
+        severity: 'blocking',
+        summary: `Species ID "${t.groundTruthSpeciesId}" is not in the canonical taxonomy registry.`,
+      });
+    }
+
+    if (t.proposalStatus === 'pending_human_approval') {
+      findings.push({
+        id: `dq-prop-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-UNREVIEWED-AI-PROPOSAL',
+        severity: 'review_required',
+        summary: `Agent proposal (${t.proposedSpeciesId ?? 'unassigned'}) awaits human adjudication.`,
+      });
+    }
+
+    if (t.source !== 'fixture-batch' && t.rightsReview !== 'approved') {
+      findings.push({
+        id: `dq-rights-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-MISSING-USAGE-RIGHTS',
+        severity: 'blocking',
+        summary: 'Real specimen record lacks verified rights_review="approved" and source attribution.',
+      });
+    }
+
+    if (
+      t.sensorSnapshot &&
+      t.sensorSnapshot.volumetricWaterContentPct == null
+    ) {
+      findings.push({
+        id: `dq-cal-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-UNCALIBRATED-MOISTURE',
+        severity: 'informational',
+        summary: 'Moisture reading is an uncalibrated raw probe index (%) — gravimetric VWC calibration pending (RT-01).',
+      });
+    }
+
+    if (
+      t.groundTruthSpeciesId &&
+      t.preAnnotation &&
+      t.groundTruthSpeciesId !== t.preAnnotation.speciesId
+    ) {
+      findings.push({
+        id: `dq-dis-${t.id}`,
+        sampleId: t.sampleId,
+        ruleCode: 'DQ-SPECIES-DISAGREEMENT',
+        severity: 'review_required',
+        summary: `Label disagreement: model predicted ${t.preAnnotation.speciesId} (${t.preAnnotation.confidence}%) vs. assigned ${t.groundTruthSpeciesId}.`,
+      });
+    }
+
+    for (const box of t.boxes) {
+      if (box.width <= 0 || box.height <= 0 || box.x < 0 || box.y < 0 || box.x + box.width > 1.01 || box.y + box.height > 1.01) {
+        findings.push({
+          id: `dq-box-${t.id}-${box.id}`,
+          sampleId: t.sampleId,
+          ruleCode: 'DQ-INVALID-BBOX',
+          severity: 'blocking',
+          summary: `Normalized bounding box (${box.label}) falls outside [0, 1] image bounds.`,
+        });
+      }
+    }
+  }
+
+  for (const [plantId, splits] of plantSplits.entries()) {
+    if (splits.size > 1) {
+      findings.push({
+        id: `dq-leak-${plantId}`,
+        sampleId: plantId,
+        ruleCode: 'DQ-CROSS-SPLIT-LEAKAGE',
+        severity: 'blocking',
+        summary: `Physical plant instance "${plantId}" appears across multiple splits (${Array.from(splits).join(', ')}).`,
+      });
+    }
+  }
+
+  let blockingCount = 0;
+  let reviewRequiredCount = 0;
+  let informationalCount = 0;
+  for (const f of findings) {
+    if (f.severity === 'blocking') blockingCount++;
+    else if (f.severity === 'review_required') reviewRequiredCount++;
+    else informationalCount++;
+  }
+
+  return {
+    blockingCount,
+    reviewRequiredCount,
+    informationalCount,
+    findings: findings.slice(0, 500),
+  };
+}
+
+/**
  * Exporters for real ML workflows: Label Studio JSON, COCO JSON, and YOLO/CSV Manifest.
  */
 export function buildLabelStudioExport(tasks: AnnotationTask[]) {
@@ -824,6 +1326,12 @@ export function buildLabelStudioExport(tasks: AnnotationTask[]) {
     inner_id: t.id,
     data: {
       sample_id: t.sampleId,
+      data_origin: t.dataOrigin ?? (t.source === 'fixture-batch' ? 'synthetic' : 'observed'),
+      plant_instance_id: t.plantInstanceId ?? null,
+      cluster_id: t.clusterId ?? null,
+      human_reviewed: Boolean(t.humanReviewed),
+      rights_review: t.rightsReview ?? 'unreviewed',
+      domain: t.domain ?? 'unknown',
       capture_context: t.captureContext,
       split: t.split,
       source: t.source,
@@ -888,12 +1396,14 @@ export function buildCocoExport(tasks: AnnotationTask[]) {
     ...SPECIES_REGISTRY.map((s, idx) => ({
       id: idx + 1,
       name: s.id,
+      peteyplant_taxon_key: getBotanicalProfile(s.id).peteyPlantTaxonKey,
       supercategory: 'houseplant',
       display_name: s.commonName,
     })),
     {
       id: SPECIES_REGISTRY.length + 1,
       name: UNKNOWN_SPECIES_ID,
+      peteyplant_taxon_key: '__unknown__',
       supercategory: 'houseplant',
       display_name: 'Unknown species',
     },
@@ -910,11 +1420,13 @@ export function buildCocoExport(tasks: AnnotationTask[]) {
     const height = 340;
     images.push({
       id: imgId,
-      file_name: `${t.sampleId}.jpg`,
+      file_name: t.imageFileName ?? `${t.sampleId}.jpg`,
       width,
       height,
       split: t.split,
       source: t.source,
+      data_origin: t.dataOrigin ?? (t.source === 'fixture-batch' ? 'synthetic' : 'observed'),
+      human_reviewed: Boolean(t.humanReviewed),
     });
     if (t.status === 'labeled' && t.groundTruthSpeciesId) {
       const catId = catIdBySpecies.get(t.groundTruthSpeciesId) ?? categories.length;
@@ -950,7 +1462,7 @@ export function buildCocoExport(tasks: AnnotationTask[]) {
 
   return {
     info: {
-      description: 'Petey Plant Care Lab — COCO Training Export',
+      description: 'PeteyCare Lab — COCO Vision Export (check data_origin before training)',
       date_created: new Date().toISOString(),
     },
     categories,
@@ -962,6 +1474,11 @@ export function buildCocoExport(tasks: AnnotationTask[]) {
 export function buildYoloCsvExport(tasks: AnnotationTask[]): string {
   const header = [
     'sample_id',
+    'data_origin',
+    'human_reviewed',
+    'rights_review',
+    'plant_instance_id',
+    'cluster_id',
     'split',
     'status',
     'source',
@@ -969,8 +1486,8 @@ export function buildYoloCsvExport(tasks: AnnotationTask[]): string {
     'predicted_species',
     'confidence_pct',
     'disease_label',
-    'stone_layer',
-    'carbon_layer',
+    'bottom_stone_layer',
+    'carbon_material',
     'symptom_tags',
     'quality_issue',
     'yolo_boxes_cx_cy_w_h',
@@ -989,6 +1506,11 @@ export function buildYoloCsvExport(tasks: AnnotationTask[]): string {
 
     const cols = [
       t.sampleId,
+      t.dataOrigin ?? (t.source === 'fixture-batch' ? 'synthetic' : 'observed'),
+      String(Boolean(t.humanReviewed)),
+      t.rightsReview ?? 'unreviewed',
+      t.plantInstanceId ?? '',
+      t.clusterId ?? '',
       t.split,
       t.status,
       t.source,
@@ -997,7 +1519,7 @@ export function buildYoloCsvExport(tasks: AnnotationTask[]): string {
       t.preAnnotation ? String(t.preAnnotation.confidence) : '',
       t.diseaseLabel ?? '',
       t.substrateMeta ? String(t.substrateMeta.hasStoneLayer) : '',
-      t.substrateMeta ? String(t.substrateMeta.hasCarbonLayer) : '',
+      t.substrateMeta?.carbonMaterial ?? (t.substrateMeta?.hasCarbonLayer ? 'horticultural_charcoal' : 'none'),
       t.symptomTags.join(';'),
       t.qualityIssue,
       yoloStr,
@@ -1009,14 +1531,21 @@ export function buildYoloCsvExport(tasks: AnnotationTask[]): string {
 }
 
 /**
- * Multimodal Hybrid JSONL Export:
- * Pairs vision labels (species + disease + ROI boxes) with plant sensor telemetry,
- * soil/stone/carbon stratigraphy, and deterministic hybrid fusion targets for PyTorch/ViT+MLP training.
+ * Multimodal Hybrid JSONL Export (Explicitly Tagged as Heuristic Simulation / Distillation Only):
+ * Uses canonical physical units (potVolumeL in Litres, potHeightCm in cm) and explicitly declares
+ * not_biological_ground_truth: true so rule-generated targets never contaminate verified datasets.
  */
 export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): string {
   return tasks
     .map((t) => {
       const spId = t.groundTruthSpeciesId ?? t.preAnnotation?.speciesId ?? UNKNOWN_SPECIES_ID;
+      const potVolumeL =
+        t.sensorSnapshot?.potVolumeL ??
+        (t.sensorSnapshot ? potSizeToVolumeL(t.sensorSnapshot.potSize) : 2.8);
+      const potHeightCm =
+        t.sensorSnapshot?.potHeightCm ??
+        (t.sensorSnapshot ? potSizeToHeightCm(t.sensorSnapshot.potSize) : 16);
+
       const hybridTarget =
         t.sensorSnapshot && t.substrateMeta
           ? runHybridMultimodalDecision({
@@ -1024,17 +1553,15 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
               visionPredictedSpeciesId: t.preAnnotation?.speciesId ?? null,
               visionConfidencePct: t.preAnnotation?.confidence ?? null,
               detectedDiseaseId: t.diseaseLabel ?? 'healthy',
+              potVolumeL,
+              potHeightCm,
               sensorInput: {
                 speciesId: spId,
-                moisture: String(t.sensorSnapshot.moisture),
+                moisture: String(t.sensorSnapshot.rawMoistureIndexPct ?? t.sensorSnapshot.moisture),
                 temp: String(t.sensorSnapshot.temp),
                 humidity: String(t.sensorSnapshot.humidity),
                 light:
-                  t.sensorSnapshot.light === 'low'
-                    ? 'low'
-                    : t.sensorSnapshot.light === 'bright'
-                      ? 'bright'
-                      : 'bright',
+                  t.sensorSnapshot.light === 'low' ? 'low' : 'bright',
                 mix:
                   t.substrateMeta.soilMixType === 'standard-peat'
                     ? 'dense'
@@ -1042,12 +1569,7 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
                         t.substrateMeta.soilMixType === 'gritty-succulent'
                       ? 'airy'
                       : 'standard',
-                pot:
-                  t.sensorSnapshot.potSize === 'small'
-                    ? '12'
-                    : t.sensorSnapshot.potSize === 'large'
-                      ? '24'
-                      : '16',
+                pot: String(potVolumeL),
                 drain: t.substrateMeta.hasDrainageHole ? 'yes' : 'no',
                 soil:
                   t.sensorSnapshot.moisture <= 25
@@ -1071,7 +1593,7 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
                 age: '18',
                 days: String(Math.max(0, Math.round(t.sensorSnapshot.hoursSinceWatered / 24))),
                 lens: '',
-                inputSource: 'fixture',
+                inputSource: t.source === 'fixture-batch' ? 'fixture' : 'manual',
                 updatedAt: t.createdAt,
               },
               substrate: t.substrateMeta,
@@ -1080,6 +1602,13 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
 
       return JSON.stringify({
         sample_id: t.sampleId,
+        data_origin: t.dataOrigin ?? (t.source === 'fixture-batch' ? 'synthetic' : 'observed'),
+        not_biological_ground_truth: true,
+        target_provenance: 'heuristic_simulation_distillation_only',
+        human_reviewed: Boolean(t.humanReviewed),
+        rights_review: t.rightsReview ?? 'unreviewed',
+        plant_instance_id: t.plantInstanceId ?? null,
+        cluster_id: t.clusterId ?? null,
         split: t.split,
         status: t.status,
         source: t.source,
@@ -1087,9 +1616,10 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
         has_embedded_photo: Boolean(t.imageDataUrl),
         vision: {
           ground_truth_species: t.groundTruthSpeciesId,
+          peteyplant_taxon_key: mapSpeciesToPeteyPlantKey(t.groundTruthSpeciesId),
           predicted_species: t.preAnnotation?.speciesId ?? null,
           confidence_pct: t.preAnnotation?.confidence ?? null,
-          disease_label: t.diseaseLabel ?? null,
+          disease_hypothesis: t.diseaseLabel ?? null,
           disease_severity: t.diseaseSeverity ?? 'none',
           symptom_tags: t.symptomTags,
           roi_boxes: t.boxes.map((b) => ({
@@ -1097,9 +1627,17 @@ export function buildHybridMultimodalJsonlExport(tasks: AnnotationTask[]): strin
             xywh_norm: [b.x, b.y, b.width, b.height],
           })),
         },
-        substrate_stratigraphy: t.substrateMeta ?? null,
-        plant_telemetry: t.sensorSnapshot ?? null,
-        hybrid_care_target: hybridTarget
+        substrate_hydrology: t.substrateMeta ?? null,
+        plant_telemetry: t.sensorSnapshot
+          ? {
+              ...t.sensorSnapshot,
+              potVolumeL,
+              potHeightCm,
+              rawMoistureIndexPct: t.sensorSnapshot.rawMoistureIndexPct ?? t.sensorSnapshot.moisture,
+              volumetricWaterContentPct: t.sensorSnapshot.volumetricWaterContentPct ?? null,
+            }
+          : null,
+        heuristic_distillation_target: hybridTarget
           ? {
               action: hybridTarget.action,
               urgency: hybridTarget.urgency,
@@ -1127,11 +1665,16 @@ export interface DatasetAnalyticsSummary {
   labeled: number;
   review: number;
   unlabeled: number;
+  syntheticCount: number;
+  humanVerifiedCount: number;
+  pendingProposalCount: number;
+  peteyPlantReleaseEligibleCount: number;
+  independentPlantInstanceCount: number;
   totalWithGroundTruth: number;
   totalBoxes: number;
   withPhotosCount: number;
   withTelemetryCount: number;
-  withStoneAndCarbonCount: number;
+  withDrainedUniformMixCount: number;
   comparable: number;
   agreements: number;
   agreementPct: number | null;
@@ -1161,7 +1704,8 @@ export interface DatasetAnalyticsSummary {
 
 /**
  * Shared analytics kernel used by both the React UI (DatasetAnalyticsPanel)
- * and the MCP Server (`get_dataset_analytics` tool) so numbers never diverge.
+ * and the MCP Server (`get_dataset_analytics` tool).
+ * Explicitly separates synthetic fixtures from human-verified real specimens.
  */
 export function computeDatasetAnalytics(
   tasks: AnnotationTask[],
@@ -1171,17 +1715,22 @@ export function computeDatasetAnalytics(
   let labeled = 0;
   let review = 0;
   let unlabeled = 0;
+  let syntheticCount = 0;
+  let humanVerifiedCount = 0;
+  let pendingProposalCount = 0;
   let totalWithGroundTruth = 0;
   let totalBoxes = 0;
   let withPhotosCount = 0;
   let withTelemetryCount = 0;
-  let withStoneAndCarbonCount = 0;
+  let withDrainedUniformMixCount = 0;
   let comparable = 0;
   let agreements = 0;
   let diseaseComparable = 0;
   let diseaseAgreements = 0;
   let totalDurationMs = 0;
   let durationSamples = 0;
+
+  const uniquePlantInstances = new Set<string>();
 
   const classDistribution: DatasetAnalyticsSummary['classDistribution'] = {};
   ALL_SPECIES_WITH_UNKNOWN.forEach((s) => {
@@ -1208,18 +1757,24 @@ export function computeDatasetAnalytics(
     { label: '85–100%', min: 85, max: 101, total: 0, correct: 0 },
   ];
 
-  const splitsBySample = new Map<string, Set<string>>();
+  const splitsByGroup = new Map<string, Set<string>>();
 
   let gateEligible = 0;
   let gateAccepted = 0;
   let gateAcceptedErrors = 0;
 
   for (const t of tasks) {
+    const isSynthetic = t.source === 'fixture-batch' || t.dataOrigin === 'synthetic';
+    if (isSynthetic) syntheticCount++;
+    if (!isSynthetic && t.humanReviewed && t.status === 'labeled') humanVerifiedCount++;
+    if (t.proposalStatus === 'pending_human_approval') pendingProposalCount++;
+    if (t.plantInstanceId && !isSynthetic) uniquePlantInstances.add(t.plantInstanceId);
+
     totalBoxes += t.boxes.length;
     if (t.imageDataUrl) withPhotosCount++;
     if (t.sensorSnapshot) withTelemetryCount++;
-    if (t.substrateMeta?.hasStoneLayer && t.substrateMeta?.hasCarbonLayer) {
-      withStoneAndCarbonCount++;
+    if (t.substrateMeta?.hasDrainageHole && !t.substrateMeta.hasStoneLayer) {
+      withDrainedUniformMixCount++;
     }
     if (t.status === 'labeled') labeled++;
     else if (t.status === 'review') review++;
@@ -1231,9 +1786,10 @@ export function computeDatasetAnalytics(
     }
 
     if (t.split !== 'unassigned') {
-      const set = splitsBySample.get(t.sampleId) ?? new Set<string>();
+      const groupKey = t.plantInstanceId || t.sampleId;
+      const set = splitsByGroup.get(groupKey) ?? new Set<string>();
       set.add(t.split);
-      splitsBySample.set(t.sampleId, set);
+      splitsByGroup.set(groupKey, set);
     }
 
     if (t.diseaseLabel && t.diseaseLabel in diseaseCounts) {
@@ -1280,7 +1836,8 @@ export function computeDatasetAnalytics(
     }
   }
 
-  // Per-class Precision, Recall, F1 computed directly from confusion matrix
+  const manifestAudit = auditPeteyPlantManifest(tasks);
+
   const perClassMetrics: ClassMetricRow[] = SPECIES_REGISTRY.map((sp) => {
     const tp = confusion[sp.id]?.[sp.id] ?? 0;
     let rowTotal = 0;
@@ -1307,8 +1864,8 @@ export function computeDatasetAnalytics(
   });
 
   const leakageSamples: string[] = [];
-  for (const [sampleId, splitSet] of splitsBySample.entries()) {
-    if (splitSet.size > 1) leakageSamples.push(sampleId);
+  for (const [groupKey, splitSet] of splitsByGroup.entries()) {
+    if (splitSet.size > 1) leakageSamples.push(groupKey);
   }
 
   const canonicalCounts = SPECIES_REGISTRY.map(
@@ -1325,11 +1882,16 @@ export function computeDatasetAnalytics(
     labeled,
     review,
     unlabeled,
+    syntheticCount,
+    humanVerifiedCount,
+    pendingProposalCount,
+    peteyPlantReleaseEligibleCount: manifestAudit.eligibleCount,
+    independentPlantInstanceCount: uniquePlantInstances.size,
     totalWithGroundTruth,
     totalBoxes,
     withPhotosCount,
     withTelemetryCount,
-    withStoneAndCarbonCount,
+    withDrainedUniformMixCount,
     comparable,
     agreements,
     agreementPct: comparable > 0 ? Math.round((agreements / comparable) * 1000) / 10 : null,

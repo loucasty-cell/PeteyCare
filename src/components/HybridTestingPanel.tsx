@@ -1,13 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Cpu, Layers, ShieldCheck } from 'lucide-react';
-import { AnnotationTask, SubstrateSampleMeta } from '../types/annotation';
+import { AlertTriangle, Cpu, Layers, ShieldCheck } from 'lucide-react';
+import {
+  AnnotationTask,
+  CarbonMaterialType,
+  SubstrateSampleMeta,
+} from '../types/annotation';
 import {
   ALL_SPECIES_WITH_UNKNOWN,
-  getSpeciesById,
   UNKNOWN_SPECIES_ID,
 } from '../engine/careEngine';
 import {
+  CARBON_MATERIAL_OPTIONS,
   DISEASE_LIBRARY,
+  potSizeToHeightCm,
+  potSizeToVolumeL,
   runHybridMultimodalDecision,
 } from '../engine/botanicalScience';
 import { UrgencyTag } from './UiPrimitives';
@@ -17,7 +23,7 @@ interface HybridTestingPanelProps {
 }
 
 export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks }) => {
-  // Interactive single-specimen hybrid simulator state
+  // Interactive single-specimen hybrid heuristic simulator state (explicit physical units)
   const [speciesId, setSpeciesId] = useState('monstera');
   const [visionPredSpecies, setVisionPredSpecies] = useState('monstera');
   const [visionConf, setVisionConf] = useState(89);
@@ -29,9 +35,12 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
   const [light, setLight] = useState<'low' | 'medium' | 'bright'>('medium');
   const [soilMixType, setSoilMixType] =
     useState<SubstrateSampleMeta['soilMixType']>('chunky-aroid');
-  const [hasStoneLayer, setHasStoneLayer] = useState(true);
-  const [hasCarbonLayer, setHasCarbonLayer] = useState(true);
+  const [hasStoneLayer, setHasStoneLayer] = useState(false);
+  const [carbonMaterial, setCarbonMaterial] = useState<CarbonMaterialType>('none');
   const [hasDrainageHole, setHasDrainageHole] = useState(true);
+
+  const potVolumeL = potSizeToVolumeL(potSize);
+  const potHeightCm = potSizeToHeightCm(potSize);
 
   const liveHybrid = useMemo(
     () =>
@@ -40,6 +49,8 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
         visionPredictedSpeciesId: visionPredSpecies,
         visionConfidencePct: visionConf,
         detectedDiseaseId,
+        potVolumeL,
+        potHeightCm,
         sensorInput: {
           speciesId,
           moisture: String(moisture),
@@ -52,7 +63,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
               : soilMixType === 'chunky-aroid' || soilMixType === 'gritty-succulent'
                 ? 'airy'
                 : 'standard',
-          pot: potSize === 'small' ? '12' : potSize === 'large' ? '24' : '16',
+          pot: String(potVolumeL),
           drain: hasDrainageHole ? 'yes' : 'no',
           soil: moisture <= 25 ? 'dry' : moisture >= 70 ? 'wet' : 'damp',
           symptom:
@@ -72,7 +83,8 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
         },
         substrate: {
           hasStoneLayer,
-          hasCarbonLayer,
+          hasCarbonLayer: carbonMaterial !== 'none',
+          carbonMaterial,
           hasDrainageHole,
           soilMixType,
         },
@@ -82,19 +94,20 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
       visionPredSpecies,
       visionConf,
       detectedDiseaseId,
+      potVolumeL,
+      potHeightCm,
       moisture,
       temp,
       humidity,
-      potSize,
       light,
       soilMixType,
       hasStoneLayer,
-      hasCarbonLayer,
+      carbonMaterial,
       hasDrainageHole,
     ]
   );
 
-  // Batch Hybrid Benchmark across all tasks in the dataset that carry coupled telemetry + substrate
+  // Batch Hybrid Benchmark across tasks with coupled telemetry + substrate
   const batchSummary = useMemo(() => {
     const eligible = tasks.filter((t) => Boolean(t.sensorSnapshot && t.substrateMeta));
     let overrides = 0;
@@ -106,14 +119,18 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
       const sp = t.groundTruthSpeciesId ?? t.preAnnotation?.speciesId ?? UNKNOWN_SPECIES_ID;
       const snap = t.sensorSnapshot!;
       const sub = t.substrateMeta!;
+      const rowVolL = snap.potVolumeL ?? potSizeToVolumeL(snap.potSize);
+      const rowHeightCm = snap.potHeightCm ?? potSizeToHeightCm(snap.potSize);
       const res = runHybridMultimodalDecision({
         speciesId: sp,
         visionPredictedSpeciesId: t.preAnnotation?.speciesId ?? null,
         visionConfidencePct: t.preAnnotation?.confidence ?? null,
         detectedDiseaseId: t.diseaseLabel ?? 'healthy',
+        potVolumeL: rowVolL,
+        potHeightCm: rowHeightCm,
         sensorInput: {
           speciesId: sp,
-          moisture: String(snap.moisture),
+          moisture: String(snap.rawMoistureIndexPct ?? snap.moisture),
           temp: String(snap.temp),
           humidity: String(snap.humidity),
           light: snap.light === 'low' ? 'low' : 'bright',
@@ -123,7 +140,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
               : sub.soilMixType === 'chunky-aroid' || sub.soilMixType === 'gritty-succulent'
                 ? 'airy'
                 : 'standard',
-          pot: snap.potSize === 'small' ? '12' : snap.potSize === 'large' ? '24' : '16',
+          pot: String(rowVolL),
           drain: sub.hasDrainageHole ? 'yes' : 'no',
           soil: snap.moisture <= 25 ? 'dry' : snap.moisture >= 70 ? 'wet' : 'damp',
           symptom: t.symptomTags.includes('Standing water')
@@ -140,7 +157,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
           age: '18',
           days: String(Math.max(0, Math.round(snap.hoursSinceWatered / 24))),
           lens: '',
-          inputSource: 'fixture',
+          inputSource: t.source === 'fixture-batch' ? 'fixture' : 'manual',
           updatedAt: t.createdAt,
         },
         substrate: sub,
@@ -163,42 +180,53 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
 
   return (
     <div className="space-y-6">
+      {/* Explicit Epistemic Boundary Notice */}
+      <div className="px-4 py-3 rounded-[10px] bg-[#F5E9CE] border border-[#E2CCA0] text-xs text-[#6B4A14] flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="leading-relaxed">
+          <strong>Heuristic Simulation &amp; Distillation Testbench (Not Biological Ground Truth):</strong>{' '}
+          Outputs here fuse deterministic care rules with container hydrology heuristics using explicit
+          physical units (<span className="font-mono">L</span> volume vs. <span className="font-mono">cm</span> height).
+          Moisture values are uncalibrated probe indices (%) until gravimetric calibration curves (RT-01) are logged.
+        </p>
+      </div>
+
       {/* Batch Multimodal Evaluation Summary */}
       <section className="mac-panel grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-[#DBDCD3]">
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Hybrid dataset rows</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1B261E] tabular-nums">
+          <p className="text-xs font-semibold text-[#4B5950]">Hybrid dataset rows</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
             {batchSummary.totalEligible.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">Vision + telemetry + soil</p>
+          <p className="mt-0.5 text-xs text-[#4B5950]">Vision + telemetry + soil</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Fusion overrides</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#224434] tabular-nums">
+          <p className="text-xs font-semibold text-[#4B5950]">Fusion overrides</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#1E4332] tabular-nums">
             {batchSummary.overrides.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">Hybrid improved on tabular</p>
+          <p className="mt-0.5 text-xs text-[#4B5950]">Modified tabular rule</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Disease water holds</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#8A2B24] tabular-nums">
+          <p className="text-xs font-semibold text-[#4B5950]">Symptom water holds</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#8F241E] tabular-nums">
             {batchSummary.diseaseHolds.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">Rot/blight safety blocks</p>
+          <p className="mt-0.5 text-xs text-[#4B5950]">Rot/blight safety blocks</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Hypoxia throttles</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#6B4A14] tabular-nums">
+          <p className="text-xs font-semibold text-[#4B5950]">Hypoxia throttles</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#78490B] tabular-nums">
             {batchSummary.hypoxiaThrottles.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">Missing stone/carbon/drain</p>
+          <p className="mt-0.5 text-xs text-[#4B5950]">Sealed / stone / dense peat</p>
         </div>
         <div className="p-4 sm:p-5 col-span-2 lg:col-span-1">
-          <p className="text-xs font-semibold text-[#556258]">Vision-profile conflicts</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1B261E] tabular-nums">
+          <p className="text-xs font-semibold text-[#4B5950]">Vision-profile conflicts</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
             {batchSummary.speciesConflicts.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">Held pending confirmation</p>
+          <p className="mt-0.5 text-xs text-[#4B5950]">Held pending confirmation</p>
         </div>
       </section>
 
@@ -211,8 +239,8 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
               <span>Hybrid model parameter test bench</span>
             </h3>
             <p className="text-xs text-[#556258] mt-0.5">
-              Combine Vision predictions, tabular sensor readings, and pot stratigraphy (stone +
-              activated carbon layers) to inspect exact fusion behavior.
+              Combine vision hypotheses, raw probe readings, explicit pot volume ({potVolumeL} L /{' '}
+              {potHeightCm} cm), and container hydrology.
             </p>
           </div>
 
@@ -258,7 +286,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
 
             <div>
               <label htmlFor="hyb-disease" className="block font-semibold text-[#3F4E43] mb-1">
-                Vision disease detection
+                Visual symptom hypothesis
               </label>
               <select
                 id="hyb-disease"
@@ -292,7 +320,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
 
             <div>
               <label htmlFor="hyb-moist" className="block font-semibold text-[#3F4E43] mb-1">
-                Soil moisture ({moisture}%)
+                Raw moisture index ({moisture}% · uncal.)
               </label>
               <input
                 id="hyb-moist"
@@ -342,9 +370,9 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   onChange={(e) => setPotSize(e.target.value as 'small' | 'medium' | 'large')}
                   className="mac-input px-2 py-1 text-xs"
                 >
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
+                  <option value="small">Small (1.2 L / 12 cm)</option>
+                  <option value="medium">Medium (2.8 L / 16 cm)</option>
+                  <option value="large">Large (5.5 L / 24 cm)</option>
                 </select>
                 <select
                   aria-label="Light level"
@@ -377,27 +405,27 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 <option value="standard-peat">Dense Peat</option>
               </select>
             </div>
+
+            <div className="col-span-2">
+              <label htmlFor="hyb-carbon" className="block font-semibold text-[#3F4E43] mb-1">
+                Carbon material
+              </label>
+              <select
+                id="hyb-carbon"
+                value={carbonMaterial}
+                onChange={(e) => setCarbonMaterial(e.target.value as CarbonMaterialType)}
+                className="mac-input w-full px-2 py-1 text-xs"
+              >
+                {CARBON_MATERIAL_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap gap-4 text-xs text-[#1B261E]">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={hasStoneLayer}
-                onChange={(e) => setHasStoneLayer(e.target.checked)}
-                className="accent-[#224434]"
-              />
-              <span>Bottom stone layer</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={hasCarbonLayer}
-                onChange={(e) => setHasCarbonLayer(e.target.checked)}
-                className="accent-[#224434]"
-              />
-              <span>Activated carbon (coals)</span>
-            </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -405,7 +433,16 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 onChange={(e) => setHasDrainageHole(e.target.checked)}
                 className="accent-[#224434]"
               />
-              <span>Drainage hole</span>
+              <span>Open drainage hole</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={hasStoneLayer}
+                onChange={(e) => setHasStoneLayer(e.target.checked)}
+                className="accent-[#224434]"
+              />
+              <span>Bottom stone layer (raises perched water table)</span>
             </label>
           </div>
         </section>
@@ -419,7 +456,9 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 <span>Tabular-only vs. Hybrid Multimodal Fusion</span>
               </h3>
               <p className="text-xs text-[#556258] mt-0.5">
-                Verifies how Vision pathology &amp; Stone/Carbon substrate physics refine raw tabular rules.
+                Explicit units: <span className="font-mono">{liveHybrid.epistemicMetadata.potVolumeL} L</span>{' '}
+                volume · <span className="font-mono">{liveHybrid.epistemicMetadata.potHeightCm} cm</span>{' '}
+                height · Origin: <span className="font-mono">{liveHybrid.epistemicMetadata.evidenceClass}</span>
               </p>
             </div>
             <UrgencyTag level={liveHybrid.fusedDecision.urgency} />
@@ -441,7 +480,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
 
             <div className="p-4 rounded-[10px] bg-[#E3ECE0] border border-[#C6D7C2] space-y-1.5">
               <p className="text-xs font-semibold text-[#224434]">
-                Hybrid Vision + Telemetry + Soil Fusion
+                Hybrid Vision + Telemetry + Hydrology Fusion
               </p>
               <p className="font-serif text-xl font-medium text-[#1B261E]">
                 {liveHybrid.fusedDecision.action}
@@ -482,7 +521,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             {liveHybrid.fusedDecision.treatmentSteps.length > 0 && (
               <div className="p-3.5 rounded-[10px] bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] space-y-1.5">
                 <p className="font-semibold">
-                  Recommended treatment protocol ({liveHybrid.visionSummary.diseaseProfile?.name})
+                  Candidate remediation steps ({liveHybrid.visionSummary.diseaseProfile?.name} — verify before treating)
                 </p>
                 <ol className="list-decimal pl-5 space-y-1 leading-relaxed">
                   {liveHybrid.fusedDecision.treatmentSteps.map((step, i) => (

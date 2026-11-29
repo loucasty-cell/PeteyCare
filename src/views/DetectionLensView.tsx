@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
   CheckCheck,
+  Download,
   Edit3,
   FlaskConical,
   HelpCircle,
@@ -21,9 +22,294 @@ import {
   PageHeader,
   SegmentedControl,
 } from '../components/UiPrimitives';
-import { DetectionCandidate, DetectionResolution } from '../types/lab';
+import {
+  DetectionCandidate,
+  DetectionRecord,
+  DetectionResolution,
+  PlantRecord,
+} from '../types/lab';
 
 type QueueFilter = 'all' | DetectionResolution;
+type ExportFormat = 'csv' | 'jsonl';
+
+interface SelectionExportMetadata {
+  queueFilter: QueueFilter;
+  searchQuery: string;
+  selectionTotal: number;
+  exportedAt: string | null;
+}
+
+interface ExportedObservationRow {
+  id: string;
+  sample_id: string;
+  plant_id: string;
+  plant_name: string;
+  plant_name_at_capture: string;
+  plant_species_id: string | null;
+  plant_species_confirmed: boolean | null;
+  plant_is_demo: boolean | null;
+  pot_volume_l: number | null;
+  soil_mix: string | null;
+  drainage_state: string | null;
+  light_level: string | null;
+  raw_moisture_index_pct: number | null;
+  ambient_temp_c: number | null;
+  ambient_humidity_pct: number | null;
+  observed_symptom: string | null;
+  plant_input_source: string | null;
+  source: 'manual' | 'model';
+  prediction_provenance: 'predicted' | 'observed';
+  model_version: string;
+  capture_context: string | null;
+  resolution: DetectionResolution;
+  human_verified: boolean;
+  label_provenance: 'observed' | 'predicted' | 'unknown';
+  top_candidate_species_id: string | null;
+  top_candidate_common_name: string | null;
+  top_candidate_latin_name: string | null;
+  top_candidate_confidence_pct: number | null;
+  runner_up_species_id: string | null;
+  runner_up_common_name: string | null;
+  runner_up_confidence_pct: number | null;
+  candidates: Array<{
+    rank: number;
+    species_id: string;
+    common_name: string;
+    latin_name: string;
+    confidence_pct: number;
+  }>;
+  resolved_species_id: string | null;
+  resolved_common_name: string | null;
+  resolved_latin_name: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  linked_evaluation_id: string | null;
+  impact_summary: string[];
+  selection_index: number;
+  selection_total: number;
+  selection_queue_filter: QueueFilter;
+  selection_search_query: string | null;
+  exported_at: string | null;
+}
+
+function parseOptionalNumber(raw: string | undefined): number | null {
+  if (!raw || !raw.trim()) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function buildExportRow(
+  scan: DetectionRecord,
+  plantById: Map<string, PlantRecord>,
+  selectionIndex: number,
+  meta: SelectionExportMetadata
+): ExportedObservationRow {
+  const linkedPlant = plantById.get(scan.plantId);
+  const top = scan.candidates[0] ?? null;
+  const runnerUp = scan.candidates[1] ?? null;
+  const topSp = top ? getSpeciesById(top.speciesId) : null;
+  const runnerSp = runnerUp ? getSpeciesById(runnerUp.speciesId) : null;
+  const resolvedSp = scan.resolvedSpeciesId
+    ? getSpeciesById(scan.resolvedSpeciesId)
+    : null;
+  const humanVerified = scan.resolution !== 'unresolved';
+  const trimmedSearch = meta.searchQuery.trim();
+
+  return {
+    id: scan.id,
+    sample_id: scan.sampleId,
+    plant_id: scan.plantId,
+    plant_name: linkedPlant?.name ?? scan.plantNameAtCapture,
+    plant_name_at_capture: scan.plantNameAtCapture,
+    plant_species_id: linkedPlant?.speciesId ?? null,
+    plant_species_confirmed: linkedPlant ? linkedPlant.speciesConfirmed : null,
+    plant_is_demo: linkedPlant ? Boolean(linkedPlant.isDemo) : null,
+    pot_volume_l: parseOptionalNumber(linkedPlant?.input.pot),
+    soil_mix: linkedPlant?.input.mix || null,
+    drainage_state: linkedPlant?.input.drain || null,
+    light_level: linkedPlant?.input.light || null,
+    raw_moisture_index_pct: parseOptionalNumber(linkedPlant?.input.moisture),
+    ambient_temp_c: parseOptionalNumber(linkedPlant?.input.temp),
+    ambient_humidity_pct: parseOptionalNumber(linkedPlant?.input.humidity),
+    observed_symptom: linkedPlant?.input.symptom || null,
+    plant_input_source: linkedPlant?.input.inputSource ?? null,
+    source: scan.source,
+    prediction_provenance: scan.source === 'model' ? 'predicted' : 'observed',
+    model_version: scan.modelVersion,
+    capture_context: scan.captureContext.trim() ? scan.captureContext : null,
+    resolution: scan.resolution,
+    human_verified: humanVerified,
+    label_provenance: humanVerified
+      ? 'observed'
+      : top
+        ? scan.source === 'model'
+          ? 'predicted'
+          : 'observed'
+        : 'unknown',
+    top_candidate_species_id: top?.speciesId ?? null,
+    top_candidate_common_name: topSp?.commonName ?? null,
+    top_candidate_latin_name: topSp?.latinName ?? null,
+    top_candidate_confidence_pct: top?.confidence ?? null,
+    runner_up_species_id: runnerUp?.speciesId ?? null,
+    runner_up_common_name: runnerSp?.commonName ?? null,
+    runner_up_confidence_pct: runnerUp?.confidence ?? null,
+    candidates: scan.candidates.map((c, idx) => {
+      const sp = getSpeciesById(c.speciesId);
+      return {
+        rank: idx + 1,
+        species_id: c.speciesId,
+        common_name: sp.commonName,
+        latin_name: sp.latinName,
+        confidence_pct: c.confidence,
+      };
+    }),
+    resolved_species_id: scan.resolvedSpeciesId,
+    resolved_common_name: resolvedSp?.commonName ?? null,
+    resolved_latin_name: resolvedSp?.latinName ?? null,
+    created_at: scan.createdAt,
+    resolved_at: scan.resolvedAt,
+    linked_evaluation_id: scan.linkedEvaluationId,
+    impact_summary: scan.impactSummary ?? [],
+    selection_index: selectionIndex,
+    selection_total: meta.selectionTotal,
+    selection_queue_filter: meta.queueFilter,
+    selection_search_query: trimmedSearch ? trimmedSearch : null,
+    exported_at: meta.exportedAt,
+  };
+}
+
+function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  // Neutralize spreadsheet formula triggers on untrusted text values
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+const CSV_COLUMNS: Array<{
+  header: string;
+  getValue: (row: ExportedObservationRow) => string | number | boolean | null;
+}> = [
+  { header: 'id', getValue: (r) => r.id },
+  { header: 'sample_id', getValue: (r) => r.sample_id },
+  { header: 'plant_id', getValue: (r) => r.plant_id },
+  { header: 'plant_name', getValue: (r) => r.plant_name },
+  { header: 'plant_name_at_capture', getValue: (r) => r.plant_name_at_capture },
+  { header: 'plant_species_id', getValue: (r) => r.plant_species_id },
+  { header: 'plant_species_confirmed', getValue: (r) => r.plant_species_confirmed },
+  { header: 'plant_is_demo', getValue: (r) => r.plant_is_demo },
+  { header: 'pot_volume_l', getValue: (r) => r.pot_volume_l },
+  { header: 'soil_mix', getValue: (r) => r.soil_mix },
+  { header: 'drainage_state', getValue: (r) => r.drainage_state },
+  { header: 'light_level', getValue: (r) => r.light_level },
+  { header: 'raw_moisture_index_pct', getValue: (r) => r.raw_moisture_index_pct },
+  { header: 'ambient_temp_c', getValue: (r) => r.ambient_temp_c },
+  { header: 'ambient_humidity_pct', getValue: (r) => r.ambient_humidity_pct },
+  { header: 'observed_symptom', getValue: (r) => r.observed_symptom },
+  { header: 'plant_input_source', getValue: (r) => r.plant_input_source },
+  { header: 'source', getValue: (r) => r.source },
+  { header: 'prediction_provenance', getValue: (r) => r.prediction_provenance },
+  { header: 'model_version', getValue: (r) => r.model_version },
+  { header: 'capture_context', getValue: (r) => r.capture_context },
+  { header: 'resolution', getValue: (r) => r.resolution },
+  { header: 'human_verified', getValue: (r) => r.human_verified },
+  { header: 'label_provenance', getValue: (r) => r.label_provenance },
+  { header: 'top_candidate_species_id', getValue: (r) => r.top_candidate_species_id },
+  { header: 'top_candidate_common_name', getValue: (r) => r.top_candidate_common_name },
+  { header: 'top_candidate_latin_name', getValue: (r) => r.top_candidate_latin_name },
+  { header: 'top_candidate_confidence_pct', getValue: (r) => r.top_candidate_confidence_pct },
+  { header: 'runner_up_species_id', getValue: (r) => r.runner_up_species_id },
+  { header: 'runner_up_common_name', getValue: (r) => r.runner_up_common_name },
+  { header: 'runner_up_confidence_pct', getValue: (r) => r.runner_up_confidence_pct },
+  { header: 'resolved_species_id', getValue: (r) => r.resolved_species_id },
+  { header: 'resolved_common_name', getValue: (r) => r.resolved_common_name },
+  { header: 'resolved_latin_name', getValue: (r) => r.resolved_latin_name },
+  { header: 'created_at', getValue: (r) => r.created_at },
+  { header: 'resolved_at', getValue: (r) => r.resolved_at },
+  { header: 'linked_evaluation_id', getValue: (r) => r.linked_evaluation_id },
+  { header: 'candidates_json', getValue: (r) => JSON.stringify(r.candidates) },
+  { header: 'impact_summary', getValue: (r) => r.impact_summary.join(' | ') || null },
+  { header: 'selection_index', getValue: (r) => r.selection_index },
+  { header: 'selection_total', getValue: (r) => r.selection_total },
+  { header: 'selection_queue_filter', getValue: (r) => r.selection_queue_filter },
+  { header: 'selection_search_query', getValue: (r) => r.selection_search_query },
+  { header: 'exported_at', getValue: (r) => r.exported_at },
+];
+
+function serializeObservationParts(
+  rows: ExportedObservationRow[],
+  format: ExportFormat
+): { parts: string[]; mimeType: string; extension: ExportFormat } {
+  if (format === 'jsonl') {
+    const parts: string[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      parts.push(JSON.stringify(rows[i]) + '\n');
+    }
+    return {
+      parts,
+      mimeType: 'application/x-ndjson;charset=utf-8',
+      extension: 'jsonl',
+    };
+  }
+  const parts: string[] = [
+    CSV_COLUMNS.map((col) => escapeCsvCell(col.header)).join(',') + '\r\n',
+  ];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    parts.push(
+      CSV_COLUMNS.map((col) => escapeCsvCell(col.getValue(row))).join(',') + '\r\n'
+    );
+  }
+  return {
+    parts,
+    mimeType: 'text/csv;charset=utf-8',
+    extension: 'csv',
+  };
+}
+
+const utf8Encoder = new TextEncoder();
+
+function getUtf8ByteLengthParts(parts: string[]): number {
+  let total = 0;
+  for (let i = 0; i < parts.length; i++) {
+    total += utf8Encoder.encode(parts[i]).length;
+  }
+  return total;
+}
+
+function formatByteSizeCompact(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes.toLocaleString()} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatEstimatedBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `~${bytes.toLocaleString()} B`;
+  return `~${formatByteSizeCompact(bytes)} (${bytes.toLocaleString()} B)`;
+}
+
+function triggerFileDownload(filename: string, parts: string[], mimeType: string): void {
+  const blob = new Blob(parts, { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+const PAGE_SIZE = 40;
 
 export const DetectionLensView: React.FC = () => {
   const {
@@ -39,11 +325,13 @@ export const DetectionLensView: React.FC = () => {
     navigate,
   } = useLab();
 
-  const [targetPlantId, setTargetPlantId] = useState(activePlant.id);
-
-  useEffect(() => {
-    setTargetPlantId(activePlant.id);
-  }, [activePlant.id]);
+  const [chosenPlantId, setChosenPlantId] = useState<string | null>(null);
+  const targetPlantId = useMemo(() => {
+    if (chosenPlantId && plants.some((pl) => pl.id === chosenPlantId)) {
+      return chosenPlantId;
+    }
+    return activePlant.id;
+  }, [chosenPlantId, plants, activePlant.id]);
 
   const [source, setSource] = useState<'manual' | 'model'>('manual');
   const [primarySpeciesId, setPrimarySpeciesId] = useState(SPECIES_REGISTRY[0].id);
@@ -59,35 +347,37 @@ export const DetectionLensView: React.FC = () => {
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [correctionSpeciesId, setCorrectionSpeciesId] = useState(SPECIES_REGISTRY[0].id);
 
-  // High-speed labeling queue filters & multi-select batch state
+  // High-speed labeling queue filters, windowed pagination & multi-select batch state
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [rawSelectedIds, setRawSelectedIds] = useState<Set<string>>(() => new Set());
   const [batchSpeciesId, setBatchSpeciesId] = useState<string>(SPECIES_REGISTRY[0].id);
   const [batchFeedback, setBatchFeedback] = useState<{
     message: string;
     showModelLabLink?: boolean;
   } | null>(null);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('csv');
 
   const lastClickedIdRef = useRef<string | null>(null);
   const shiftPressedRef = useRef<boolean>(false);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
 
-  // Prune any selected IDs that no longer exist in detections
-  useEffect(() => {
+  // Purely derived valid selection (zero derived-state useEffect loop)
+  const selectedIds = useMemo(() => {
+    if (rawSelectedIds.size === 0) return rawSelectedIds;
     const existing = new Set(detections.map((d) => d.id));
-    setSelectedIds((prev) => {
-      let changed = false;
-      const next = new Set<string>();
-      prev.forEach((id) => {
-        if (existing.has(id)) next.add(id);
-        else changed = true;
-      });
-      return changed ? next : prev;
+    const pruned = new Set<string>();
+    rawSelectedIds.forEach((id) => {
+      if (existing.has(id)) pruned.add(id);
     });
-  }, [detections]);
+    return pruned;
+  }, [detections, rawSelectedIds]);
 
-  // Escape key clears selection or inline correction picker when not typing in a field
+  const setSelectedIds = setRawSelectedIds;
+
+  // Escape key clears selection or dismisses inline correction picker when not typing in a field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -115,7 +405,7 @@ export const DetectionLensView: React.FC = () => {
   }, [detections]);
 
   const filteredDetections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return detections.filter((scan) => {
       if (queueFilter !== 'all' && scan.resolution !== queueFilter) return false;
       if (!q) return true;
@@ -136,7 +426,12 @@ export const DetectionLensView: React.FC = () => {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [detections, queueFilter, searchQuery, plants]);
+  }, [detections, queueFilter, deferredSearchQuery, plants]);
+
+  const paginatedDetections = useMemo(
+    () => filteredDetections.slice(0, visibleLimit),
+    [filteredDetections, visibleLimit]
+  );
 
   const visibleIds = useMemo(
     () => filteredDetections.map((d) => d.id),
@@ -180,12 +475,45 @@ export const DetectionLensView: React.FC = () => {
   );
 
   const selectedList = useMemo(() => Array.from(selectedIds), [selectedIds]);
-  const selectedUnlinkedCount = useMemo(
-    () =>
-      detections.filter((d) => selectedIds.has(d.id) && !d.linkedEvaluationId)
-        .length,
+  const selectedDetections = useMemo(
+    () => detections.filter((d) => selectedIds.has(d.id)),
     [detections, selectedIds]
   );
+  const selectedUnlinkedCount = useMemo(
+    () => selectedDetections.filter((d) => !d.linkedEvaluationId).length,
+    [selectedDetections]
+  );
+  const plantById = useMemo(
+    () => new Map(plants.map((pl) => [pl.id, pl])),
+    [plants]
+  );
+  const selectedExportRows = useMemo(() => {
+    const meta: SelectionExportMetadata = {
+      queueFilter,
+      searchQuery,
+      selectionTotal: selectedDetections.length,
+      exportedAt: null,
+    };
+    return selectedDetections.map((scan, idx) =>
+      buildExportRow(scan, plantById, idx + 1, meta)
+    );
+  }, [selectedDetections, plantById, queueFilter, searchQuery]);
+  const selectionByteEstimate = useMemo(() => {
+    if (selectedExportRows.length === 0) {
+      return { csvBytes: 0, jsonlBytes: 0 };
+    }
+    const csvBytes = getUtf8ByteLengthParts(
+      serializeObservationParts(selectedExportRows, 'csv').parts
+    );
+    const jsonlBytes = getUtf8ByteLengthParts(
+      serializeObservationParts(selectedExportRows, 'jsonl').parts
+    );
+    return { csvBytes, jsonlBytes };
+  }, [selectedExportRows]);
+  const activeFormatBytes =
+    exportFormat === 'csv'
+      ? selectionByteEstimate.csvBytes
+      : selectionByteEstimate.jsonlBytes;
 
   const handleToggleSelectAllVisible = () => {
     setSelectedIds((prev) => {
@@ -268,6 +596,31 @@ export const DetectionLensView: React.FC = () => {
           ? `Sent ${linked} observation${linked === 1 ? '' : 's'} to Model Lab evidence log.`
           : 'All selected observations were already linked in Model Lab.',
       showModelLabLink: true,
+    });
+  };
+
+  const handleExportSelection = () => {
+    if (selectedDetections.length === 0) return;
+    const exportedAt = new Date().toISOString();
+    const meta: SelectionExportMetadata = {
+      queueFilter,
+      searchQuery,
+      selectionTotal: selectedDetections.length,
+      exportedAt,
+    };
+    const rows = selectedDetections.map((scan, idx) =>
+      buildExportRow(scan, plantById, idx + 1, meta)
+    );
+    const { parts, mimeType, extension } = serializeObservationParts(
+      rows,
+      exportFormat
+    );
+    const stamp = exportedAt.slice(0, 10);
+    const filename = `peteycare-detections-${stamp}-${rows.length}-records.${extension}`;
+    const bytes = getUtf8ByteLengthParts(parts);
+    triggerFileDownload(filename, parts, mimeType);
+    setBatchFeedback({
+      message: `Exported ${rows.length} selected observation${rows.length === 1 ? '' : 's'} as ${exportFormat.toUpperCase()} (${filename}, ${formatByteSizeCompact(bytes)}).`,
     });
   };
 
@@ -360,7 +713,7 @@ export const DetectionLensView: React.FC = () => {
             <select
               id="lens-plant"
               value={targetPlantId}
-              onChange={(e) => setTargetPlantId(e.target.value)}
+              onChange={(e) => setChosenPlantId(e.target.value)}
               className="mac-input w-full px-3 py-2 text-sm"
             >
               {plants.map((pl) => (
@@ -619,13 +972,27 @@ export const DetectionLensView: React.FC = () => {
                       <span>Select all visible</span>
                     </label>
 
-                    <span className="text-xs font-mono tabular-nums text-[#3F4E43] whitespace-nowrap">
+                    <span
+                      aria-live="polite"
+                      title={
+                        selectedList.length > 0
+                          ? `Estimated export size — CSV: ${selectionByteEstimate.csvBytes.toLocaleString()} bytes · JSONL: ${selectionByteEstimate.jsonlBytes.toLocaleString()} bytes`
+                          : 'No observations selected (0 bytes)'
+                      }
+                      className="text-xs font-mono tabular-nums text-[#334138] whitespace-nowrap"
+                    >
                       {selectedList.length > 0 ? (
-                        <strong className="text-[#1B261E]">
-                          {selectedList.length} selected
-                        </strong>
+                        <>
+                          <strong className="text-[#162019]">
+                            {selectedList.length} selected
+                          </strong>
+                          <span className="mx-1.5 text-[#4B5950]" aria-hidden="true">·</span>
+                          <span className="text-[#1E4332] font-semibold">
+                            {formatEstimatedBytes(activeFormatBytes)} {exportFormat.toUpperCase()}
+                          </span>
+                        </>
                       ) : (
-                        '0 selected · Shift-click for range'
+                        '0 selected · 0 B · Shift-click for range'
                       )}
                     </span>
                   </div>
@@ -635,7 +1002,7 @@ export const DetectionLensView: React.FC = () => {
                       type="button"
                       disabled={unresolvedVisibleIds.length === 0}
                       onClick={() => setSelectedIds(new Set(unresolvedVisibleIds))}
-                      className="mac-button-secondary px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select unresolved ({unresolvedVisibleIds.length})
                     </button>
@@ -645,7 +1012,7 @@ export const DetectionLensView: React.FC = () => {
                       onClick={() =>
                         setSelectedIds(new Set(highConfUnresolvedVisibleIds))
                       }
-                      className="mac-button-secondary px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select ≥70% ({highConfUnresolvedVisibleIds.length})
                     </button>
@@ -653,7 +1020,7 @@ export const DetectionLensView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedIds(new Set())}
-                        className="px-2 py-1 rounded-md text-[11px] font-semibold text-[#556258] hover:text-[#1B261E] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-2 py-1 rounded-md text-xs font-semibold text-[#4B5950] hover:text-[#162019] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Clear
                       </button>
@@ -721,6 +1088,30 @@ export const DetectionLensView: React.FC = () => {
                       Send to ML{selectedUnlinkedCount > 0 ? ` (${selectedUnlinkedCount})` : ''}
                     </span>
                   </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="Selection export format"
+                      value={exportFormat}
+                      onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
+                      disabled={selectedList.length === 0}
+                      className="mac-input px-2 py-1.5 text-xs font-mono font-medium disabled:opacity-50"
+                    >
+                      <option value="csv">CSV (.csv)</option>
+                      <option value="jsonl">JSONL (.jsonl)</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={selectedList.length === 0}
+                      onClick={handleExportSelection}
+                      className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+                      <span>
+                        Export Selection{selectedList.length > 0 ? ` (${selectedList.length})` : ''}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -780,8 +1171,8 @@ export const DetectionLensView: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-[#DBDCD3] mt-3">
-              {filteredDetections.map((scan) => {
+            <div className="divide-y divide-[#D8DAD0] mt-3">
+              {paginatedDetections.map((scan) => {
                 const top = scan.candidates[0];
                 const topSpecies = getSpeciesById(top?.speciesId ?? UNKNOWN_SPECIES_ID);
                 const resolvedSp = scan.resolvedSpeciesId
@@ -1000,6 +1391,31 @@ export const DetectionLensView: React.FC = () => {
                   </article>
                 );
               })}
+
+              {filteredDetections.length > visibleLimit && (
+                <div className="pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#4B5950]">
+                  <span className="font-mono tabular-nums">
+                    Showing {paginatedDetections.length.toLocaleString()} of{' '}
+                    {filteredDetections.length.toLocaleString()} observations
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+                      className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    >
+                      Load {Math.min(PAGE_SIZE, filteredDetections.length - visibleLimit)} more
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit(filteredDetections.length)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                    >
+                      Show all
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>

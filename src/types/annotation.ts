@@ -1,3 +1,47 @@
+export type DataOrigin =
+  | 'measured'
+  | 'observed'
+  | 'literature_supported'
+  | 'inferred'
+  | 'predicted'
+  | 'synthetic'
+  | 'unknown';
+
+export type RightsReviewStatus = 'unreviewed' | 'approved' | 'rejected';
+
+export type SpecimenDomain = 'indoor' | 'outdoor' | 'unknown';
+
+export type AgentProposalStatus =
+  | 'none'
+  | 'pending_human_approval'
+  | 'approved'
+  | 'rejected';
+
+export type CarbonMaterialType =
+  | 'none'
+  | 'horticultural_charcoal'
+  | 'activated_carbon'
+  | 'biochar_amended';
+
+/**
+ * Exact 8 visual symptom labels matching PeteyPlant/backend/lens_pipeline/manifest.py (8ec780c).
+ * Ternary values: -1 = unknown/unannotated, 0 = absent, 1 = present.
+ */
+export const PETEYPLANT_SYMPTOM_KEYS = [
+  'healthy',
+  'chlorosis_yellowing',
+  'necrosis_brown_tips_edges',
+  'spots_lesions_rot',
+  'wilting_turgor_loss',
+  'pest_damage_signs',
+  'etiolation_light_stress',
+  'mechanical_or_senescence',
+] as const;
+
+export type PeteyPlantSymptomKey = (typeof PETEYPLANT_SYMPTOM_KEYS)[number];
+export type TernarySymptomValue = -1 | 0 | 1;
+export type PeteyPlantSymptomMap = Record<PeteyPlantSymptomKey, TernarySymptomValue>;
+
 export type TaskStatus =
   | 'unlabeled'
   | 'labeled'
@@ -29,19 +73,40 @@ export type DiseaseSeverity = 'none' | 'mild' | 'moderate' | 'severe';
 
 export interface SubstrateSampleMeta {
   soilMixType: 'chunky-aroid' | 'gritty-succulent' | 'moisture-aerated' | 'standard-peat';
+  /** Coarse bottom gravel/stone/LECA layer inside pot — note: elevates perched water table in drained pots */
   hasStoneLayer: boolean;
+  /** Legacy boolean kept for backward compatibility; prefer carbonMaterial for material distinction */
   hasCarbonLayer: boolean;
+  /** Distinct carbon material classification (horticultural charcoal vs activated carbon vs uniformly blended biochar) */
+  carbonMaterial?: CarbonMaterialType;
   hasDrainageHole: boolean;
 }
 
+/**
+ * Telemetry snapshot with explicit physical units.
+ * Legacy fields (`moisture`, `temp`, `humidity`, `potSize`) are preserved for backward-compatible reads
+ * alongside explicit physical-unit fields (`rawMoistureIndexPct`, `volumetricWaterContentPct`, `potVolumeL`, `potHeightCm`).
+ */
 export interface HybridSensorSnapshot {
+  /** Uncalibrated raw moisture probe index (0..100%) — distinct from calibrated VWC */
   moisture: number;
+  rawMoistureIndexPct?: number;
+  /** Calibrated volumetric water content (%) — null unless physically calibrated for the substrate */
+  volumetricWaterContentPct?: number | null;
+  /** Ambient air temperature (°C) */
   temp: number;
+  /** Ambient relative humidity (%) */
   humidity: number;
+  /** Qualitative pot class */
   potSize: 'small' | 'medium' | 'large';
+  /** Explicit container volume in Litres (L) — never confused with cm */
+  potVolumeL?: number;
+  /** Explicit interior container height in centimetres (cm) — never confused with Litres */
+  potHeightCm?: number;
   light: 'low' | 'medium' | 'bright';
   leafState: 'healthy' | 'droopy' | 'yellow' | 'brown' | 'spots' | 'pale' | 'curling';
   hoursSinceWatered: number;
+  measurementOrigin?: DataOrigin;
 }
 
 export interface BoundingBoxAnnotation {
@@ -61,7 +126,8 @@ export interface ModelPreAnnotation {
   modelVersion: string;
   runnerUpSpeciesId?: string;
   runnerUpConfidence?: number;
-  predictedDiseaseId?: string; // 'healthy' | DiseaseProfile['id']
+  /** Visual symptom / differential hypothesis ID — never a confirmed lab pathogen diagnosis */
+  predictedDiseaseId?: string;
   diseaseConfidence?: number; // 0..100
 }
 
@@ -81,6 +147,28 @@ export interface AnnotationTask {
   id: string;
   sampleId: string;
   source: 'manual' | 'lens-import' | 'file-import' | 'fixture-batch' | 'mcp-agent';
+  /** Explicit epistemic provenance — prevents synthetic or predicted rows from contaminating biological ground truth */
+  dataOrigin?: DataOrigin;
+  /** Physical plant instance identifier required by PeteyPlant manifest.py for leak-free grouped splits */
+  plantInstanceId?: string;
+  /** Near-duplicate / burst-capture cluster identifier required by PeteyPlant manifest.py */
+  clusterId?: string;
+  /** Explicitly true only when a human reviewer has adjudicated the record */
+  humanReviewed?: boolean;
+  /** Rights review status required by PeteyPlant manifest.py ("approved" required for release) */
+  rightsReview?: RightsReviewStatus;
+  /** Capture environment domain ("indoor" required for PeteyPlant val/test splits) */
+  domain?: SpecimenDomain;
+  /** True only for original unmodified specimen photographs */
+  originalPhoto?: boolean;
+  /** Attribution metadata for PeteyPlant manifest release */
+  sourceUrl?: string;
+  creator?: string;
+  license?: string;
+  /** Agent proposal governance status — MCP agents may propose, never self-certify */
+  proposalStatus?: AgentProposalStatus;
+  proposedSpeciesId?: string | null;
+  proposedByAgent?: string | null;
   imageDataUrl?: string;
   imageFileName?: string;
   captureContext: string;
@@ -88,14 +176,14 @@ export interface AnnotationTask {
   status: TaskStatus;
   qualityIssue: QualityIssueTag;
   preAnnotation: ModelPreAnnotation | null;
-  /** Human ground-truth species label (canonical species ID or 'unknown') */
+  /** Human-adjudicated species label (canonical species ID or 'unknown') */
   groundTruthSpeciesId: string | null;
-  /** Human ground-truth disease/disorder ID ('healthy' or DISEASE_LIBRARY id) */
+  /** Visual symptom differential hypothesis ID ('healthy' or DISEASE_LIBRARY id) — not a lab-confirmed diagnosis unless verified */
   diseaseLabel?: string;
   diseaseSeverity?: DiseaseSeverity;
-  /** Optional substrate stratigraphy metadata (soil mix, bottom stone & activated carbon layers) */
+  /** Optional substrate metadata (soil mix, drainage hole, carbon material, bottom gravel presence) */
   substrateMeta?: SubstrateSampleMeta;
-  /** Optional plant telemetry snapshot for Vision + Tabular Hybrid Model Testing */
+  /** Optional telemetry snapshot with explicit physical units */
   sensorSnapshot?: HybridSensorSnapshot;
   symptomTags: SymptomTag[];
   boxes: BoundingBoxAnnotation[];

@@ -41,8 +41,9 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
     speciesId: 'snake-plant',
     potHeightCm: 18,
     hasDrainageHole: true,
-    stoneLayerCm: 2.2,
-    carbonLayerCm: 1.2,
+    stoneLayerCm: 0,
+    carbonLayerCm: 0,
+    carbonMaterial: 'none',
     soilMixType: 'gritty-succulent',
     compactionLevel: 'loose',
   },
@@ -60,8 +61,9 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
     moisture: 30,
     temp: 21,
     humidity: 64,
-    hasStoneLayer: true,
-    hasCarbonLayer: true,
+    potSize: 'medium',
+    hasStoneLayer: false,
+    carbonMaterial: 'none',
     hasDrainageHole: true,
     soilMixType: 'chunky-aroid',
   },
@@ -69,14 +71,15 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   list_annotation_tasks: { sortBy: 'lowest-confidence', limit: 10 },
   upsert_annotation_task: {
     sampleId: 'petey-agent-001',
-    groundTruthSpeciesId: 'monstera',
+    proposedSpeciesId: 'monstera',
+    proposedByAgent: 'mcp-console-test',
     diseaseLabel: 'healthy',
-    status: 'labeled',
+    status: 'review',
     split: 'train',
-    hasStoneLayer: true,
-    hasCarbonLayer: true,
+    hasStoneLayer: false,
+    carbonMaterial: 'none',
     soilMixType: 'chunky-aroid',
-    annotatorNote: 'Added via MCP agent verification test',
+    annotatorNote: 'Agent proposal submitted for mandatory human adjudication',
   },
   bulk_update_tasks: {
     taskIds: ['petey-agent-001'],
@@ -85,6 +88,8 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   generate_fixture_batch: { count: 100 },
   apply_stratified_split: { trainRatio: 0.7, valRatio: 0.15 },
   get_dataset_analytics: { gateThreshold: 70 },
+  audit_peteyplant_release_manifest: {},
+  run_data_quality_audit: { limit: 25 },
   export_training_dataset: { format: 'hybrid-multimodal-jsonl', maxRows: 5 },
 };
 
@@ -239,10 +244,11 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
               Petey Plant Care Lab MCP Server
             </h2>
             <p className="text-xs text-[#556258] mt-1 max-w-2xl leading-relaxed">
-              Every Lab capability — 31-rule care decisions, root &amp; stone/carbon stratigraphy
-              evaluation, disease diagnostics, hybrid multimodal fusion, Label Studio task
-              annotation, analytics, and dataset exports — is exposed over standard MCP HTTP
-              JSON-RPC 2.0 for external AI agents.
+              Every Lab capability — 31-rule care decisions, container hydrology &amp; carbon
+              audits, visual symptom hypotheses, hybrid simulation, proposal-only task annotation
+              (human approval enforced via <span className="font-mono">HUMAN_APPROVAL_REQUIRED</span>),
+              data quality audits, and PeteyPlant release-gate inspection — is exposed over MCP
+              JSON-RPC 2.0.
             </p>
           </div>
           <button
@@ -285,19 +291,19 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
             </div>
 
             <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs space-y-1">
-              <p className="font-semibold text-[#1B261E]">Endpoint URLs</p>
-              <p className="font-mono text-[11px] text-[#224434] break-all">
+              <p className="font-semibold text-[#162019]">Endpoint URLs</p>
+              <p className="font-mono text-xs text-[#1E4332] break-all">
                 POST {mcpEndpoint}
               </p>
-              <p className="font-mono text-[11px] text-[#556258] break-all">
+              <p className="font-mono text-xs text-[#4B5950] break-all">
                 GET {origin}/api/mcp/manifest · GET {origin}/api/mcp/health
               </p>
               {healthError && (
-                <p className="text-[#8A2B24] font-medium pt-1">
+                <p className="text-[#8F241E] font-medium pt-1">
                   Server check warning: {healthError}
                 </p>
               )}
-              <p className="text-[11px] text-[#556258] pt-1">
+              <p className="text-xs text-[#4B5950] pt-1">
                 Security: Set <span className="font-mono">MCP_API_TOKEN</span> in environment
                 secrets to enforce Bearer token auth before exposing externally.
               </p>
@@ -306,7 +312,7 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
 
           <div className="lg:col-span-6 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#1B261E]">
+              <span className="font-semibold text-[#162019]">
                 Agent client config (Cursor / Claude Desktop / MCP HTTP)
               </span>
               <button
@@ -315,14 +321,14 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
                 className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
               >
                 {copiedConfig ? (
-                  <Check className="w-3 h-3 text-[#224434]" />
+                  <Check className="w-3 h-3 text-[#1E4332]" />
                 ) : (
                   <Copy className="w-3 h-3" />
                 )}
                 <span>{copiedConfig ? 'Copied' : 'Copy JSON'}</span>
               </button>
             </div>
-            <pre className="p-3.5 rounded-[10px] bg-[#1B261E] text-[#E8EDE4] font-mono text-[11px] overflow-x-auto leading-relaxed">
+            <pre className="p-3.5 rounded-[10px] bg-[#162019] text-[#E8EDE4] font-mono text-xs overflow-x-auto leading-relaxed">
               {clientConfigSnippet}
             </pre>
           </div>
@@ -393,7 +399,7 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
                   key={res.uri}
                   type="button"
                   onClick={() => handleReadResource(res.uri)}
-                  className="mac-button-secondary px-2.5 py-1 rounded-md font-mono text-[11px] cursor-pointer"
+                  className="mac-button-secondary px-2.5 py-1 rounded-md font-mono text-xs cursor-pointer"
                 >
                   {res.uri.replace('petey://', '')}
                 </button>
@@ -404,14 +410,14 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
 
         <section className="mac-panel p-5 lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between pb-3 border-b border-[#DBDCD3]">
-            <h3 className="text-sm font-semibold text-[#1B261E]">
+            <h3 className="text-sm font-semibold text-[#162019]">
               Live JSON-RPC 2.0 response
             </h3>
-            <span className="font-mono text-[11px] text-[#556258]">POST /api/mcp</span>
+            <span className="font-mono text-xs text-[#4B5950]">POST /api/mcp</span>
           </div>
-          <pre className="p-4 rounded-[10px] bg-[#1B261E] text-[#E8EDE4] font-mono text-[11px] leading-relaxed overflow-auto max-h-[520px] whitespace-pre-wrap break-words">
+          <pre className="p-4 rounded-[10px] bg-[#162019] text-[#E8EDE4] font-mono text-xs leading-relaxed overflow-auto max-h-[520px] whitespace-pre-wrap break-words">
             {rpcOutput ||
-              '// Select any of the 14 Petey Plant MCP tools or 6 resources on the left and click Call to inspect the live JSON-RPC 2.0 response.'}
+              `// Select any of the ${MCP_TOOLS.length} PeteyCare Lab MCP tools or ${MCP_RESOURCES.length} resources on the left and click Call to inspect the live JSON-RPC 2.0 response.`}
           </pre>
         </section>
       </div>

@@ -350,7 +350,7 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
               >
                 <span
                   style={{ backgroundColor: meta.badgeBg, color: meta.badgeText }}
-                  className="absolute -top-5 left-0 px-1.5 py-0.5 text-[10px] font-semibold rounded-[3px] whitespace-nowrap leading-none"
+                  className="absolute -top-6 left-0 px-1.5 py-0.5 text-xs font-semibold rounded-[3px] whitespace-nowrap leading-none"
                 >
                   {box.label}
                 </span>
@@ -372,12 +372,12 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
 
         {/* Subtle Viewport Caption */}
         <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-          <span className="px-2 py-0.5 rounded bg-[#FCFBF8]/90 border border-[#DBDCD3] font-mono text-[11px] text-[#1B261E] truncate">
+          <span className="px-2 py-0.5 rounded bg-[#FCFBF8]/95 border border-[#DBDCD3] font-mono text-xs text-[#162019] truncate">
             {isSafeImageUrl ? task.imageFileName || 'Uploaded photo' : 'Botanical preview'} ·{' '}
             {task.sampleId}
           </span>
           {drawMode && (
-            <span className="px-2 py-0.5 rounded bg-[#224434] text-white text-[11px] font-semibold shrink-0">
+            <span className="px-2 py-0.5 rounded bg-[#1E4332] text-white text-xs font-semibold shrink-0">
               Drag to draw {activeBoxLabel}
             </span>
           )}
@@ -396,8 +396,8 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[#1B261E]">{box.label}</span>
-                <span className="font-mono text-[11px] text-[#556258] tabular-nums truncate">
+                <span className="font-semibold text-[#162019]">{box.label}</span>
+                <span className="font-mono text-xs text-[#4B5950] tabular-nums truncate">
                   x:{box.x.toFixed(2)} y:{box.y.toFixed(2)} w:{box.width.toFixed(2)} h:
                   {box.height.toFixed(2)}
                 </span>

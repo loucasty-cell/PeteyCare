@@ -4,7 +4,6 @@ import {
   compareRuleVersions,
   evaluateCare,
   getSpeciesById,
-  SPECIES_REGISTRY,
   UNKNOWN_SPECIES_ID,
 } from '../engine/careEngine';
 import {
@@ -12,20 +11,27 @@ import {
   diagnosePlantDisease,
   evaluateSubstrateStratigraphy,
   getBotanicalProfile,
+  potSizeToHeightCm,
+  potSizeToVolumeL,
   runHybridMultimodalDecision,
+  SCIENTIFIC_EVIDENCE_REGISTRY,
   SPECIES_BOTANICAL_PROFILES,
 } from '../engine/botanicalScience';
 import {
   applyStratifiedSplit,
+  auditPeteyPlantManifest,
   buildCocoExport,
   buildHybridMultimodalJsonlExport,
   buildLabelStudioExport,
+  buildPeteyPlantManifestJsonl,
   buildYoloCsvExport,
   computeDatasetAnalytics,
   generateFixtureDatasetBatch,
+  runDataQualityAudit,
 } from '../store/datasetDb';
 import {
   AnnotationTask,
+  CarbonMaterialType,
   DatasetSplit,
   DiseaseSeverity,
   TaskStatus,
@@ -73,22 +79,23 @@ export interface McpLabStateStore {
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const MCP_SERVER_INFO = {
-  name: 'petey-plant-care-lab-mcp',
-  version: '2.0.0',
+  name: 'peteycare-botanical-lab-mcp',
+  version: '3.0.0',
 };
 
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'evaluate_care_decision',
     description:
-      'Run the exact 31-rule Petey Plant deterministic care engine (baseline or candidate) for a plant profile and current readings.',
+      'Run the deterministic 31-rule Petey care engine (Baseline or Candidate) with explicit physical units (Litres for container volume, uncalibrated % raw sensor index).',
     inputSchema: {
       type: 'object',
       properties: {
         speciesId: { type: 'string', description: 'Canonical species ID (e.g. monstera, snake-plant, unknown)' },
-        moisture: { type: 'number', minimum: 0, maximum: 100 },
+        moisture: { type: 'number', minimum: 0, maximum: 100, description: 'Uncalibrated raw moisture probe index (%)' },
         temp: { type: 'number', minimum: -5, maximum: 50 },
         humidity: { type: 'number', minimum: 0, maximum: 100 },
+        potVolumeL: { type: 'number', minimum: 0.2, maximum: 40, description: 'Container volume in Litres (L)' },
         potSize: { type: 'string', enum: ['small', 'medium', 'large'] },
         light: { type: 'string', enum: ['low', 'medium', 'bright'] },
         leafState: { type: 'string', enum: ['healthy', 'droopy', 'yellow', 'brown', 'spots', 'pale', 'curling'] },
@@ -105,7 +112,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'compare_rule_versions',
-    description: 'Compare Baseline vs. Candidate watering rule outputs on identical input parameters.',
+    description: 'Compare Baseline vs. Candidate deterministic watering rule outputs on identical physical inputs.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -113,6 +120,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         moisture: { type: 'number' },
         temp: { type: 'number' },
         humidity: { type: 'number' },
+        potVolumeL: { type: 'number' },
         potSize: { type: 'string', enum: ['small', 'medium', 'large'] },
         light: { type: 'string', enum: ['low', 'medium', 'bright'] },
         leafState: { type: 'string' },
@@ -124,7 +132,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_species_botanical_profile',
     description:
-      'Retrieve root structure architecture, water absorption depth zones, watering placement techniques, soil recipe, bottom stone layer, and activated carbon (coals) breathing layer specs for a species or all species.',
+      'Retrieve Kew POWO nomenclature, PeteyPlant taxonomy key, literature-supported root/hydrology guidance, carbon amendment distinctions, and open measurement research tasks (RT-01..RT-05).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -138,15 +146,19 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'evaluate_substrate_stratigraphy',
     description:
-      'Analyze pot soil mix, bottom mineral stone layer depth, activated charcoal (carbon) layer depth, drainage hole presence, and perched water table root-breathing risk.',
+      'Evaluate container hydrology using corrected perched-water-table physics (WSU Extension / Spomer) and explicit carbon material classification (none, horticultural_charcoal, activated_carbon, biochar_amended).',
     inputSchema: {
       type: 'object',
       properties: {
         speciesId: { type: 'string' },
         potHeightCm: { type: 'number', minimum: 8, maximum: 60 },
         hasDrainageHole: { type: 'boolean' },
-        stoneLayerCm: { type: 'number', minimum: 0, maximum: 25 },
+        stoneLayerCm: { type: 'number', minimum: 0, maximum: 25, description: 'Height (cm) of bottom gravel/stone layer (0 recommended in drained pots)' },
         carbonLayerCm: { type: 'number', minimum: 0, maximum: 15 },
+        carbonMaterial: {
+          type: 'string',
+          enum: ['none', 'horticultural_charcoal', 'activated_carbon', 'biochar_amended'],
+        },
         soilMixType: {
           type: 'string',
           enum: ['chunky-aroid', 'gritty-succulent', 'moisture-aerated', 'standard-peat'],
@@ -159,7 +171,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'diagnose_plant_disease',
     description:
-      'Run differential diagnosis against the indoor plant pathology library and return visual training cues, best solution practices, soil/stone/carbon remediation, and care engine overrides.',
+      'Generate ranked visual symptom differential hypotheses (explicitly NOT confirmed lab pathogen diagnoses) with required physical/lab verification steps.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -178,7 +190,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'run_hybrid_multimodal_evaluation',
     description:
-      'Fuse Vision model outputs (species + disease detection) with Tabular plant telemetry and Substrate stratigraphy (stone + activated carbon layers) into a unified Petey hybrid care & treatment decision.',
+      'Run the explicitly labeled synthetic/heuristic multimodal simulation fusing vision predictions, explicit physical telemetry (potVolumeL & potHeightCm), and corrected container hydrology.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -190,9 +202,15 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         temp: { type: 'number' },
         humidity: { type: 'number' },
         potSize: { type: 'string', enum: ['small', 'medium', 'large'] },
+        potVolumeL: { type: 'number', minimum: 0.2, maximum: 40 },
+        potHeightCm: { type: 'number', minimum: 8, maximum: 60 },
         light: { type: 'string', enum: ['low', 'medium', 'bright'] },
         hasStoneLayer: { type: 'boolean' },
         hasCarbonLayer: { type: 'boolean' },
+        carbonMaterial: {
+          type: 'string',
+          enum: ['none', 'horticultural_charcoal', 'activated_carbon', 'biochar_amended'],
+        },
         hasDrainageHole: { type: 'boolean' },
         soilMixType: {
           type: 'string',
@@ -217,7 +235,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_annotation_tasks',
     description:
-      'Query the Label Studio annotation dataset with active-learning sorting, status/split/species/disease filters, and pagination.',
+      'Query the PeteyCare annotation dataset with active-learning sorting, status/split/species/disease filters, provenance metadata, and pagination.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -239,21 +257,31 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'upsert_annotation_task',
     description:
-      'Create or update an annotation task (species ground truth, disease label, severity, symptom tags, ROI boxes, substrate stone/carbon flags, and sensor snapshot).',
+      'Create or update an agent ANNOTATION PROPOSAL (proposalStatus="pending_human_approval", status="review"). Agents are strictly prohibited from certifying status="labeled" or humanReviewed=true. Supports optimistic concurrency via expectedRevision.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         sampleId: { type: 'string' },
-        groundTruthSpeciesId: { type: 'string' },
+        expectedRevision: { type: 'number', description: 'Optional optimistic concurrency check against revisionCount' },
+        proposedSpeciesId: { type: 'string' },
+        groundTruthSpeciesId: { type: 'string', description: 'Treated as proposedSpeciesId; human adjudication required before certification' },
+        proposedByAgent: { type: 'string' },
         diseaseLabel: { type: 'string' },
         diseaseSeverity: { type: 'string', enum: ['none', 'mild', 'moderate', 'severe'] },
-        status: { type: 'string', enum: ['unlabeled', 'labeled', 'review', 'rejected', 'skipped'] },
+        status: { type: 'string', enum: ['unlabeled', 'review', 'rejected', 'skipped'] },
+        humanReviewed: { type: 'boolean', description: 'Must be false for MCP agents (HUMAN_APPROVAL_REQUIRED)' },
         split: { type: 'string', enum: ['unassigned', 'train', 'val', 'test'] },
+        plantInstanceId: { type: 'string' },
+        clusterId: { type: 'string' },
         captureContext: { type: 'string' },
         annotatorNote: { type: 'string' },
         hasStoneLayer: { type: 'boolean' },
         hasCarbonLayer: { type: 'boolean' },
+        carbonMaterial: {
+          type: 'string',
+          enum: ['none', 'horticultural_charcoal', 'activated_carbon', 'biochar_amended'],
+        },
         hasDrainageHole: { type: 'boolean' },
         soilMixType: {
           type: 'string',
@@ -265,14 +293,15 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'bulk_update_tasks',
-    description: 'Batch-update split, status, or approve model pre-annotations across a list of task IDs.',
+    description:
+      'Batch-assign splits or flag review/skipped status across task IDs. Strictly blocks approvePredictions=true or status="labeled" (HUMAN_APPROVAL_REQUIRED).',
     inputSchema: {
       type: 'object',
       properties: {
         taskIds: { type: 'array', items: { type: 'string' } },
-        approvePredictions: { type: 'boolean' },
+        approvePredictions: { type: 'boolean', description: 'Forbidden for agents — rejected with HUMAN_APPROVAL_REQUIRED' },
         split: { type: 'string', enum: ['unassigned', 'train', 'val', 'test'] },
-        status: { type: 'string', enum: ['unlabeled', 'labeled', 'review', 'rejected', 'skipped'] },
+        status: { type: 'string', enum: ['unlabeled', 'review', 'rejected', 'skipped'] },
       },
       required: ['taskIds'],
     },
@@ -280,7 +309,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'generate_fixture_batch',
     description:
-      'Append a clearly labeled synthetic multimodal fixture batch (vision + disease + stone/carbon soil + sensor telemetry) for big-data benchmarking.',
+      'Append a clearly labeled synthetic fixture batch (dataOrigin="synthetic", humanReviewed=false — hard-blocked from Gold releases) for UI/pipeline stress testing.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -291,7 +320,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'apply_stratified_split',
-    description: 'Run deterministic anti-leakage stratified Train/Val/Test split across all labeled tasks.',
+    description:
+      'Run deterministic grouped anti-leakage Train/Val/Test split keyed by plantInstanceId / clusterId.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -303,7 +333,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_dataset_analytics',
     description:
-      'Compute real-time dataset analytics: volume, class balance, per-class Precision/Recall/F1, confusion matrix, disease distribution, confidence calibration, and cross-split leakage check.',
+      'Compute real-time dataset analytics cleanly separating synthetic fixtures, human-verified records, pending agent proposals, PeteyPlant release eligibility, and cross-split leakage.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -314,17 +344,41 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'export_training_dataset',
     description:
-      'Generate a training export payload in label-studio-json, coco-json, yolo-csv, or hybrid-multimodal-jsonl format (bounded preview or full count).',
+      'Generate a bounded export preview in label-studio-json, coco-json, yolo-csv, hybrid-multimodal-jsonl (explicitly distillation-only), or peteyplant-manifest-jsonl (strictly gated).',
     inputSchema: {
       type: 'object',
       properties: {
         format: {
           type: 'string',
-          enum: ['label-studio-json', 'coco-json', 'yolo-csv', 'hybrid-multimodal-jsonl'],
+          enum: [
+            'label-studio-json',
+            'coco-json',
+            'yolo-csv',
+            'hybrid-multimodal-jsonl',
+            'peteyplant-manifest-jsonl',
+          ],
         },
         maxRows: { type: 'number', minimum: 1, maximum: 2500 },
       },
       required: ['format'],
+    },
+  },
+  {
+    name: 'audit_peteyplant_release_manifest',
+    description:
+      'Run the strict PeteyPlant manifest.py (petey-lens-1) release-readiness audit checking rights review, attribution, original photos, indoor val/test human review, zero synthetic contamination, and zero plant_instance_id/cluster_id leakage.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'run_data_quality_audit',
+    description:
+      'Run the configurable Data Quality Intelligence scanner returning blocking, review_required, and informational findings.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
     },
   },
 ];
@@ -333,7 +387,7 @@ export const MCP_RESOURCES: McpResourceDefinition[] = [
   {
     uri: 'petey://species/registry',
     name: 'Canonical Species Registry',
-    description: 'All 8 canonical Petey Plant species + conservative unknown fallback profile.',
+    description: 'All 8 canonical PeteyCare species + conservative unknown fallback profile.',
     mimeType: 'application/json',
   },
   {
@@ -344,26 +398,38 @@ export const MCP_RESOURCES: McpResourceDefinition[] = [
   },
   {
     uri: 'petey://botany/root-and-soil-profiles',
-    name: 'Root Architecture, Watering Placement & Stone/Carbon Stratigraphy Profiles',
-    description: 'Species-level root zone biology, optimal water placement, soil mix recipes, bottom stone layers, and activated charcoal layers.',
+    name: 'Botanical Profiles, Kew POWO Alignment & Corrected Container Hydrology',
+    description: 'Species-level root biology, perched-water-table hydrology guidance, carbon material distinctions, and unmeasured RT-02/RT-03 markers.',
     mimeType: 'application/json',
   },
   {
     uri: 'petey://pathology/disease-library',
-    name: 'Indoor Plant Disease & Disorder Training Library',
-    description: '10 indoor plant pathologies with vision labeling cues, root/soil triggers, and best solution practices.',
+    name: 'Visual Symptom Differential Library (Non-Diagnostic Hypotheses)',
+    description: '10 indoor plant symptom hypothesis profiles with physical/lab verification steps and care overrides.',
     mimeType: 'application/json',
   },
   {
     uri: 'petey://dataset/summary',
-    name: 'Live Label Studio Dataset Analytics Summary',
-    description: 'Real-time KPIs, class balance, per-class precision/recall/F1, confusion matrix, and split leakage checks.',
+    name: 'Live Dataset Analytics Summary (Provenance-Separated)',
+    description: 'Real-time KPIs separating synthetic fixtures, human-verified specimens, pending proposals, and release eligibility.',
     mimeType: 'application/json',
   },
   {
     uri: 'petey://dataset/tasks',
-    name: 'Label Studio Tasks Preview (first 100)',
-    description: 'Current annotation queue records synced between browser UI and MCP server.',
+    name: 'Annotation Queue Preview (first 100)',
+    description: 'Current annotation queue records synced with PeteyCare Lab.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'petey://governance/scientific-evidence-registry',
+    name: 'Scientific Evidence Registry & Open Research Tasks (RT-01..RT-05)',
+    description: 'Claim-by-claim provenance ledger distinguishing literature-supported physics, inferred hypotheses, and unmeasured unknowns.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'petey://governance/release-policy',
+    name: 'PeteyCare Governance & Downstream Release Contract Policy',
+    description: 'Proposal-only agent rules, epistemic provenance classes, and PeteyPlant manifest.py release gate rules.',
     mimeType: 'application/json',
   },
 ];
@@ -371,23 +437,23 @@ export const MCP_RESOURCES: McpResourceDefinition[] = [
 export const MCP_PROMPTS: McpPromptDefinition[] = [
   {
     name: 'diagnose_and_water_plan',
-    description: 'Create an end-to-end bioscience care, disease triage, and watering placement plan for a plant.',
+    description: 'Generate a scientifically honest visual differential hypothesis and root-safe watering plan.',
     arguments: [
       { name: 'speciesId', description: 'Canonical species ID (e.g. monstera, snake-plant)', required: true },
       { name: 'symptoms', description: 'Comma-separated observed symptoms', required: false },
     ],
   },
   {
-    name: 'design_potting_stratigraphy',
-    description: 'Design a layered pot recipe including bottom stone layer, activated charcoal/carbon layer, and species soil mix.',
+    name: 'audit_container_hydrology',
+    description: 'Evaluate pot drainage hole, bottom stone perched-water-table risk, and carbon amendment material.',
     arguments: [
       { name: 'speciesId', description: 'Canonical species ID', required: true },
       { name: 'potHeightCm', description: 'Interior pot height in cm', required: false },
     ],
   },
   {
-    name: 'audit_dataset_for_finetuning',
-    description: 'Audit the Label Studio dataset for class imbalance, confusion bottlenecks, leakage, and hybrid model readiness.',
+    name: 'audit_dataset_for_release',
+    description: 'Audit PeteyCare dataset quality, synthetic separation, cross-split leakage, and PeteyPlant Gold release blockers.',
     arguments: [],
   },
 ];
@@ -428,23 +494,20 @@ function buildCareInputFromArgs(args: Record<string, unknown>): CareInput {
       ? Math.min(100, Math.max(0, rawHumidity))
       : 48;
 
-  // CareInput.pot is in Liters (e.g. small ~1.2L, medium ~2.8L, large ~5.5L)
+  // CareInput.pot is strictly in Litres (L)
   let potLiters = 2.8;
   const rawPotLiters =
-    typeof args.potLiters === 'number'
-      ? args.potLiters
-      : typeof args.pot === 'number'
-        ? args.pot
-        : undefined;
+    typeof args.potVolumeL === 'number'
+      ? args.potVolumeL
+      : typeof args.potLiters === 'number'
+        ? args.potLiters
+        : typeof args.pot === 'number'
+          ? args.pot
+          : undefined;
   if (typeof rawPotLiters === 'number' && !Number.isNaN(rawPotLiters)) {
     potLiters = Math.min(40, Math.max(0.2, +rawPotLiters.toFixed(2)));
-  } else if (typeof args.potCm === 'number' && !Number.isNaN(args.potCm)) {
-    const clampedCm = Math.min(60, Math.max(6, args.potCm));
-    potLiters = Math.min(35, Math.max(0.3, +(Math.pow(clampedCm / 12, 3) * 1.1).toFixed(1)));
-  } else if (args.potSize === 'small') {
-    potLiters = 1.2;
-  } else if (args.potSize === 'large') {
-    potLiters = 5.5;
+  } else if (args.potSize === 'small' || args.potSize === 'medium' || args.potSize === 'large') {
+    potLiters = potSizeToVolumeL(args.potSize);
   }
 
   const light: CareInput['light'] =
@@ -459,7 +522,8 @@ function buildCareInputFromArgs(args: Record<string, unknown>): CareInput {
           args.mix === 'airy'
         ? 'airy'
         : 'standard';
-  const drain: CareInput['drain'] = args.hasDrainageHole === false || args.drain === 'no' ? 'no' : 'yes';
+  const drain: CareInput['drain'] =
+    args.hasDrainageHole === false || args.drain === 'no' ? 'no' : 'yes';
   const soil: CareInput['soil'] =
     moistureNum <= 25 ? 'dry' : moistureNum >= 70 ? 'wet' : 'damp';
 
@@ -495,6 +559,18 @@ function buildCareInputFromArgs(args: Record<string, unknown>): CareInput {
   };
 }
 
+function parseCarbonMaterial(raw: unknown, fallbackHasCarbon?: boolean): CarbonMaterialType {
+  if (
+    raw === 'none' ||
+    raw === 'horticultural_charcoal' ||
+    raw === 'activated_carbon' ||
+    raw === 'biochar_amended'
+  ) {
+    return raw;
+  }
+  return fallbackHasCarbon ? 'horticultural_charcoal' : 'none';
+}
+
 export function executeMcpTool(
   toolName: string,
   rawArgs: Record<string, unknown> | undefined,
@@ -509,8 +585,15 @@ export function executeMcpTool(
         String(args.ruleVersion ?? '').toLowerCase() === 'candidate' ? 'Candidate' : 'Baseline';
       const decision = evaluateCare(input, version, 'Local simulation');
       return {
-        data: decision,
-        summaryText: `${decision.action} (${decision.level}, rule ${decision.ruleId}) — ${decision.ml === null ? 'Hold water volume' : `${decision.ml} mL`}.`,
+        data: {
+          ...decision,
+          physicalUnits: {
+            potVolumeL: Number(input.pot),
+            moistureUnit: 'uncalibrated_raw_sensor_index_pct',
+          },
+          evidenceClass: 'synthetic',
+        },
+        summaryText: `${decision.action} (${decision.level}, rule ${decision.ruleId}) — ${decision.ml === null ? 'Hold water volume' : `${decision.ml} mL`} for ${input.pot} L pot.`,
       };
     }
 
@@ -530,13 +613,13 @@ export function executeMcpTool(
       if (!spId || spId === 'all') {
         return {
           data: Object.values(SPECIES_BOTANICAL_PROFILES),
-          summaryText: `Returned complete root architecture, watering placement, soil mix, stone layer, and activated carbon layer profiles for ${Object.keys(SPECIES_BOTANICAL_PROFILES).length} species entries.`,
+          summaryText: `Returned Kew-aligned botanical profiles, corrected container hydrology, and open research tasks for ${Object.keys(SPECIES_BOTANICAL_PROFILES).length} entries.`,
         };
       }
       const profile = getBotanicalProfile(spId);
       return {
         data: profile,
-        summaryText: `Loaded botanical stratigraphy & root absorption profile for ${getSpeciesById(profile.speciesId).commonName}.`,
+        summaryText: `Loaded botanical profile for ${getSpeciesById(profile.speciesId).commonName} (Kew: ${profile.kewAcceptedName}).`,
       };
     }
 
@@ -555,18 +638,21 @@ export function executeMcpTool(
         args.compactionLevel === 'compacted'
           ? args.compactionLevel
           : 'loose';
+      const carbonLayerCm = Number(args.carbonLayerCm ?? 0);
+      const carbonMaterial = parseCarbonMaterial(args.carbonMaterial, carbonLayerCm > 0);
       const res = evaluateSubstrateStratigraphy({
         speciesId,
-        potHeightCm: Number(args.potHeightCm ?? 18),
-        hasDrainageHole: Boolean(args.hasDrainageHole ?? true),
-        stoneLayerCm: Number(args.stoneLayerCm ?? 2),
-        carbonLayerCm: Number(args.carbonLayerCm ?? 1.2),
+        potHeightCm: Number(args.potHeightCm ?? 16),
+        hasDrainageHole: args.hasDrainageHole !== false,
+        stoneLayerCm: Number(args.stoneLayerCm ?? 0),
+        carbonLayerCm,
+        carbonMaterial,
         soilMixType,
         compactionLevel,
       });
       return {
         data: res,
-        summaryText: `${res.speciesName} stratigraphy: ${res.breathingRating} (${res.aerationScore}/100 aeration, perched water risk: ${res.perchedWaterRisk}).`,
+        summaryText: `${res.speciesName} container hydrology: ${res.breathingRating} (index ${res.aerationScore}/100, perched water risk: ${res.perchedWaterRisk}, carbon: ${res.carbonMaterial}).`,
       };
     }
 
@@ -584,8 +670,8 @@ export function executeMcpTool(
         data: matches,
         summaryText:
           matches.length > 0
-            ? `Top match: ${matches[0].disease.name} (score ${matches[0].matchScore}/99) among ${matches.length} candidates.`
-            : 'No pathology matched the supplied symptoms; review visual cues or inspect full DISEASE_LIBRARY.',
+            ? `Top visual differential hypothesis (unconfirmed): ${matches[0].disease.name} (score ${matches[0].matchScore}/99) among ${matches.length} candidates — physical/lab verification required.`
+            : 'No visual hypothesis matched the supplied symptoms; record manual observation or inspect DISEASE_LIBRARY.',
       };
     }
 
@@ -598,6 +684,17 @@ export function executeMcpTool(
         args.soilMixType === 'standard-peat'
           ? args.soilMixType
           : 'chunky-aroid';
+      const potSize =
+        args.potSize === 'small' || args.potSize === 'large' ? args.potSize : 'medium';
+      const potVolumeL =
+        typeof args.potVolumeL === 'number' ? args.potVolumeL : Number(sensorInput.pot);
+      const potHeightCm =
+        typeof args.potHeightCm === 'number' ? args.potHeightCm : potSizeToHeightCm(potSize);
+      const carbonMaterial = parseCarbonMaterial(
+        args.carbonMaterial,
+        Boolean(args.hasCarbonLayer)
+      );
+
       const res = runHybridMultimodalDecision({
         speciesId: sensorInput.speciesId,
         visionPredictedSpeciesId:
@@ -609,9 +706,12 @@ export function executeMcpTool(
         detectedDiseaseId:
           typeof args.detectedDiseaseId === 'string' ? args.detectedDiseaseId : 'healthy',
         sensorInput,
+        potVolumeL,
+        potHeightCm,
         substrate: {
-          hasStoneLayer: args.hasStoneLayer !== false,
-          hasCarbonLayer: args.hasCarbonLayer !== false,
+          hasStoneLayer: Boolean(args.hasStoneLayer),
+          hasCarbonLayer: carbonMaterial !== 'none',
+          carbonMaterial,
           hasDrainageHole: args.hasDrainageHole !== false,
           soilMixType,
         },
@@ -620,7 +720,7 @@ export function executeMcpTool(
       });
       return {
         data: res,
-        summaryText: `Hybrid fused decision: ${res.fusedDecision.action} (${res.fusedDecision.urgency}, ${res.fusedDecision.waterMl === null ? 'Hold water' : `${res.fusedDecision.waterMl} mL`}).`,
+        summaryText: `Heuristic hybrid simulation (${potVolumeL} L / ${potHeightCm} cm): ${res.fusedDecision.action} (${res.fusedDecision.urgency}, ${res.fusedDecision.waterMl === null ? 'Hold water' : `${res.fusedDecision.waterMl} mL`}).`,
       };
     }
 
@@ -661,7 +761,8 @@ export function executeMcpTool(
         if (
           speciesId !== 'all' &&
           t.groundTruthSpeciesId !== speciesId &&
-          t.preAnnotation?.speciesId !== speciesId
+          t.preAnnotation?.speciesId !== speciesId &&
+          t.proposedSpeciesId !== speciesId
         ) {
           return false;
         }
@@ -697,7 +798,9 @@ export function executeMcpTool(
         );
       } else if (sortBy === 'disagreements-first') {
         const dis = (t: AnnotationTask) =>
-          t.groundTruthSpeciesId && t.preAnnotation && t.groundTruthSpeciesId !== t.preAnnotation.speciesId
+          t.groundTruthSpeciesId &&
+          t.preAnnotation &&
+          t.groundTruthSpeciesId !== t.preAnnotation.speciesId
             ? 0
             : 1;
         filtered = [...filtered].sort((a, b) => dis(a) - dis(b));
@@ -714,6 +817,21 @@ export function executeMcpTool(
     }
 
     case 'upsert_annotation_task': {
+      // Governance Gate: MCP agents may NEVER self-certify status='labeled' or humanReviewed=true
+      if (args.status === 'labeled' || args.humanReviewed === true) {
+        return {
+          isError: true,
+          data: {
+            code: 'HUMAN_APPROVAL_REQUIRED',
+            policy: 'AGENTS.md §MCP Governance',
+            attemptedStatus: args.status ?? null,
+            attemptedHumanReviewed: Boolean(args.humanReviewed),
+          },
+          summaryText:
+            'HUMAN_APPROVAL_REQUIRED: MCP agents cannot certify status="labeled" or humanReviewed=true. Submit a proposal (status="review") for human adjudication.',
+        };
+      }
+
       const sampleId = String(args.sampleId ?? '').trim().slice(0, 120);
       if (!sampleId) {
         return { isError: true, data: null, summaryText: 'sampleId is required.' };
@@ -722,15 +840,42 @@ export function executeMcpTool(
       const existingIdx = store.tasks.findIndex(
         (t) => (typeof args.id === 'string' && t.id === args.id) || t.sampleId === sampleId
       );
-      const validStatuses: TaskStatus[] = ['unlabeled', 'labeled', 'review', 'rejected', 'skipped'];
+
+      // Optimistic concurrency check
+      if (existingIdx >= 0 && typeof args.expectedRevision === 'number') {
+        const currentRev = store.tasks[existingIdx].revisionCount;
+        if (currentRev !== args.expectedRevision) {
+          return {
+            isError: true,
+            data: {
+              code: 'CONFLICT_REVISION_MISMATCH',
+              sampleId,
+              expectedRevision: args.expectedRevision,
+              actualRevision: currentRev,
+            },
+            summaryText: `CONFLICT_REVISION_MISMATCH: expected revision ${args.expectedRevision} but record ${sampleId} is at revision ${currentRev}.`,
+          };
+        }
+      }
+
+      const validAgentStatuses: TaskStatus[] = ['unlabeled', 'review', 'rejected', 'skipped'];
       const validSplits: DatasetSplit[] = ['unassigned', 'train', 'val', 'test'];
       const validSeverities: DiseaseSeverity[] = ['none', 'mild', 'moderate', 'severe'];
 
-      const nextStatus = validStatuses.includes(args.status as TaskStatus)
+      const proposedSpecies =
+        typeof args.proposedSpeciesId === 'string' && args.proposedSpeciesId.trim()
+          ? args.proposedSpeciesId.trim()
+          : typeof args.groundTruthSpeciesId === 'string' && args.groundTruthSpeciesId.trim()
+            ? args.groundTruthSpeciesId.trim()
+            : null;
+      const proposedByAgent =
+        typeof args.proposedByAgent === 'string' && args.proposedByAgent.trim()
+          ? args.proposedByAgent.trim().slice(0, 80)
+          : 'mcp-agent';
+
+      const nextStatus: TaskStatus = validAgentStatuses.includes(args.status as TaskStatus)
         ? (args.status as TaskStatus)
-        : typeof args.groundTruthSpeciesId === 'string' && args.groundTruthSpeciesId
-          ? 'labeled'
-          : undefined;
+        : 'review';
       const nextSplit = validSplits.includes(args.split as DatasetSplit)
         ? (args.split as DatasetSplit)
         : undefined;
@@ -738,19 +883,33 @@ export function executeMcpTool(
         ? (args.diseaseSeverity as DiseaseSeverity)
         : undefined;
 
+      const carbonMaterial = parseCarbonMaterial(
+        args.carbonMaterial,
+        Boolean(args.hasCarbonLayer)
+      );
+
       if (existingIdx >= 0) {
         const prev = store.tasks[existingIdx];
         const updated: AnnotationTask = {
           ...prev,
-          groundTruthSpeciesId:
-            typeof args.groundTruthSpeciesId === 'string'
-              ? args.groundTruthSpeciesId
-              : prev.groundTruthSpeciesId,
+          dataOrigin: prev.humanReviewed ? prev.dataOrigin : 'predicted',
+          proposalStatus: proposedSpecies ? 'pending_human_approval' : prev.proposalStatus ?? 'pending_human_approval',
+          proposedSpeciesId: proposedSpecies ?? prev.proposedSpeciesId ?? null,
+          proposedByAgent,
+          humanReviewed: false,
           diseaseLabel:
             typeof args.diseaseLabel === 'string' ? args.diseaseLabel : prev.diseaseLabel,
           diseaseSeverity: nextSeverity ?? prev.diseaseSeverity,
-          status: nextStatus ?? prev.status,
+          status: nextStatus,
           split: nextSplit ?? prev.split,
+          plantInstanceId:
+            typeof args.plantInstanceId === 'string'
+              ? args.plantInstanceId.trim().slice(0, 100)
+              : prev.plantInstanceId,
+          clusterId:
+            typeof args.clusterId === 'string'
+              ? args.clusterId.trim().slice(0, 100)
+              : prev.clusterId,
           captureContext:
             typeof args.captureContext === 'string'
               ? args.captureContext.slice(0, 240)
@@ -762,6 +921,7 @@ export function executeMcpTool(
           substrateMeta:
             args.hasStoneLayer !== undefined ||
             args.hasCarbonLayer !== undefined ||
+            args.carbonMaterial !== undefined ||
             args.soilMixType !== undefined
               ? {
                   soilMixType:
@@ -774,25 +934,30 @@ export function executeMcpTool(
                   hasStoneLayer:
                     args.hasStoneLayer !== undefined
                       ? Boolean(args.hasStoneLayer)
-                      : prev.substrateMeta?.hasStoneLayer ?? true,
+                      : prev.substrateMeta?.hasStoneLayer ?? false,
                   hasCarbonLayer:
-                    args.hasCarbonLayer !== undefined
-                      ? Boolean(args.hasCarbonLayer)
-                      : prev.substrateMeta?.hasCarbonLayer ?? true,
+                    args.carbonMaterial !== undefined
+                      ? carbonMaterial !== 'none'
+                      : args.hasCarbonLayer !== undefined
+                        ? Boolean(args.hasCarbonLayer)
+                        : prev.substrateMeta?.hasCarbonLayer ?? false,
+                  carbonMaterial:
+                    args.carbonMaterial !== undefined
+                      ? carbonMaterial
+                      : prev.substrateMeta?.carbonMaterial ?? 'none',
                   hasDrainageHole:
                     args.hasDrainageHole !== undefined
                       ? Boolean(args.hasDrainageHole)
                       : prev.substrateMeta?.hasDrainageHole ?? true,
                 }
               : prev.substrateMeta,
-          annotatedAt: nextStatus === 'labeled' ? now : prev.annotatedAt,
           revisionCount: prev.revisionCount + 1,
         };
         store.tasks[existingIdx] = updated;
         store.updatedAt = now;
         return {
           data: updated,
-          summaryText: `Updated annotation task ${updated.sampleId} (status: ${updated.status}, rev ${updated.revisionCount}).`,
+          summaryText: `Updated agent proposal on ${updated.sampleId} (proposalStatus: ${updated.proposalStatus}, status: ${updated.status}, rev ${updated.revisionCount}). Human approval required before ground-truth certification.`,
         };
       }
 
@@ -800,16 +965,33 @@ export function executeMcpTool(
         id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         sampleId,
         source: 'mcp-agent',
+        dataOrigin: 'predicted',
+        plantInstanceId:
+          typeof args.plantInstanceId === 'string' ? args.plantInstanceId.trim().slice(0, 100) : undefined,
+        clusterId:
+          typeof args.clusterId === 'string' ? args.clusterId.trim().slice(0, 100) : undefined,
+        humanReviewed: false,
+        rightsReview: 'unreviewed',
+        domain: 'unknown',
+        originalPhoto: false,
+        proposalStatus: 'pending_human_approval',
+        proposedSpeciesId: proposedSpecies,
+        proposedByAgent,
         captureContext:
           typeof args.captureContext === 'string'
             ? args.captureContext.slice(0, 240)
-            : 'Created via MCP agent tool',
+            : 'Proposed via MCP agent tool',
         split: nextSplit ?? 'unassigned',
-        status: nextStatus ?? 'unlabeled',
+        status: nextStatus,
         qualityIssue: 'none',
-        preAnnotation: null,
-        groundTruthSpeciesId:
-          typeof args.groundTruthSpeciesId === 'string' ? args.groundTruthSpeciesId : null,
+        preAnnotation: proposedSpecies
+          ? {
+              speciesId: proposedSpecies,
+              confidence: 0,
+              modelVersion: proposedByAgent,
+            }
+          : null,
+        groundTruthSpeciesId: null,
         diseaseLabel: typeof args.diseaseLabel === 'string' ? args.diseaseLabel : 'healthy',
         diseaseSeverity: nextSeverity ?? 'none',
         substrateMeta: {
@@ -820,8 +1002,9 @@ export function executeMcpTool(
             args.soilMixType === 'standard-peat'
               ? args.soilMixType
               : 'chunky-aroid',
-          hasStoneLayer: args.hasStoneLayer !== false,
-          hasCarbonLayer: args.hasCarbonLayer !== false,
+          hasStoneLayer: Boolean(args.hasStoneLayer),
+          hasCarbonLayer: carbonMaterial !== 'none',
+          carbonMaterial,
           hasDrainageHole: args.hasDrainageHole !== false,
         },
         symptomTags: ['Healthy'],
@@ -829,18 +1012,31 @@ export function executeMcpTool(
         annotatorNote:
           typeof args.annotatorNote === 'string' ? args.annotatorNote.slice(0, 500) : '',
         createdAt: now,
-        annotatedAt: nextStatus === 'labeled' ? now : null,
-        revisionCount: nextStatus === 'labeled' ? 1 : 0,
+        annotatedAt: null,
+        revisionCount: 1,
       };
       store.tasks = [created, ...store.tasks];
       store.updatedAt = now;
       return {
         data: created,
-        summaryText: `Created new MCP annotation task ${created.sampleId}.`,
+        summaryText: `Created pending agent proposal ${created.sampleId} (proposalStatus: pending_human_approval). Human adjudication required to certify ground truth.`,
       };
     }
 
     case 'bulk_update_tasks': {
+      // Governance Gate: strictly block bulk prediction auto-approval or status='labeled'
+      if (args.approvePredictions === true || args.status === 'labeled') {
+        return {
+          isError: true,
+          data: {
+            code: 'HUMAN_APPROVAL_REQUIRED',
+            policy: 'AGENTS.md §MCP Governance',
+          },
+          summaryText:
+            'HUMAN_APPROVAL_REQUIRED: Agents cannot bulk-approve predictions (approvePredictions=true) or certify status="labeled". Route records to human adjudication instead.',
+        };
+      }
+
       const idList = Array.isArray(args.taskIds) ? args.taskIds.map(String) : [];
       const idSet = new Set(idList);
       if (idSet.size === 0) {
@@ -851,15 +1047,7 @@ export function executeMcpTool(
       store.tasks = store.tasks.map((t) => {
         if (!idSet.has(t.id) && !idSet.has(t.sampleId)) return t;
         affected++;
-        let next = { ...t };
-        if (args.approvePredictions && t.preAnnotation) {
-          next.groundTruthSpeciesId = t.preAnnotation.speciesId;
-          if (t.preAnnotation.predictedDiseaseId) {
-            next.diseaseLabel = t.preAnnotation.predictedDiseaseId;
-          }
-          next.status = 'labeled';
-          next.annotatedAt = now;
-        }
+        const next = { ...t };
         if (
           args.split === 'unassigned' ||
           args.split === 'train' ||
@@ -870,7 +1058,6 @@ export function executeMcpTool(
         }
         if (
           args.status === 'unlabeled' ||
-          args.status === 'labeled' ||
           args.status === 'review' ||
           args.status === 'rejected' ||
           args.status === 'skipped'
@@ -883,7 +1070,7 @@ export function executeMcpTool(
       store.updatedAt = now;
       return {
         data: { affected },
-        summaryText: `Batch-updated ${affected} annotation tasks.`,
+        summaryText: `Batch-updated ${affected} non-certified task metadata entries.`,
       };
     }
 
@@ -893,8 +1080,14 @@ export function executeMcpTool(
       store.tasks = [...batch, ...store.tasks].slice(0, 15000);
       store.updatedAt = new Date().toISOString();
       return {
-        data: { added: batch.length, totalTasks: store.tasks.length, source: 'fixture-batch' },
-        summaryText: `Generated and appended ${batch.length} clearly labeled synthetic fixture rows (dataset total: ${store.tasks.length}).`,
+        data: {
+          added: batch.length,
+          totalTasks: store.tasks.length,
+          source: 'fixture-batch',
+          dataOrigin: 'synthetic',
+          peteyPlantReleaseEligible: false,
+        },
+        summaryText: `Appended ${batch.length} synthetic fixture rows (dataOrigin="synthetic", hard-blocked from Gold releases; dataset total: ${store.tasks.length}).`,
       };
     }
 
@@ -906,7 +1099,7 @@ export function executeMcpTool(
       store.updatedAt = new Date().toISOString();
       return {
         data: splitCounts,
-        summaryText: `Applied anti-leakage stratified split: Train ${splitCounts.train}, Val ${splitCounts.val}, Test ${splitCounts.test}, Unassigned ${splitCounts.unassigned}.`,
+        summaryText: `Applied grouped anti-leakage stratified split: Train ${splitCounts.train}, Val ${splitCounts.val}, Test ${splitCounts.test}, Unassigned ${splitCounts.unassigned}.`,
       };
     }
 
@@ -915,7 +1108,7 @@ export function executeMcpTool(
       const summary = computeDatasetAnalytics(store.tasks, gateThreshold);
       return {
         data: summary,
-        summaryText: `Dataset analytics (${summary.total} samples): ${summary.labeled} labeled, ${summary.agreementPct ?? '—'}% species agreement, ${summary.leakageSamples.length} cross-split leakage flags.`,
+        summaryText: `Analytics (${summary.total} rows): ${summary.humanVerifiedCount} human-verified, ${summary.syntheticCount} synthetic fixtures, ${summary.pendingProposalCount} pending proposals, ${summary.peteyPlantReleaseEligibleCount} PeteyPlant-eligible, ${summary.leakageSamples.length} leakage flags.`,
       };
     }
 
@@ -923,6 +1116,21 @@ export function executeMcpTool(
       const format = String(args.format ?? 'hybrid-multimodal-jsonl');
       const maxRows = Math.min(2500, Math.max(1, Number(args.maxRows ?? 50)));
       const subset = store.tasks.slice(0, maxRows);
+      if (format === 'peteyplant-manifest-jsonl') {
+        const { audit, jsonl } = buildPeteyPlantManifestJsonl(store.tasks);
+        return {
+          isError: audit.releaseBlocked,
+          data: {
+            format,
+            releaseBlocked: audit.releaseBlocked,
+            audit,
+            jsonlPreview: audit.releaseBlocked ? '' : jsonl.split('\n').slice(0, maxRows).join('\n'),
+          },
+          summaryText: audit.releaseBlocked
+            ? `RELEASE BLOCKED: ${audit.blockers.join(' ')}`
+            : `PeteyPlant manifest ready (${audit.eligibleCount} Gold rows across train/val/test).`,
+        };
+      }
       let payload: unknown;
       if (format === 'label-studio-json') {
         payload = buildLabelStudioExport(subset);
@@ -935,7 +1143,28 @@ export function executeMcpTool(
       }
       return {
         data: { format, exportedCount: subset.length, totalAvailable: store.tasks.length, payload },
-        summaryText: `Exported ${subset.length} tasks in ${format} format (total available: ${store.tasks.length}).`,
+        summaryText: `Exported ${subset.length} rows in ${format} format (total available: ${store.tasks.length}).`,
+      };
+    }
+
+    case 'audit_peteyplant_release_manifest': {
+      const audit = auditPeteyPlantManifest(store.tasks);
+      return {
+        data: {
+          ...audit,
+          eligibleRows: undefined,
+        },
+        summaryText: audit.releaseBlocked
+          ? `RELEASE BLOCKED (${audit.eligibleCount} eligible / ${audit.blockedCount} blocked): ${audit.blockers.slice(0, 3).join(' ')}`
+          : `PeteyPlant manifest PASSED (${audit.eligibleCount} eligible rows: train=${audit.splitCounts.train}, val=${audit.splitCounts.val}, test=${audit.splitCounts.test}).`,
+      };
+    }
+
+    case 'run_data_quality_audit': {
+      const report = runDataQualityAudit(store.tasks);
+      return {
+        data: report,
+        summaryText: `Data Quality Audit: ${report.blockingCount} blocking, ${report.reviewRequiredCount} review-required, ${report.informationalCount} informational findings.`,
       };
     }
 
@@ -943,7 +1172,7 @@ export function executeMcpTool(
       return {
         isError: true,
         data: null,
-        summaryText: `Unknown MCP tool "${toolName}". Call tools/list to inspect available Petey Plant Care Lab tools.`,
+        summaryText: `Unknown MCP tool "${toolName}". Call tools/list to inspect available PeteyCare Lab tools.`,
       };
   }
 }
@@ -992,6 +1221,36 @@ export function readMcpResource(
             ...t,
             imageDataUrl: t.imageDataUrl ? '[omitted]' : undefined,
           })),
+          null,
+          2
+        ),
+      };
+    case 'petey://governance/scientific-evidence-registry':
+      return {
+        found: true,
+        mimeType: 'application/json',
+        text: JSON.stringify(
+          {
+            updatedAt: new Date().toISOString(),
+            openResearchTasks: ['RT-01', 'RT-02', 'RT-03', 'RT-04', 'RT-05'],
+            entries: SCIENTIFIC_EVIDENCE_REGISTRY,
+          },
+          null,
+          2
+        ),
+      };
+    case 'petey://governance/release-policy':
+      return {
+        found: true,
+        mimeType: 'application/json',
+        text: JSON.stringify(
+          {
+            platformRole: 'PeteyCare Lab — Independent Botanical Data Engineering & ML Platform',
+            downstreamConsumer: 'PeteyPlant (read-only contract parity with manifest.py @ 8ec780c)',
+            agentMutationPolicy: 'Proposal-only (HUMAN_APPROVAL_REQUIRED for status=labeled or approvePredictions=true)',
+            syntheticDataPolicy: 'Hard-blocked from Gold releases and biological ground truth',
+            physicalUnitPolicy: 'potVolumeL (Litres) strictly separated from potHeightCm (cm); rawMoistureIndexPct strictly separated from calibrated volumetricWaterContentPct',
+          },
           null,
           2
         ),
@@ -1115,7 +1374,7 @@ export function handleMcpJsonRpc(
           jsonrpc: '2.0',
           id,
           result: {
-            description: 'Bioscience diagnostic and watering placement plan',
+            description: 'Scientifically grounded symptom differential and watering triage plan',
             messages: [
               {
                 role: 'user',
@@ -1124,45 +1383,45 @@ export function handleMcpJsonRpc(
                   text: `Call get_species_botanical_profile(speciesId="${spId}"), diagnose_plant_disease(speciesId="${spId}", symptoms=[${syms
                     .split(',')
                     .map((s) => `"${s.trim()}"`)
-                    .join(', ')}]), and run_hybrid_multimodal_evaluation to produce a root-zone safe watering placement and treatment plan.`,
+                    .join(', ')}]), and run_hybrid_multimodal_evaluation. Clearly separate visual hypotheses from confirmed lab diagnoses.`,
                 },
               },
             ],
           },
         };
       }
-      if (name === 'design_potting_stratigraphy') {
+      if (name === 'audit_container_hydrology') {
         const spId = promptArgs.speciesId || 'monstera';
-        const potH = promptArgs.potHeightCm || '18';
+        const potH = promptArgs.potHeightCm || '16';
         return {
           jsonrpc: '2.0',
           id,
           result: {
-            description: 'Layered stone + activated charcoal + soil potting stratigraphy design',
+            description: 'Container hydrology & carbon amendment evaluation',
             messages: [
               {
                 role: 'user',
                 content: {
                   type: 'text',
-                  text: `Call get_species_botanical_profile(speciesId="${spId}") and evaluate_substrate_stratigraphy(speciesId="${spId}", potHeightCm=${potH}, hasDrainageHole=true, stoneLayerCm=2.2, carbonLayerCm=1.2, soilMixType="chunky-aroid") to specify the exact bottom stone layer, activated charcoal (coals) layer, and species soil recipe.`,
+                  text: `Call get_species_botanical_profile(speciesId="${spId}") and evaluate_substrate_stratigraphy(speciesId="${spId}", potHeightCm=${potH}, hasDrainageHole=true, stoneLayerCm=0, carbonLayerCm=0, carbonMaterial="biochar_amended", soilMixType="chunky-aroid") and compare against a 3 cm bottom stone layer.`,
                 },
               },
             ],
           },
         };
       }
-      if (name === 'audit_dataset_for_finetuning') {
+      if (name === 'audit_dataset_for_release') {
         return {
           jsonrpc: '2.0',
           id,
           result: {
-            description: 'Audit Label Studio dataset readiness for vision & hybrid model fine-tuning',
+            description: 'Dataset quality and PeteyPlant Gold release-readiness audit',
             messages: [
               {
                 role: 'user',
                 content: {
                   type: 'text',
-                  text: `Call get_dataset_analytics(gateThreshold=70), inspect perClassMetrics and leakageSamples, then call list_annotation_tasks(disagreementOnly=true, sortBy="lowest-confidence", limit=20) to prioritize active-learning review before exporting hybrid-multimodal-jsonl.`,
+                  text: 'Call get_dataset_analytics, run_data_quality_audit, and audit_peteyplant_release_manifest. Report exact release blockers and required data collection tasks.',
                 },
               },
             ],
@@ -1172,7 +1431,7 @@ export function handleMcpJsonRpc(
       return {
         jsonrpc: '2.0',
         id,
-        error: { code: -32602, message: `Unknown prompt "${name}".` },
+        error: { code: -32602, message: `Unknown MCP prompt: ${name}` },
       };
     }
 
@@ -1180,9 +1439,7 @@ export function handleMcpJsonRpc(
       return {
         jsonrpc: '2.0',
         id,
-        error: { code: -32601, message: `Method not found: ${req.method}` },
+        error: { code: -32601, message: `MCP method not found: ${req.method}` },
       };
   }
 }
-
-export const SUPPORTED_SPECIES_COUNT = SPECIES_REGISTRY.length;

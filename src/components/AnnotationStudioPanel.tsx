@@ -756,7 +756,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               />
               <span>Task queue</span>
             </label>
-            <span className="font-mono text-[11px] text-[#556258] tabular-nums">
+            <span className="font-mono text-xs text-[#4B5950] tabular-nums">
               {activeIndex >= 0 ? `${activeIndex + 1}/${filteredTasks.length}` : '0/0'}
             </span>
           </div>
@@ -855,7 +855,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   <p className="font-semibold text-[#1B261E]">
                     Coupled plant telemetry (hybrid training vector)
                   </p>
-                  <p className="font-mono text-[11px] text-[#3F4E43] tabular-nums">
+                  <p className="font-mono text-xs text-[#334138] tabular-nums">
                     Moisture {activeTask.sensorSnapshot.moisture}% · Temp{' '}
                     {activeTask.sensorSnapshot.temp}°C · RH {activeTask.sensorSnapshot.humidity}% ·
                     Pot {activeTask.sensorSnapshot.potSize} · Light {activeTask.sensorSnapshot.light} ·
@@ -865,8 +865,8 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               )}
 
               {/* Keyboard Shortcut Guide */}
-              <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#556258]">
-                <span className="inline-flex items-center gap-1 font-semibold text-[#3F4E43]">
+              <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4B5950]">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#334138]">
                   <Keyboard className="w-3.5 h-3.5" aria-hidden="true" /> Shortcuts:
                 </span>
                 <span className="font-mono">1–9 Species</span>
@@ -894,7 +894,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     <span className="font-semibold">
                       {activeDisagreement ? 'Model vs. human mismatch' : 'Vision pre-annotation'}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums">
+                    <span className="font-mono text-xs tabular-nums">
                       {activeTask.preAnnotation.confidence}% · {activeTask.preAnnotation.modelVersion}
                     </span>
                   </div>
@@ -934,7 +934,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
               {/* Species Ground-Truth Hotkey Grid */}
               <div>
-                <p className="text-[11px] font-semibold tracking-wide text-[#556258] mb-2">
+                <p className="text-xs font-semibold tracking-wide text-[#4B5950] mb-2">
                   Ground-truth species (keys 1–9)
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -947,14 +947,14 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         onClick={() => applySpeciesLabel(sp.id, false)}
                         className={`px-2.5 py-2 rounded-[8px] border text-left text-xs flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
                           selected
-                            ? 'bg-[#224434] border-[#183226] text-white font-semibold'
-                            : 'bg-white border-[#C8CBBD] text-[#1B261E] hover:bg-[#F4F3EE] font-medium'
+                            ? 'bg-[#1E4332] border-[#153124] text-white font-semibold'
+                            : 'bg-white border-[#C8CBBD] text-[#162019] hover:bg-[#F4F3EE] font-medium'
                         }`}
                       >
                         <span className="truncate">{sp.commonName}</span>
                         <span
-                          className={`font-mono text-[10px] shrink-0 ${
-                            selected ? 'text-white/80' : 'text-[#556258]'
+                          className={`font-mono text-xs shrink-0 ${
+                            selected ? 'text-white/85' : 'text-[#4B5950]'
                           }`}
                         >
                           {idx + 1}
@@ -971,7 +971,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   <div className="col-span-8">
                     <label
                       htmlFor="task-disease-select"
-                      className="block text-[11px] font-semibold text-[#556258] mb-1"
+                      className="block text-xs font-semibold text-[#4B5950] mb-1"
                     >
                       Disease detection label
                     </label>
@@ -1005,7 +1005,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   <div className="col-span-4">
                     <label
                       htmlFor="task-severity-select"
-                      className="block text-[11px] font-semibold text-[#556258] mb-1"
+                      className="block text-xs font-semibold text-[#4B5950] mb-1"
                     >
                       Severity
                     </label>
@@ -1028,7 +1028,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   </div>
                 </div>
                 {activeDiseaseObj && (
-                  <p className="text-[11px] text-[#8A2B24] leading-snug bg-[#F7DFDA] border border-[#E5B9B0] px-2.5 py-1.5 rounded-[7px]">
+                  <p className="text-xs text-[#8F241E] leading-snug bg-[#F7DFDA] border border-[#E5B9B0] px-2.5 py-1.5 rounded-[7px]">
                     <strong>Protocol:</strong> {activeDiseaseObj.bestSolutionPractices[0]}
                   </p>
                 )}
@@ -1036,8 +1036,8 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
               {/* Pot Stratigraphy Metadata (Stone + Activated Carbon Layer + Soil Mix) */}
               <div className="pt-3 border-t border-[#ECECE5] space-y-2">
-                <p className="text-[11px] font-semibold tracking-wide text-[#556258]">
-                  Substrate &amp; breathing layers
+                <p className="text-xs font-semibold tracking-wide text-[#4B5950]">
+                  Substrate &amp; container hydrology
                 </p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <select
@@ -1056,30 +1056,30 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     <option value="standard-peat">Standard Dense Peat</option>
                   </select>
 
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#1B261E] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#162019] cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={activeTask.substrateMeta?.hasStoneLayer ?? true}
+                      checked={activeTask.substrateMeta?.hasStoneLayer ?? false}
                       onChange={(e) => updateSubstrate({ hasStoneLayer: e.target.checked })}
-                      className="accent-[#224434]"
+                      className="accent-[#1E4332]"
                     />
-                    <span>Stone drainage base</span>
+                    <span>Bottom stone layer</span>
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#1B261E] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#162019] cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={activeTask.substrateMeta?.hasCarbonLayer ?? true}
+                      checked={activeTask.substrateMeta?.hasCarbonLayer ?? false}
                       onChange={(e) => updateSubstrate({ hasCarbonLayer: e.target.checked })}
-                      className="accent-[#224434]"
+                      className="accent-[#1E4332]"
                     />
-                    <span>Carbon / charcoal layer</span>
+                    <span>Carbon / biochar</span>
                   </label>
                 </div>
               </div>
 
               {/* Multi-Label Symptom & Condition Tags */}
               <div className="pt-3 border-t border-[#ECECE5]">
-                <p className="text-[11px] font-semibold tracking-wide text-[#556258] mb-2">
+                <p className="text-xs font-semibold tracking-wide text-[#4B5950] mb-2">
                   Symptom tags
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1091,10 +1091,10 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         type="button"
                         onClick={() => toggleSymptom(tag)}
                         aria-pressed={active}
-                        className={`px-2 py-1 rounded-[6px] border text-[11px] font-semibold cursor-pointer transition-colors ${
+                        className={`px-2 py-1 rounded-[6px] border text-xs font-semibold cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#E3ECE0] border-[#224434] text-[#173626]'
-                            : 'bg-white border-[#D4D7CC] text-[#556258] hover:text-[#1B261E]'
+                            ? 'bg-[#E3ECE0] border-[#1E4332] text-[#173626]'
+                            : 'bg-white border-[#D4D7CC] text-[#4B5950] hover:text-[#162019]'
                         }`}
                       >
                         {tag}
@@ -1109,7 +1109,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <div>
                   <label
                     htmlFor="task-split-select"
-                    className="block text-[11px] font-semibold text-[#556258] mb-1"
+                    className="block text-xs font-semibold text-[#4B5950] mb-1"
                   >
                     Dataset split
                   </label>
@@ -1134,7 +1134,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <div>
                   <label
                     htmlFor="task-issue-select"
-                    className="block text-[11px] font-semibold text-[#556258] mb-1"
+                    className="block text-xs font-semibold text-[#4B5950] mb-1"
                   >
                     Quality issue
                   </label>
@@ -1163,7 +1163,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               <div>
                 <label
                   htmlFor="task-annotator-note"
-                  className="block text-[11px] font-semibold text-[#556258] mb-1"
+                  className="block text-xs font-semibold text-[#4B5950] mb-1"
                 >
                   Annotator note
                 </label>

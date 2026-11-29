@@ -45,34 +45,48 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* KPI Summary Strip */}
-      <section className="mac-panel grid grid-cols-2 lg:grid-cols-6 divide-y lg:divide-y-0 lg:divide-x divide-[#DBDCD3]">
+      {/* KPI Summary Strip — Provenance Separated */}
+      <section className="mac-panel grid grid-cols-2 lg:grid-cols-6 divide-y lg:divide-y-0 lg:divide-x divide-[#D8DAD0]">
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Dataset volume</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1B261E] tabular-nums">
+          <p className="text-[13px] font-semibold text-[#4B5950]">Dataset volume</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
             {analytics.total.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258] tabular-nums">
-            {analytics.withPhotosCount} photos · {analytics.withTelemetryCount.toLocaleString()} hybrid
+          <p className="mt-0.5 text-xs text-[#4B5950] tabular-nums">
+            {analytics.independentPlantInstanceCount} plants · {analytics.withPhotosCount} photos
           </p>
         </div>
 
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Labeled coverage</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#224434] tabular-nums">
-            {Math.round((analytics.labeled / analytics.total) * 100)}%
+          <p className="text-[13px] font-semibold text-[#4B5950]">Human-verified</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#1E4332] tabular-nums">
+            {analytics.humanVerifiedCount.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258] tabular-nums">
-            {analytics.labeled.toLocaleString()} labeled · {analytics.unlabeled.toLocaleString()} open
+          <p className="mt-0.5 text-xs text-[#4B5950] tabular-nums">
+            {analytics.pendingProposalCount} proposals · {analytics.syntheticCount.toLocaleString()} synthetic
           </p>
         </div>
 
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Species agreement</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1B261E] tabular-nums">
+          <p className="text-[13px] font-semibold text-[#4B5950]">Gold release-eligible</p>
+          <p
+            className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
+              analytics.peteyPlantReleaseEligibleCount > 0 ? 'text-[#1E4332]' : 'text-[#8F241E]'
+            }`}
+          >
+            {analytics.peteyPlantReleaseEligibleCount.toLocaleString()}
+          </p>
+          <p className="mt-0.5 text-xs text-[#4B5950] tabular-nums">
+            PeteyPlant manifest.py
+          </p>
+        </div>
+
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-semibold text-[#4B5950]">Species agreement</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
             {analytics.agreementPct === null ? '—' : `${analytics.agreementPct}%`}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258] tabular-nums">
+          <p className="mt-0.5 text-xs text-[#4B5950] tabular-nums">
             {analytics.comparable > 0
               ? `${analytics.agreements.toLocaleString()} / ${analytics.comparable.toLocaleString()}`
               : 'Needs labeled + pred'}
@@ -80,41 +94,96 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
         </div>
 
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Disease agreement</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1B261E] tabular-nums">
-            {analytics.diseaseAgreementPct === null ? '—' : `${analytics.diseaseAgreementPct}%`}
+          <p className="text-[13px] font-semibold text-[#4B5950]">Drained uniform mix</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#1E4332] tabular-nums">
+            {Math.round((analytics.withDrainedUniformMixCount / analytics.total) * 100)}%
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258] tabular-nums">
-            {analytics.diseaseComparable > 0
-              ? `${analytics.diseaseComparable.toLocaleString()} pathology pairs`
-              : 'Needs disease labels'}
-          </p>
-        </div>
-
-        <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Stone + carbon pots</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#224434] tabular-nums">
-            {Math.round((analytics.withStoneAndCarbonCount / analytics.total) * 100)}%
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#556258] tabular-nums">
+          <p className="mt-0.5 text-xs text-[#4B5950] tabular-nums">
             {analytics.totalBoxes.toLocaleString()} ROI boxes
           </p>
         </div>
 
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#556258]">Split leakage</p>
+          <p className="text-[13px] font-semibold text-[#4B5950]">Split leakage</p>
           <p
             className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-              analytics.leakageSamples.length > 0 ? 'text-[#8A2B24]' : 'text-[#224434]'
+              analytics.leakageSamples.length > 0 ? 'text-[#8F241E]' : 'text-[#1E4332]'
             }`}
           >
             {analytics.leakageSamples.length}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#556258]">
+          <p className="mt-0.5 text-xs text-[#4B5950]">
             {analytics.leakageSamples.length === 0
               ? 'Zero cross-split IDs'
-              : 'Duplicate sample IDs'}
+              : 'Duplicate instance IDs'}
           </p>
+        </div>
+      </section>
+
+      {/* Proportional Provenance & Gold Readiness Funnel */}
+      <section className="mac-panel p-6 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[#D8DAD0]">
+          <div>
+            <h3 className="font-serif text-xl font-medium text-[#162019]">
+              Bronze → Silver → Gold Provenance &amp; Readiness Funnel
+            </h3>
+            <p className="text-xs text-[#4B5950] mt-0.5">
+              Tracks how raw intake progresses to human-verified indoor records while hard-quarantining synthetic fixtures from Gold releases.
+            </p>
+          </div>
+          <span className="font-mono text-xs font-semibold text-[#1E4332] tabular-nums">
+            {Math.round((analytics.peteyPlantReleaseEligibleCount / Math.max(1, analytics.total)) * 100)}% Gold-eligible
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          {[
+            {
+              label: '1. Total Bronze intake (all tasks)',
+              count: analytics.total,
+              color: '#5C7C68',
+              note: `${analytics.withPhotosCount.toLocaleString()} with original photos`,
+            },
+            {
+              label: '2. Real biological observations (non-synthetic)',
+              count: Math.max(0, analytics.total - analytics.syntheticCount),
+              color: '#3A634C',
+              note: `${analytics.syntheticCount.toLocaleString()} synthetic quarantined`,
+            },
+            {
+              label: '3. Human-verified Silver labels',
+              count: analytics.humanVerifiedCount,
+              color: '#1E4332',
+              note: `${analytics.pendingProposalCount.toLocaleString()} agent proposals pending`,
+            },
+            {
+              label: '4. PeteyPlant Gold manifest-eligible',
+              count: analytics.peteyPlantReleaseEligibleCount,
+              color: analytics.peteyPlantReleaseEligibleCount > 0 ? '#165336' : '#8F241E',
+              note: 'Rights approved + zero leakage + indoor domain',
+            },
+          ].map((stage) => {
+            const pct = Math.max(
+              stage.count > 0 ? 2 : 0,
+              Math.round((stage.count / Math.max(1, analytics.total)) * 100)
+            );
+            return (
+              <div key={stage.label} className="space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+                  <span className="font-semibold text-[#162019]">{stage.label}</span>
+                  <span className="font-mono text-xs text-[#4B5950] tabular-nums">
+                    <strong className="text-[#162019]">{stage.count.toLocaleString()}</strong> · {stage.note}
+                  </span>
+                </div>
+                <div className="h-3 rounded-[4px] bg-[#E8EBE2] overflow-hidden">
+                  <div
+                    style={{ width: `${pct}%`, backgroundColor: stage.color }}
+                    className="h-full transition-all"
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -173,8 +242,8 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
                   className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center text-xs"
                 >
                   <div className="md:col-span-4 flex items-baseline justify-between md:block">
-                    <span className="font-semibold text-[#1B261E]">{sp.commonName}</span>
-                    <span className="md:block font-mono text-[11px] text-[#556258] tabular-nums">
+                    <span className="font-semibold text-[#162019]">{sp.commonName}</span>
+                    <span className="md:block font-mono text-xs text-[#4B5950] tabular-nums">
                       {stat.total.toLocaleString()} ({sharePct}%)
                     </span>
                   </div>
@@ -185,7 +254,7 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
                         <>
                           <div
                             style={{ width: `${(stat.train / analytics.maxClassCount) * 100}%` }}
-                            className="bg-[#224434] h-full"
+                            className="bg-[#1E4332] h-full"
                             title={`Train: ${stat.train}`}
                           />
                           <div
@@ -215,7 +284,7 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
                     </div>
                   </div>
 
-                  <div className="md:col-span-3 font-mono text-[11px] text-[#556258] tabular-nums md:text-right">
+                  <div className="md:col-span-3 font-mono text-xs text-[#4B5950] tabular-nums md:text-right">
                     T:{stat.train} · V:{stat.val} · Te:{stat.test}
                   </div>
                 </div>
@@ -223,7 +292,7 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
             })}
           </div>
 
-          <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center gap-4 text-[11px] text-[#556258]">
+          <div className="pt-3 border-t border-[#E4E5DC] flex flex-wrap items-center gap-4 text-xs text-[#4B5950]">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-[2px] bg-[#224434]" /> Train
             </span>
@@ -269,7 +338,7 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
                     <span className="font-medium text-[#1B261E] group-hover:underline truncate">
                       {item.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[#556258] tabular-nums shrink-0">
+                    <span className="font-mono text-xs text-[#4B5950] tabular-nums shrink-0">
                       {count.toLocaleString()}
                     </span>
                   </div>
@@ -369,7 +438,7 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
                     {SPECIES_REGISTRY.map((s) => (
                       <th
                         key={s.id}
-                        className="py-2 px-1.5 text-center font-mono text-[10px] font-semibold"
+                        className="py-2 px-1.5 text-center font-mono text-xs font-semibold"
                         title={s.commonName}
                       >
                         {s.commonName.split(' ')[0].slice(0, 6)}
@@ -496,8 +565,8 @@ export const DatasetAnalyticsPanel: React.FC<DatasetAnalyticsPanelProps> = ({
               </div>
             </div>
             {analytics.gateStats.acceptedErrors > 0 && (
-              <p className="text-[11px] text-[#6B4A14] flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-medium text-[#78490B] flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   {analytics.gateStats.acceptedErrors} misclassified sample
                   {analytics.gateStats.acceptedErrors === 1 ? '' : 's'} would still pass at{' '}

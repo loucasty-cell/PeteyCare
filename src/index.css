@@ -5,31 +5,34 @@
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 
+  /* 60-30-10 Calm Daylight Botanical Studio Palette (Strictly Flat, Zero Gradients) */
   --color-canvas: #f4f3ee;
   --color-sidebar: #eaece5;
   --color-stage: #e8ede4;
   --color-surface: #fcfbf8;
   --color-surface-pure: #ffffff;
   --color-recessed: #e4e6de;
-  --color-line: #dbdcd3;
-  --color-line-strong: #c8cbbd;
+  --color-line: #d8dad0;
+  --color-line-strong: #c4c8ba;
 
-  --color-ink: #1b261e;
-  --color-ink-secondary: #3f4e43;
-  --color-muted: #556258;
+  /* WCAG AA+ High-Contrast Ink Ladder */
+  --color-ink: #162019;
+  --color-ink-secondary: #334138;
+  --color-muted: #4b5950;
 
-  --color-botanical: #224434;
-  --color-botanical-hover: #1a3528;
+  /* 10% Focused Action & Semantic Accent Tokens */
+  --color-botanical: #1e4332;
+  --color-botanical-hover: #163325;
   --color-botanical-tint: #e3ece0;
-  --color-botanical-line: #c6d7c2;
+  --color-botanical-line: #bfd3ba;
 
-  --color-emergency-bg: #f7dfda;
-  --color-emergency-ink: #8a2b24;
-  --color-emergency-line: #e5b9b0;
+  --color-emergency-bg: #fbe4df;
+  --color-emergency-ink: #8f241e;
+  --color-emergency-line: #e4b4ab;
 
-  --color-warn-bg: #f5e9ce;
-  --color-warn-ink: #6b4a14;
-  --color-warn-line: #e2cca0;
+  --color-warn-bg: #fbf0d9;
+  --color-warn-ink: #78490b;
+  --color-warn-line: #dfc28b;
 }
 
 @layer base {
@@ -38,6 +41,7 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -47,7 +51,7 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
     min-height: 100vh;
-    line-height: 1.5;
+    line-height: 1.55;
   }
 
   h1,
@@ -57,24 +61,25 @@
   }
 
   :focus-visible {
-    outline: 2px solid #224434;
+    outline: 2px solid var(--color-botanical);
     outline-offset: 2px;
   }
 }
 
-/* Tactile macOS-weight utility helpers (strictly flat, zero gradients) */
+/* Tactile flat architectural panel (single elevation level, zero CSS gradients) */
 .mac-panel {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(27, 38, 30, 0.045), 0 0 0 0.5px rgba(27, 38, 30, 0.03);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(22, 32, 25, 0.045);
 }
 
 .mac-button-primary {
   background-color: var(--color-botanical);
   color: #ffffff;
-  border: 1px solid #183226;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(24, 50, 38, 0.16);
+  border: 1px solid #142c21;
+  box-shadow: 0 1px 2px rgba(20, 44, 33, 0.14);
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mac-button-primary:hover {
@@ -82,47 +87,334 @@
 }
 
 .mac-button-primary:active {
-  background-color: #142a20;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  background-color: #10251b;
 }
 
 .mac-button-secondary {
   background-color: #ffffff;
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 1.5px rgba(27, 38, 30, 0.05);
+  box-shadow: 0 1px 1.5px rgba(22, 32, 25, 0.04);
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease;
 }
 
 .mac-button-secondary:hover {
-  background-color: #f8f8f4;
-  border-color: #b7bcad;
+  background-color: #f6f6f1;
+  border-color: #aeb4a4;
 }
 
 .mac-button-secondary:active {
-  background-color: #efefe9;
+  background-color: #ecece5;
 }
 
 .mac-input {
   background-color: #ffffff;
-  border: 1px solid #c5c9bc;
+  border: 1px solid #c2c6b8;
   color: var(--color-ink);
   border-radius: 8px;
-  box-shadow: inset 0 1px 2px rgba(27, 38, 30, 0.04);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .mac-input:hover {
-  border-color: #adb3a3;
+  border-color: #9fa695;
 }
 
 .mac-input:focus {
   border-color: var(--color-botanical);
-  box-shadow: 0 0 0 3px rgba(34, 68, 52, 0.12);
+  box-shadow: 0 0 0 3px rgba(30, 67, 50, 0.14);
   outline: none;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Scoped modern slim track styling for the WorkflowBar horizontal node rail */
+.petey-workflow-rail {
+  scrollbar-width: thin;
+  scrollbar-color: #b6c4b0 transparent;
+  scroll-behavior: smooth;
+}
+
+.petey-workflow-rail::-webkit-scrollbar {
+  height: 5px;
+}
+
+.petey-workflow-rail::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.petey-workflow-rail::-webkit-scrollbar-thumb {
+  background-color: #b6c4b0;
+  border-radius: 3px;
+}
+
+.petey-workflow-rail::-webkit-scrollbar-thumb:hover {
+  background-color: #7d9678;
+}
+
+/* Tactile Duolingo-style GPU-composited micro-animations scoped to WorkflowBar cards */
+.duo-workflow-card {
+  border-bottom-width: 4px;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition:
+    transform 130ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 140ms ease,
+    border-bottom-width 90ms ease,
+    background-color 140ms ease;
+}
+
+.duo-workflow-card:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+.duo-workflow-card:active {
+  transform: translate3d(0, 2.5px, 0);
+  border-bottom-width: 1.5px;
+}
+
+@keyframes duo-card-pop {
+  0% {
+    transform: translate3d(0, 2px, 0) scale3d(0.95, 0.94, 1);
+  }
+  32% {
+    transform: translate3d(0, -3px, 0) scale3d(1.045, 0.96, 1);
+  }
+  58% {
+    transform: translate3d(0, 0.5px, 0) scale3d(0.985, 1.028, 1);
+  }
+  80% {
+    transform: translate3d(0, -0.5px, 0) scale3d(1.01, 0.994, 1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes duo-card-handoff {
+  0% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  35% {
+    transform: translate3d(0, 1.5px, 0) scale3d(0.96, 0.95, 1);
+  }
+  70% {
+    transform: translate3d(0, -1px, 0) scale3d(1.02, 1.015, 1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes duo-icon-boing {
+  0% {
+    transform: scale3d(0.74, 0.74, 1) rotate(-14deg);
+  }
+  36% {
+    transform: scale3d(1.22, 1.18, 1) rotate(9deg);
+  }
+  62% {
+    transform: scale3d(0.92, 0.96, 1) rotate(-4deg);
+  }
+  82% {
+    transform: scale3d(1.05, 1.03, 1) rotate(2deg);
+  }
+  100% {
+    transform: scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+@keyframes duo-spark-shoot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.25, 0.25, 1) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(calc(var(--dx) * 0.55), calc(var(--dy) * 0.55), 0)
+      scale3d(1.15, 1.15, 1) rotate(calc(var(--rot) * 0.5));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale3d(0.15, 0.15, 1)
+      rotate(var(--rot));
+  }
+}
+
+@keyframes duo-ring-pop {
+  0% {
+    opacity: 0.92;
+    transform: scale3d(0.6, 0.6, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(1.62, 1.62, 1);
+  }
+}
+
+@keyframes duo-stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.2, 0.2, 1) rotate(-26deg);
+  }
+  48% {
+    opacity: 1;
+    transform: scale3d(1.26, 1.26, 1) rotate(7deg);
+  }
+  76% {
+    opacity: 1;
+    transform: scale3d(0.92, 0.92, 1) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+@keyframes duo-check-draw {
+  0% {
+    stroke-dashoffset: 18;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes duo-glint-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  }
+  18% {
+    opacity: 0.72;
+  }
+  82% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(360%, 0, 0) skewX(-22deg);
+  }
+}
+
+@keyframes duo-vine-flow {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 40;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes duo-leaf-boing {
+  0% {
+    transform: scale3d(0.84, 0.84, 1) rotate(-10deg);
+  }
+  42% {
+    transform: scale3d(1.28, 1.24, 1) rotate(8deg);
+  }
+  72% {
+    transform: scale3d(0.94, 0.96, 1) rotate(-3deg);
+  }
+  100% {
+    transform: scale3d(1, 1, 1) rotate(0deg);
+  }
+}
+
+@keyframes duo-bar-snap {
+  0% {
+    transform: scaleX(0);
+  }
+  65% {
+    transform: scaleX(1.04);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.duo-anim-arrive {
+  animation: duo-card-pop 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-handoff {
+  animation: duo-card-handoff 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-icon-boing {
+  animation: duo-icon-boing 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-spark {
+  animation: duo-spark-shoot 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.duo-anim-ring {
+  animation: duo-ring-pop 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.duo-anim-stamp {
+  animation: duo-stamp-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-check-stroke {
+  stroke-dasharray: 18;
+  animation: duo-check-draw 300ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+.duo-anim-glint {
+  animation: duo-glint-sweep 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-vine {
+  stroke-dasharray: 18 42;
+  animation: duo-vine-flow 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-leaf {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: duo-leaf-boing 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.duo-anim-bar {
+  transform-origin: left center;
+  animation: duo-bar-snap 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile GPU-composited canopy wiggle on PeteyCare Lab emblem hover */
+@keyframes petey-canopy-sway {
+  0% {
+    transform: rotate(0deg) scale3d(1, 1, 1);
+  }
+  32% {
+    transform: rotate(-7deg) scale3d(1.06, 1.04, 1);
+  }
+  65% {
+    transform: rotate(5deg) scale3d(1.03, 1.02, 1);
+  }
+  100% {
+    transform: rotate(0deg) scale3d(1, 1, 1);
+  }
+}
+
+.petey-logo-interactive .petey-logo-canopy {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+}
+
+.group:hover .petey-logo-interactive .petey-logo-canopy,
+.petey-logo-interactive:hover .petey-logo-canopy {
+  animation: petey-canopy-sway 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

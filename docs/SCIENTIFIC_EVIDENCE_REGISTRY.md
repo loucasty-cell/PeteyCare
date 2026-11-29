@@ -1,0 +1,32 @@
+# Scientific Evidence Registry — PeteyCare Botanical Intelligence Lab
+
+Every botanical, soil-physics, pathology, and care-threshold claim in PeteyCare is tracked here with explicit epistemic status and known limitations. Any numeric claim without measured or peer-reviewed evidence is marked `unknown` (`null` in code) and assigned an open research task.
+
+## Epistemic Status Definitions
+- `measured`: Direct calibrated physical measurement with instrument metadata and uncertainty.
+- `observed`: Recorded physical observation (e.g., tactile soil check, standing saucer water, visual cue).
+- `literature_supported`: Supported by peer-reviewed plant science or university horticultural extension publications.
+- `inferred`: Heuristic or differential reasoning derived from partial inputs; never confirmed ground truth.
+- `predicted`: Model or agent output pending human verification.
+- `synthetic`: Programmatically generated test/simulation fixture; permanently excluded from PeteyPlant release manifests.
+- `unknown`: Evidence missing or unverified; must never be filled with invented constants.
+
+## Audited Claims & Remediations (Phase 1)
+
+| Domain | Claim / Behavior | Prior State (Defective) | Corrected State (Phase 1) | Epistemic Status | Primary Sources / Open Research Task |
+| --- | --- | --- | --- | --- | --- |
+| Container Hydrology | Bottom gravel / stone / LECA layer inside a drained pot | Rewarded `+10` aeration; penalized `0%` stone layer as causing compaction. | Modeled accurately: coarse layers beneath finer media create a textural discontinuity that **raises the perched water table** into the reduced root zone. Uniformly porous substrate + open drainage hole is optimal. | `literature_supported` | Chalker-Scott (Washington State Univ. Extension, "The Myth of Drainage Material in Container Plantings"); Spomer (Univ. of Illinois container soil physics). |
+| Container Hydrology | Sealed pots without drainage holes | Treated stone + charcoal as a viable long-term fix with moderate penalty. | Flagged as **High Perched-Water / Hypoxia Risk** regardless of internal gravel or charcoal; recommends drained inner nursery pot inside cachepot. | `literature_supported` | Univ. of Maryland Extension (`watering-indoor-plants`), WSU Extension. |
+| Carbon Materials | Horticultural charcoal vs. Activated carbon vs. Biochar | Conflated as a single mandatory "activated carbon / coals" drainage & toxin layer. | Explicitly separated: (1) **Horticultural charcoal** (unactivated coarse wood chunks), (2) **Activated carbon** (microporous adsorbent; saturates over time; does not fix drainage), (3) **Biochar** (blended uniformly 5–10% vol, pre-charged to avoid temporary N immobilization/pH rise). BBQ briquettes explicitly unsafe. | `literature_supported` | Horticultural substrate chemistry literature; **Research Task RT-01**: measure EC, pH drift, and air-filled porosity impact of 5% vs 10% pre-charged biochar across indoor mixes. |
+| Root Architecture | Exact root uptake depth percentages (e.g. `18–72%`) | Presented invented `[min, max]%` uptake bands for all 8 species as factual guidance. | Removed from approved numeric guidance (`measuredRootDepthCm: null`). Replaced with qualitative botanical morphology (epiphytic/aroid, rhizomatous, tuberous, fibrous) and explicit `unknown` measurement flag. | `unknown` (numeric) / `literature_supported` (morphology) | **Research Task RT-02**: Review GRooT & TRY trait databases and capture standardized RhizoVision Explorer indoor pot root-depth measurements by container height. |
+| Substrate Porosity | Exact target AFP% bands (e.g. `22–32%`) | Presented invented species-specific AFP% ranges as verified constants. | Removed from approved numeric targets (`measuredAfpTargetPct: null`). Retained qualitative drainage/aeration class aligned with PeteyPlant `soil_substrates.py`. | `unknown` (numeric) / `literature_supported` (qualitative class) | **Research Task RT-03**: Gravimetric container capacity & air-filled porosity bench testing across commercial mixes (coarse aroid, mineral succulent, aerated coir/peat). |
+| Taxonomy | Canonical launch species IDs | `areca-palm` listed only as `Dypsis lutescens`. | Mapped explicitly to PeteyPlant `lens_taxonomy.py` (`petey-lens-1`) while noting accepted Kew POWO name `Chrysalidocarpus lutescens` (`powo.science.kew.org/taxon/665962-1`), plus synonyms `Sansevieria trifasciata`, `Calathea makoyana`, `Aloe barbadensis`. | `literature_supported` | Royal Botanic Gardens, Kew (POWO) & PeteyPlant `backend/services/lens_taxonomy.py`. |
+| Pathology / Symptoms | Leaf symptoms vs. pathogen diagnoses | Photo/symptom triage labeled as "Disease Detection" implying confirmed Pythium/Erwinia diagnosis. | Reframed strictly as **Visual Symptom Differential Hypotheses** (`confirmedDiagnosis: false`, `evidenceClass: 'inferred'`) paired with required physical/lab verification steps and aligned with PeteyPlant's 8 ternary visual symptom classes. | `inferred` | **Research Task RT-04**: Collect human-reviewed indoor symptom imagery mapped to PeteyPlant's 8 visual symptom labels (`SYMPTOMS`) with physical verification metadata. |
+| Moisture Sensing | Raw `%` sensor readings vs. calibrated VWC | Treated raw moisture `%` and legacy `dryThreshold` (`12–34%`) as interchangeable physical truth. | Explicitly labeled as `rawMoistureIndexPct` (`uncalibrated`) vs `volumetricWaterContentPct: null` (`measured` only after substrate-specific calibration). Legacy `careEngine.ts` thresholds tagged as unverified heuristics. | `inferred` / `unknown` | **Research Task RT-05**: Gravimetric calibration curves (raw capacitive reading vs mass-based VWC) per substrate class. |
+
+## External Research Resources — Pre-Ingestion Licensing & Applicability Checklist
+Before ingesting any external dataset into PeteyCare or PeteyPlant:
+1. **TRY Plant Trait Database** — Verify CC-BY / restricted-access per-trait license terms; indoor ornamental cultivar applicability is often sparse compared to wild field specimens.
+2. **GRooT (Global Root Trait Database)** — Verify license and filter for container/herbaceous relevance; field root depths do not transfer directly to bounded indoor containers.
+3. **RhizoVision Explorer** — Open-source root image analysis protocol (MIT); suitable for generating primary `measured` indoor root-morphology datasets.
+4. **Kew POWO / GBIF / Pl@ntNet** — Verify image-level creator attribution, CC license compatibility, non-commercial restrictions, and domain shift (outdoor wild flora vs. indoor potted houseplants).

@@ -1,0 +1,4 @@
+{"id":"EXP-RT-01","code":"RT-01","protocol":"sensor_calibration","status":"planned","goldSamples":0,"note":"Awaiting gravimetric balance + capacitive probe calibration runs."}
+{"id":"EXP-RT-02","code":"RT-02","protocol":"root_morphology","status":"planned","goldSamples":0,"note":"Awaiting RhizoVision Explorer scaled indoor root scans."}
+{"id":"EXP-RT-03","code":"RT-03","protocol":"soil_hydrology","status":"planned","goldSamples":0,"note":"Awaiting paired container capacity & AFP column trials."}
+{"id":"EXP-ML-001","code":"ML-BIOCLIP-BASE","protocol":"species_classification","backbone":"BioCLIP","status":"blocked_no_gold_data","note":"Blocked until rights-approved indoor plant_instance_id Gold splits exist."}

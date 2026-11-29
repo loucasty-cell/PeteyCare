@@ -1,21 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { useLab } from '../store/LabContext';
+import { PeteyLogo } from './PeteyLogo';
 
 const STEPS = [
   {
     title: 'Meet your specimen',
-    body: 'Choose any plant from the stage switcher or My Garden. Each plant keeps its own confirmed or unknown species, pot volume, growing conditions, and independent trial history.',
+    body: 'Choose any plant from the stage switcher or Test Specimens. Each specimen keeps its own confirmed or unknown species, pot volume (L), growing conditions, and independent trial history.',
     actionLabel: 'Continue',
   },
   {
-    title: 'Change one condition',
-    body: 'Lower the soil moisture, clear it to test an unknown reading, or open Edit conditions to test stale sensors, conflicts, or standing water. The care card and plant character update from the same deterministic rule.',
+    title: 'Simulate hydrology & care conditions',
+    body: 'Test soil hydraulic conductivity (K_sat), moisture diffusion waves, NPK nutrient profiles, or stale sensors. Every chart and 3D chamber updates from deterministic scientific models with explicit provenance.',
     actionLabel: 'Continue',
   },
   {
-    title: 'Freeze a trial & validate',
-    body: 'Save a trial to lock the exact inputs, units, rule version, and decision. Compare Baseline vs. Candidate in Model Lab or record what actually happened in Validation Log—past trials stay intact even if you edit the plant later.',
+    title: 'Freeze trials & export lab reports',
+    body: 'Save immutable care trials, export high-resolution 3D specimen plates or CSV/JSON datasets, and verify field outcomes in the Validation Log—past records stay intact even if you edit the plant later.',
     actionLabel: 'Open Care Simulator',
   },
 ];
@@ -23,6 +24,18 @@ const STEPS = [
 export const WalkthroughModal: React.FC = () => {
   const { tourOpen, closeTour, navigate } = useLab();
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    if (!tourOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStep(0);
+        closeTour();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tourOpen, closeTour]);
 
   if (!tourOpen) return null;
 
@@ -56,9 +69,12 @@ export const WalkthroughModal: React.FC = () => {
     >
       <div className="mac-panel bg-[#FCFBF8] w-full max-w-md overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#DBDCD3] bg-[#F4F3EE]">
-          <span className="font-mono text-xs font-medium text-[#556258] tabular-nums">
-            Step {step + 1} of {STEPS.length}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <PeteyLogo size={26} />
+            <span className="font-mono text-xs font-medium text-[#556258] tabular-nums">
+              PeteyCare Lab · Step {step + 1} of {STEPS.length}
+            </span>
+          </div>
           <button
             type="button"
             onClick={handleClose}
@@ -79,8 +95,8 @@ export const WalkthroughModal: React.FC = () => {
             {STEPS.map((_, idx) => (
               <span
                 key={idx}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === step ? 'w-7 bg-[#224434]' : 'w-2 bg-[#D3D6CA]'
+                className={`h-1.5 rounded-[3px] transition-all ${
+                  idx === step ? 'w-7 bg-[#1E4332]' : 'w-2 bg-[#D3D6CA]'
                 }`}
               />
             ))}

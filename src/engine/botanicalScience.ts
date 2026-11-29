@@ -4,6 +4,10 @@ import {
   RuleVersion,
 } from '../types/lab';
 import {
+  CarbonMaterialType,
+  DataOrigin,
+} from '../types/annotation';
+import {
   evaluateCare,
   getSpeciesById,
   SPECIES_REGISTRY,
@@ -12,24 +16,42 @@ import {
 
 export interface SoilRecipeComponent {
   material: string;
-  percent: number;
   role: string;
+  qualitativeProportion: 'Primary base' | 'Structural aeration' | 'Mineral grit' | 'Optional amendment';
 }
 
-export interface StratigraphyLayerSpec {
-  layerName: string;
-  depthPercent: [number, number]; // e.g., [10, 15] % of pot height
-  material: string;
-  particleSizeMm: string;
-  physiologicalRole: string;
+export interface HydrologyGuidance {
+  drainageHolePolicy: string;
+  bottomStoneLayerVerdict: string;
+  perchedWaterTablePhysics: string;
+  evidenceStatus: DataOrigin;
+}
+
+export interface CarbonAmendmentGuidance {
+  recommendedRole: string;
+  horticulturalCharcoalNote: string;
+  activatedCarbonNote: string;
+  biocharNote: string;
+  safetyWarning: string;
+  evidenceStatus: DataOrigin;
+  researchTaskId: string;
 }
 
 export interface SpeciesBotanicalProfile {
   speciesId: string;
+  /** Exact key used by PeteyPlant backend/services/lens_taxonomy.py (petey-lens-1) */
+  peteyPlantTaxonKey: string;
+  /** Kew Plants of the World Online (POWO) accepted scientific name */
+  kewAcceptedName: string;
+  kewUrl: string | null;
+  evidenceSummary: DataOrigin;
   rootArchitecture: {
     classification: string;
     morphology: string;
-    primaryUptakeDepthPct: [number, number]; // e.g., [20, 70] % from soil surface
+    /** Null until directly measured in indoor containers under Research Task RT-02 */
+    measuredRootDepthCm: [number, number] | null;
+    rootDepthEvidence: DataOrigin;
+    rootDepthResearchTaskId: string;
     oxygenDemand: 'High' | 'Moderate-High' | 'Moderate' | 'Very High (Xerophytic)';
     rhizosphereSensitivity: string;
   };
@@ -39,17 +61,20 @@ export interface SpeciesBotanicalProfile {
     crownAvoidanceWarning: string;
     waterQualityNote: string;
     absorptionCadence: string;
-    targetAirFilledPorosityPct: [number, number];
+    /** Null until directly measured via container AFP protocol under Research Task RT-03 */
+    measuredAfpTargetPct: [number, number] | null;
+    afpEvidence: DataOrigin;
+    afpResearchTaskId: string;
   };
   substratePractice: {
     mixName: string;
-    targetPh: [number, number];
+    /** Qualitative pH tendency — exact numeric ranges remain literature-general until container substrate testing */
+    phTendency: string;
     drainageClass: 'Fast-draining chunky' | 'Gritty mineral-fast' | 'Aerated moisture-retentive' | 'Balanced indoor loam';
     components: SoilRecipeComponent[];
-    stoneBaseLayer: StratigraphyLayerSpec;
-    activatedCarbonLayer: StratigraphyLayerSpec;
+    hydrologyGuidance: HydrologyGuidance;
+    carbonAmendmentGuidance: CarbonAmendmentGuidance;
     topCollarPractice: string;
-    perchedWaterTableNote: string;
   };
   commonDiseaseIds: string[];
 }
@@ -69,6 +94,7 @@ export interface DiseaseProfile {
   targetBboxLabel: 'Disease lesion' | 'Leaf symptom' | 'Root zone' | 'Pest area' | 'Stem / Crown' | 'Pot / Soil';
   visualDiagnosticCues: string[];
   rootAndSoilTriggers: string[];
+  requiredVerificationSteps: string[];
   highRiskSpeciesIds: string[];
   bestSolutionPractices: string[];
   soilAndLayerRemediation: string;
@@ -80,8 +106,12 @@ export interface SubstrateEvaluationInput {
   speciesId: string;
   potHeightCm: number;
   hasDrainageHole: boolean;
+  /** Height (cm) of any coarse gravel/stone/LECA layer placed at the pot bottom */
   stoneLayerCm: number;
+  /** Optional height (cm) of a bottom charcoal/carbon layer if layered (0 when uniformly blended or absent) */
   carbonLayerCm: number;
+  /** Explicit carbon material classification */
+  carbonMaterial?: CarbonMaterialType;
   soilMixType: 'chunky-aroid' | 'gritty-succulent' | 'moisture-aerated' | 'standard-peat';
   compactionLevel: 'loose' | 'moderate' | 'compacted';
 }
@@ -89,11 +119,16 @@ export interface SubstrateEvaluationInput {
 export interface SubstrateEvaluationResult {
   speciesId: string;
   speciesName: string;
-  aerationScore: number; // 0..100
+  evidenceClass: DataOrigin;
+  modelDisclaimer: string;
+  aerationScore: number; // 0..100 qualitative hydrological index (not measured AFP%)
   breathingRating: 'Optimal' | 'Acceptable' | 'Hypoxia Risk';
   stoneLayerPct: number;
   carbonLayerPct: number;
   activeSoilPct: number;
+  carbonMaterial: CarbonMaterialType;
+  /** Estimated upward elevation of perched water zone caused by a coarse bottom textural barrier */
+  perchedWaterShiftNote: string;
   perchedWaterRisk: 'Low' | 'Moderate' | 'High';
   effectiveDryThresholdDeltaPct: number;
   findings: string[];
@@ -107,9 +142,14 @@ export interface HybridMultimodalInput {
   detectedDiseaseId: string | null; // 'healthy' | DiseaseProfile['id'] | null
   diseaseConfidencePct?: number | null;
   sensorInput: CareInput;
+  /** Explicit container interior height in cm — never inferred from Litres */
+  potHeightCm?: number;
+  /** Explicit container volume in Litres — overrides sensorInput.pot if supplied */
+  potVolumeL?: number;
   substrate: {
     hasStoneLayer: boolean;
     hasCarbonLayer: boolean;
+    carbonMaterial?: CarbonMaterialType;
     hasDrainageHole: boolean;
     soilMixType: SubstrateEvaluationInput['soilMixType'];
   };
@@ -117,15 +157,26 @@ export interface HybridMultimodalInput {
 }
 
 export interface HybridMultimodalResult {
+  epistemicMetadata: {
+    evidenceClass: DataOrigin;
+    notBiologicalGroundTruth: true;
+    potVolumeL: number;
+    potHeightCm: number;
+    moistureUnitNote: string;
+    missingEvidencePrompt: string | null;
+  };
   tabularDecision: CareResult;
   visionSummary: {
     predictedSpeciesName: string;
     confidencePct: number | null;
     speciesAgreedWithProfile: boolean | null;
     diseaseProfile: DiseaseProfile | null;
+    symptomHypothesisOnly: boolean;
   };
   substrateImpact: {
     aerationModifier: 'improved' | 'baseline' | 'hypoxia-risk';
+    perchedWaterRisk: SubstrateEvaluationResult['perchedWaterRisk'];
+    carbonMaterial: CarbonMaterialType;
     notes: string[];
   };
   fusedDecision: {
@@ -139,490 +190,619 @@ export interface HybridMultimodalResult {
   };
 }
 
+/**
+ * Canonical container physical-unit mappings so Litres (L) and interior height (cm)
+ * are never confused across UI forms, dataset exports, or MCP tools.
+ */
+export function potSizeToVolumeL(potSize: 'small' | 'medium' | 'large'): number {
+  if (potSize === 'small') return 1.2;
+  if (potSize === 'large') return 5.5;
+  return 2.8;
+}
+
+export function potSizeToHeightCm(potSize: 'small' | 'medium' | 'large'): number {
+  if (potSize === 'small') return 12;
+  if (potSize === 'large') return 24;
+  return 16;
+}
+
+export const CARBON_MATERIAL_OPTIONS: Array<{
+  id: CarbonMaterialType;
+  label: string;
+  shortDesc: string;
+}> = [
+  {
+    id: 'none',
+    label: 'None (uniform mix only)',
+    shortDesc: 'Standard best practice for drained pots with porous bulk substrate.',
+  },
+  {
+    id: 'biochar_amended',
+    label: 'Pre-charged biochar (uniformly blended)',
+    shortDesc: 'Pyrolyzed carbon blended evenly into mix (5–10% v/v); verify pH & pre-charging.',
+  },
+  {
+    id: 'horticultural_charcoal',
+    label: 'Horticultural charcoal (coarse wood chunks)',
+    shortDesc: 'Raw wood charcoal; adds coarse inert fragments, does not cure poor drainage.',
+  },
+  {
+    id: 'activated_carbon',
+    label: 'Activated carbon (adsorptive granules)',
+    shortDesc: 'High-surface-area carbon; temporarily adsorbs odors/organics until saturated.',
+  },
+];
+
+export interface EvidenceRegistryEntry {
+  claimId: string;
+  domain: string;
+  status: DataOrigin;
+  statement: string;
+  reference: string;
+  openResearchTaskId: string | null;
+}
+
+export const SCIENTIFIC_EVIDENCE_REGISTRY: EvidenceRegistryEntry[] = [
+  {
+    claimId: 'HYDRO-01',
+    domain: 'Container soil hydrology',
+    status: 'literature_supported',
+    statement:
+      'Placing coarse gravel, stones, or LECA at the bottom of a drained pot creates a textural discontinuity that raises the perched water table upward into the root zone rather than improving drainage.',
+    reference:
+      'WSU Extension (Chalker-Scott, "The Myth of Drainage Material in Container Plantings"); Spomer (1974/1980) container soil water retention physics.',
+    openResearchTaskId: 'RT-03',
+  },
+  {
+    claimId: 'HYDRO-02',
+    domain: 'Drainage hole requirement',
+    status: 'literature_supported',
+    statement:
+      'An unobstructed bottom drainage hole combined with a uniformly porous, species-appropriate bulk substrate is the primary defense against rhizosphere hypoxia.',
+    reference: 'University horticultural extension container production standards; PeteyPlant soil_substrates.py.',
+    openResearchTaskId: null,
+  },
+  {
+    claimId: 'CARB-01',
+    domain: 'Carbon amendments',
+    status: 'literature_supported',
+    statement:
+      'Horticultural charcoal, activated carbon, and pre-charged uniformly blended biochar are physically and chemically distinct materials; none substitutes for a drainage hole, and BBQ briquettes are phytotoxic.',
+    reference: 'International Biochar Initiative / university soilless substrate literature.',
+    openResearchTaskId: 'RT-04',
+  },
+  {
+    claimId: 'ROOT-01',
+    domain: 'Species root-depth percentages',
+    status: 'unknown',
+    statement:
+      'Exact indoor container root-uptake depth percentage bands are not yet experimentally measured for the 8 launch species and are withheld (null) pending RhizoVision Explorer container trials.',
+    reference: 'Open Research Task RT-02 (GRooT / RhizoVision Explorer protocol).',
+    openResearchTaskId: 'RT-02',
+  },
+  {
+    claimId: 'AFP-01',
+    domain: 'Species air-filled porosity targets',
+    status: 'unknown',
+    statement:
+      'Species-specific numeric AFP (%) targets are withheld (null) until gravimetric container capacity and air-filled porosity curves are measured across standardized mixes.',
+    reference: 'Open Research Task RT-03 (Gravimetric Container Capacity & AFP Protocol).',
+    openResearchTaskId: 'RT-03',
+  },
+  {
+    claimId: 'SENS-01',
+    domain: 'Moisture sensing units',
+    status: 'unknown',
+    statement:
+      'Raw capacitance/resistance moisture probe readings (%) are uncalibrated indices and must never be treated as gravimetric or volumetric water content (VWC %) without substrate-specific calibration.',
+    reference: 'Open Research Task RT-01 (Multi-Substrate Sensor Calibration Protocol).',
+    openResearchTaskId: 'RT-01',
+  },
+  {
+    claimId: 'PATH-01',
+    domain: 'Visual symptom triage',
+    status: 'inferred',
+    statement:
+      'Visual leaf or root cues generate differential hypotheses only; confirmed fungal, oomycete, or bacterial pathogen diagnoses require physical inspection, microscopy, or lab assay.',
+    reference: 'Plant diagnostic clinic standards; PeteyPlant lens_pipeline/symptoms.py (8 visual symptom classes).',
+    openResearchTaskId: 'RT-05',
+  },
+  {
+    claimId: 'TAX-01',
+    domain: 'Nomenclature alignment',
+    status: 'literature_supported',
+    statement:
+      'PeteyPlant launch taxonomy key Dypsis lutescens corresponds to Kew POWO accepted name Chrysalidocarpus lutescens (https://powo.science.kew.org/taxon/665962-1).',
+    reference: 'Kew Plants of the World Online (POWO) & PeteyPlant backend/services/lens_taxonomy.py (8ec780c).',
+    openResearchTaskId: null,
+  },
+];
+
+const SHARED_HYDROLOGY_NOTE =
+  'Container soil physics (Spomer / WSU Extension): water moves from fine potting mix into coarse bottom gravel only after the fine layer directly above the interface becomes fully saturated. A bottom stone/gravel layer therefore raises the perched water table upward and reduces effective rooting depth. Use an unobstructed drainage hole and uniformly porous substrate throughout the pot.';
+
+const SHARED_CARBON_GUIDANCE: CarbonAmendmentGuidance = {
+  recommendedRole:
+    'Optional bulk amendment — never required as a bottom drainage layer in a pot with a drainage hole.',
+  horticulturalCharcoalNote:
+    'Raw wood charcoal chunks provide inert coarse pore structure if mixed evenly; placed as a bottom layer it behaves like gravel and does not cure poor drainage.',
+  activatedCarbonNote:
+    'High-surface-area activated carbon temporarily adsorbs dissolved organic compounds and odors in enclosed vessels until adsorption sites saturate; it does not eliminate anaerobic saturation.',
+  biocharNote:
+    'Pre-charged, low-ash biochar blended uniformly (typically 5–10% by volume) can modestly support cation buffering and microbial pore space; uncharged alkaline biochar can temporarily tie up nitrogen or raise pH (RT-04).',
+  safetyWarning:
+    'Never use BBQ charcoal briquettes — they contain chemical accelerants, coal dust, binders, and caustic ash.',
+  evidenceStatus: 'literature_supported',
+  researchTaskId: 'RT-04',
+};
+
 export const SPECIES_BOTANICAL_PROFILES: Record<string, SpeciesBotanicalProfile> = {
   monstera: {
     speciesId: 'monstera',
+    peteyPlantTaxonKey: 'Monstera deliciosa',
+    kewAcceptedName: 'Monstera deliciosa Liebm.',
+    kewUrl: 'https://powo.science.kew.org/taxon/87478-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Hemiepiphytic dimorphic (fleshy subterranean + aerial)',
+      classification: 'Hemiepiphytic dimorphic (fleshy subterranean + adventitious aerial roots)',
       morphology:
-        'Thick white-cream subterranean feeder roots branch through coarse air pockets, supplemented by adventitious aerial roots coated in absorbent epidermal tissue.',
-      primaryUptakeDepthPct: [18, 72],
+        'Thick fleshy subterranean roots explore coarse aerated pockets, supplemented by adventitious aerial roots along climbing stem nodes.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'High',
       rhizosphereSensitivity:
-        'Rapidly develops hypoxic root necrosis if perched water saturates fine lateral feeder tips for >24 hours.',
+        'Prone to hypoxic root necrosis when fine compacted media remain waterlogged around lateral feeder roots.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Slow perimeter drench 2–4 cm inside pot rim, cycling 360° around the rootball',
+      optimalPlacement: 'Slow perimeter drench inside pot rim until runoff exits the drainage hole',
       techniqueSteps: [
-        'Pour slowly in two 30-second pulses around the outer perimeter so water penetrates bark crevices without channeling straight down the pot wall.',
-        'Allow 10–15% runoff into saucer, then empty saucer completely after 10 minutes so the stone layer stays aerated.',
-        'Redirect aerial roots into the upper soil collar or a damp moss pole rather than misting foliage heavily.',
+        'Pour slowly in two short pulses around the outer perimeter so coarse bark wets evenly instead of channeling straight down the pot wall.',
+        'Allow excess gravitational water to exit freely through the bottom drainage hole, then empty the saucer after 10 minutes.',
+        'Avoid soaking emerging leaf sheaths or burying petioles below the substrate surface.',
       ],
       crownAvoidanceWarning:
-        'Keep petiole bases and emerging leaf sheaths dry to prevent Erwinia soft rot at the node.',
-      waterQualityNote: 'Tolerates room-temperature tap water; avoid cold water (<16°C) which shocks tropical root hairs.',
-      absorptionCadence: 'Deep soak when top 5 cm reads dry (~35% moisture), followed by full gravitational drain.',
-      targetAirFilledPorosityPct: [22, 32],
+        'Keep petiole bases and emerging leaf sheaths dry to minimize soft rot risk at nodes.',
+      waterQualityNote: 'Room-temperature water; avoid cold water (<16°C) that stresses tropical roots.',
+      absorptionCadence: 'Wait until upper substrate has visibly dried and pot weight has dropped noticeably (exact VWC threshold pending RT-01).',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Chunky Aerated Aroid Mix',
-      targetPh: [5.5, 6.8],
+      mixName: 'Uniformly Coarse Aerated Aroid Mix',
+      phTendency: 'Slightly acidic to neutral (general horticultural literature; exact cultivar optimum unmeasured indoors)',
       drainageClass: 'Fast-draining chunky',
       components: [
-        { material: 'Aged pine / orchid bark (9–15 mm)', percent: 35, role: 'Structural air channels & epiphytic grip' },
-        { material: 'Buffered coco coir / chunky peat', percent: 25, role: 'Capillary moisture reserve' },
-        { material: 'Pumice or coarse perlite (4–8 mm)', percent: 20, role: 'Permanent non-compacting macro-porosity' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Toxin/salt adsorption & microbial O₂ pores' },
-        { material: 'Screened worm castings', percent: 10, role: 'Gentle slow-release micronutrients' },
+        { material: 'Aged pine / orchid bark (coarse grade)', qualitativeProportion: 'Structural aeration', role: 'Maintains macro-pores throughout the full pot depth' },
+        { material: 'Buffered coco coir or peat base', qualitativeProportion: 'Primary base', role: 'Capillary moisture reserve' },
+        { material: 'Pumice or coarse perlite', qualitativeProportion: 'Mineral grit', role: 'Non-compacting mineral porosity' },
+        { material: 'Pre-charged biochar or rinsed horticultural charcoal (blended evenly)', qualitativeProportion: 'Optional amendment', role: 'Optional structural/cation buffer — blended uniformly, not as a bottom layer' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Washed lava rock, coarse pumice, or LECA pebbles',
-        particleSizeMm: '8–14 mm',
-        physiologicalRole:
-          'Creates a sub-soil oxygen plenum above drainage holes so excess gravitational water clears fleshy subterranean roots immediately.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open bottom drainage hole required for routine indoor culture.',
+        bottomStoneLayerVerdict: 'Do NOT place a gravel/stone layer at the bottom of a drained pot — it raises the perched water table.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [5, 8],
-        material: 'Granular activated hardwood charcoal / biochar (rinsed)',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole:
-          'Sits directly over the stone layer to prevent fine coir from clogging stone air pockets while adsorbing anaerobic tannins, odors, and excess mineral salts.',
-      },
-      topCollarPractice: 'Leave stem base 1–2 cm proud of soil surface; avoid dense decorative gravel directly against petioles.',
-      perchedWaterTableNote:
-        'Use a drainage hole whenever possible; keep stone + carbon combined <= 22% of pot height so the saturated capillary fringe stays below the primary 18–72% root zone.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep stem base proud of the substrate line; avoid burying petioles.',
     },
     commonDiseaseIds: ['root-rot-pythium', 'fungal-leaf-spot', 'edema-mesophyll', 'spider-mites'],
   },
   'golden-pothos': {
     speciesId: 'golden-pothos',
+    peteyPlantTaxonKey: 'Epipremnum aureum',
+    kewAcceptedName: 'Epipremnum aureum (Linden & André) G.S.Bunting',
+    kewUrl: 'https://powo.science.kew.org/taxon/87000-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Adventitious nodal & fine-medium fibrous network',
+      classification: 'Adventitious nodal & fibrous root network',
       morphology:
-        'Fast-colonizing fibrous roots radiate horizontally from buried vine nodes, maximizing surface contact in the upper two-thirds of the container.',
-      primaryUptakeDepthPct: [15, 65],
+        'Fibrous roots radiate from buried vine nodes through aerated container media; tolerates brief drydowns better than sustained saturation.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'Moderate-High',
       rhizosphereSensitivity:
-        'Forgiving of brief dry spells, but prolonged wet compaction causes rapid stem-base blackening and lower-leaf yellowing.',
+        'Prolonged waterlogged compaction leads to stem-base blackening and lower-leaf chlorosis.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Even spiral pour across mid-surface and rim, or 12-minute bottom capillary soak',
+      optimalPlacement: 'Even spiral pour across substrate surface or brief bottom-watering soak when hydrophobic',
       techniqueSteps: [
-        'Water evenly across the potting surface avoiding dense vine crowns so every rooted node receives moisture.',
-        'If soil pulls away from the pot wall (hydrophobic coir), bottom-water for 10–15 minutes then drain completely.',
-        'Drain saucer fully; never let trailing vines rest in standing saucer runoff.',
+        'Water evenly across the potting surface so rooted vine nodes rehydrate uniformly.',
+        'If coir/peat pulls away from the pot wall, bottom-water briefly then drain completely.',
+        'Empty the catch saucer so trailing stems and lower roots never sit in standing water.',
       ],
-      crownAvoidanceWarning: 'Avoid pooling water on tightly crowded cuttings where airflow is restricted.',
-      waterQualityNote: 'Standard room-temperature tap water is fine; let heavily chlorinated water rest overnight.',
-      absorptionCadence: 'Moderate-to-deep soak once soil moisture drops near 30% and upper 4 cm feels dry.',
-      targetAirFilledPorosityPct: [18, 28],
+      crownAvoidanceWarning: 'Avoid pooling water over tightly crowded cuttings in dim, low-airflow rooms.',
+      waterQualityNote: 'Standard room-temperature water is generally tolerated.',
+      absorptionCadence: 'Water thoroughly after upper substrate dries and container feels noticeably lighter (calibrated VWC pending RT-01).',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Aerated Trailing Aroid Blend',
-      targetPh: [6.0, 6.8],
+      mixName: 'Uniform Aerated Trailing Aroid Mix',
+      phTendency: 'Slightly acidic to neutral',
       drainageClass: 'Fast-draining chunky',
       components: [
-        { material: 'Buffered coco coir / indoor peat base', percent: 40, role: 'Even lateral capillary wicking for fibrous roots' },
-        { material: 'Fine-medium orchid bark (5–10 mm)', percent: 25, role: 'Prevents compaction over multi-year trailing growth' },
-        { material: 'Pumice or perlite (3–6 mm)', percent: 20, role: 'Root-zone oxygen diffusion' },
-        { material: 'Granular horticultural charcoal', percent: 8, role: 'Sweetens enclosed indoor pots & binds leachates' },
-        { material: 'Compost / worm castings', percent: 7, role: 'Sustained chlorophyll & foliage vigor' },
+        { material: 'Buffered coco coir / indoor potting base', qualitativeProportion: 'Primary base', role: 'Even lateral capillary moisture distribution' },
+        { material: 'Fine-medium pine bark', qualitativeProportion: 'Structural aeration', role: 'Resists long-term compaction' },
+        { material: 'Pumice or coarse perlite', qualitativeProportion: 'Mineral grit', role: 'Uniform root-zone gas exchange' },
+        { material: 'Pre-charged biochar (optional, blended)', qualitativeProportion: 'Optional amendment', role: 'Optional uniformly blended carbon amendment' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Washed pumice, river gravel, or LECA',
-        particleSizeMm: '6–12 mm',
-        physiologicalRole: 'Prevents pot-bottom sealing and maintains airflow beneath dense fibrous root mats.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Use a pot with unobstructed bottom drainage holes.',
+        bottomStoneLayerVerdict: 'Avoid bottom stone/gravel layers — keep the porous mix uniform all the way to the drainage hole.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [5, 8],
-        material: 'Granular horticultural charcoal',
-        particleSizeMm: '2–5 mm',
-        physiologicalRole: 'Traps anaerobic compounds and keeps fine peat from silting into the stone drainage bed.',
-      },
-      topCollarPractice: 'Keep soil 1.5 cm below rim for even watering; pin bare vine nodes lightly onto surface only if propagating.',
-      perchedWaterTableNote:
-        'Combined stone + charcoal height should stay under 20–22% of pot depth to preserve ample rooting volume for vigorous vines.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep soil ~1.5 cm below pot rim for clean watering without overflow.',
     },
     commonDiseaseIds: ['root-rot-pythium', 'fungus-gnats', 'mealybugs-scale', 'chlorosis-nutrient'],
   },
   'snake-plant': {
     speciesId: 'snake-plant',
+    peteyPlantTaxonKey: 'Dracaena trifasciata',
+    kewAcceptedName: 'Dracaena trifasciata (Prain) Mabb.',
+    kewUrl: 'https://powo.science.kew.org/taxon/77174600-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Shallow fleshy creeping rhizomes + succulent anchor roots',
+      classification: 'Fleshy creeping rhizomes + succulent fibrous anchor roots (CAM xerophyte)',
       morphology:
-        'Thick horizontal orange-tan rhizomes run 2–8 cm below the surface with wiry fibrous feeder roots extending downward. Uses CAM photosynthesis, opening stomata mostly at night.',
-      primaryUptakeDepthPct: [12, 55],
+        'Horizontal succulent rhizomes with wiry feeder roots adapted to rapid dry-down cycles; CAM photosynthesis minimizes daytime water loss.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'Very High (Xerophytic)',
       rhizosphereSensitivity:
-        'Extremely susceptible to cold-wet rhizome rot; can remain dry for weeks with minimal turgor loss, whereas a single waterlogged week can trigger soft bacterial collapse.',
+        'Highly vulnerable to cold-wet rhizome rot; tolerates extended dry periods far better than excess moisture.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Perimeter-only narrow pour along pot inner wall — strictly outside the leaf rosette',
+      optimalPlacement: 'Narrow perimeter pour along pot wall — strictly outside the leaf rosette',
       techniqueSteps: [
-        'Verify substrate is dry all the way to the bottom third (<= 15% moisture) before watering.',
-        'Direct a narrow watering spout along the pot rim perimeter only, keeping leaf funnels completely dry.',
-        'Stop as soon as a few drops exit the drainage hole; discard saucer runoff immediately.',
+        'Confirm substrate has dried thoroughly through the container profile before watering.',
+        'Direct water strictly along the outer pot perimeter, keeping leaf funnels completely dry.',
+        'Allow rapid gravitational runoff and discard all saucer water immediately.',
       ],
       crownAvoidanceWarning:
-        'NEVER pour water into the central leaf cup/rosette — trapped moisture causes rapid Erwinia crown rot.',
-      waterQualityNote: 'Room-temperature low-mineral water; never water with cold tap water in winter.',
-      absorptionCadence: 'Infrequent pulse watering followed by complete dry-down cycle (often 14–28 days indoors).',
-      targetAirFilledPorosityPct: [28, 40],
+        'Never pour water into the central leaf cup/rosette — trapped moisture promotes soft crown rot.',
+      waterQualityNote: 'Room-temperature water; avoid cold water during cool indoor seasons.',
+      absorptionCadence: 'Infrequent thorough watering followed by complete dry-down (exact VWC threshold pending RT-01).',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Gritty Mineral Xerophyte Mix',
-      targetPh: [5.5, 7.2],
+      mixName: 'Uniform Gritty Mineral Xerophyte Mix',
+      phTendency: 'Slightly acidic to neutral',
       drainageClass: 'Gritty mineral-fast',
       components: [
-        { material: 'Pumice / scoria lava grit (3–6 mm)', percent: 45, role: 'Fast gravitational percolation & permanent O₂ channels' },
-        { material: 'Coarse screened indoor potting base', percent: 30, role: 'Light moisture film for rapid root hair pulse uptake' },
-        { material: 'Coarse horticultural sand / granite grit', percent: 15, role: 'Ballast for tall vertical blades + zero waterlogging' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Absorbs excess moisture films & prevents rhizome souring' },
+        { material: 'Pumice or scoria lava grit', qualitativeProportion: 'Mineral grit', role: 'High drainage rate and permanent root aeration throughout full depth' },
+        { material: 'Screened indoor organic base', qualitativeProportion: 'Primary base', role: 'Minimal capillary film for pulse uptake' },
+        { material: 'Coarse granite grit / horticultural sand', qualitativeProportion: 'Structural aeration', role: 'Ballast for tall vertical blades without fine-silt sealing' },
+        { material: 'Optional pre-charged biochar (uniformly blended)', qualitativeProportion: 'Optional amendment', role: 'Not required; never substituted for drainage' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 15],
-        material: 'Coarse volcanic scoria or pumice stones',
-        particleSizeMm: '8–14 mm',
-        physiologicalRole: 'Ensures rapid bottom ventilation and prevents damp saucer back-wicking into rhizomes.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open drainage hole is strongly required; breathable terracotta further speeds evaporation.',
+        bottomStoneLayerVerdict: 'Do NOT add bottom gravel — in shallow xerophyte pots, raising the perched water table puts saturated soil directly against rhizomes.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [6, 9],
-        material: 'Granular activated hardwood charcoal',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole: 'Critical moisture-vapor & bacterial-metabolite buffer directly beneath gritty succulent soil.',
-      },
-      topCollarPractice: 'Top-dress lightly with 1 cm coarse lava grit or pumice to keep the rhizome collar bone-dry and discourage fungus gnats.',
-      perchedWaterTableNote:
-        'In shallow pots (<14 cm), keep the stone base thin (<=12%) with a mandatory open drainage hole so the perched capillary zone never reaches the shallow rhizome band.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep rhizome crown dry; coarse mineral grit collar helps keep lower blades off damp organic particles.',
     },
     commonDiseaseIds: ['bacterial-blight', 'root-rot-pythium', 'mealybugs-scale', 'fungal-leaf-spot'],
   },
   'spider-plant': {
     speciesId: 'spider-plant',
+    peteyPlantTaxonKey: 'Chlorophytum comosum',
+    kewAcceptedName: 'Chlorophytum comosum (Thunb.) Jacques',
+    kewUrl: 'https://powo.science.kew.org/taxon/532775-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Fleshy white tuberous storage roots + fine feeder hairs',
+      classification: 'Fleshy tuberous storage roots + fine terminal feeder hairs',
       morphology:
-        'Thick cylindrical rhizomatous tubers store water and starch, expanding strongly downward and laterally while fine terminal hair roots perform active ion/water absorption.',
-      primaryUptakeDepthPct: [20, 80],
+        'Thick fleshy white storage roots hold water and carbohydrates while finer lateral root hairs perform active nutrient and water uptake.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'Moderate',
       rhizosphereSensitivity:
-        'Highly sensitive to fluoride, chlorine, and accumulated soluble fertilizer salts, which rapidly cause necrotic brown leaf tips.',
+        'Documented sensitivity to fluoride and soluble salt buildup, frequently associated with brown necrotic leaf tips.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Slow perimeter drench with periodic clean-water salt flush',
+      optimalPlacement: 'Slow perimeter drench with periodic low-mineral leach flushing',
       techniqueSteps: [
-        'Pour filtered, rain, or distilled water slowly around the crown perimeter until 15% drains out.',
-        'Once every 4–6 weeks, flush gently with double volume to leach accumulated fluoride and soluble salts out past the charcoal layer.',
-        'Empty the catch tray promptly so fleshy tubers do not sit submerged.',
+        'Use low-fluoride (filtered, rain, or distilled) water at room temperature around the crown perimeter.',
+        'Periodically flush thoroughly through the drainage hole to leach accumulated soluble salts.',
+        'Empty the catch tray promptly so fleshy roots do not sit submerged.',
       ],
-      crownAvoidanceWarning: 'Avoid soaking the tightly packed central rosette heart in dim rooms.',
-      waterQualityNote: 'Strongly prefers filtered, rainwater, or distilled water to eliminate fluoride tip burn.',
-      absorptionCadence: 'Even moderate watering when soil drops to ~35% moisture; tubers forgive brief drying.',
-      targetAirFilledPorosityPct: [18, 26],
+      crownAvoidanceWarning: 'Avoid saturating the dense central rosette in dim, cool spaces.',
+      waterQualityNote: 'Literature-documented fluoride sensitivity: prefer filtered, rain, or distilled water.',
+      absorptionCadence: 'Moderate even watering after upper mix dries; storage roots tolerate brief drying.',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Balanced Salt-Flushing Indoor Blend',
-      targetPh: [6.0, 7.0],
+      mixName: 'Uniform Low-Salt Aerated Indoor Mix',
+      phTendency: 'Slightly acidic to neutral',
       drainageClass: 'Balanced indoor loam',
       components: [
-        { material: 'Buffered coco coir (low-EC washed)', percent: 45, role: 'Neutral low-salt capillary moisture matrix' },
-        { material: 'Pumice or perlite (fluoride-free pumice preferred)', percent: 30, role: 'Aeration around expanding tuberous roots' },
-        { material: 'Fine bark fines', percent: 15, role: 'Prevents root-bound compaction' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Adsorbs trace dissolved salts & organic leachates' },
+        { material: 'Washed low-EC coco coir or potting base', qualitativeProportion: 'Primary base', role: 'Even moisture retention with lower initial salt load' },
+        { material: 'Pumice (fluoride-free preferred over high-fluoride perlite)', qualitativeProportion: 'Mineral grit', role: 'Aeration around expanding tuberous roots' },
+        { material: 'Fine bark fines', qualitativeProportion: 'Structural aeration', role: 'Prevents compaction as roots fill the container' },
+        { material: 'Optional pre-charged biochar (uniformly blended)', qualitativeProportion: 'Optional amendment', role: 'Optional amendment — does not replace leach flushing for fluoride' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Washed pumice or quartz gravel',
-        particleSizeMm: '6–10 mm',
-        physiologicalRole: 'Supports clean leach-through during periodic salt-flush waterings.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open drainage hole required so periodic salt-leaching flushes exit cleanly.',
+        bottomStoneLayerVerdict: 'Do NOT use a bottom stone layer — unobstructed uniform substrate flushes salts out more effectively without raising the saturated zone.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [5, 8],
-        material: 'Granular activated charcoal (rinsed)',
-        particleSizeMm: '2–5 mm',
-        physiologicalRole: 'Captures dissolved impurities and keeps fine coir separated from the mineral flush bed.',
-      },
-      topCollarPractice: 'Keep tuber crowns just below surface (1 cm); repot when tubers visibly lift the rootball.',
-      perchedWaterTableNote:
-        'Deep tuberous roots utilize up to 80% of pot depth — pair a modest 10–12% stone layer with an unobstructed bottom drain hole.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep tuber crowns just below the substrate line; repot when fleshy roots lift the rootball.',
     },
     commonDiseaseIds: ['fluoride-salt-burn', 'root-rot-pythium', 'spider-mites', 'fungus-gnats'],
   },
   'aloe-vera': {
     speciesId: 'aloe-vera',
+    peteyPlantTaxonKey: 'Aloe vera',
+    kewAcceptedName: 'Aloe vera (L.) Burm.f.',
+    kewUrl: 'https://powo.science.kew.org/taxon/529980-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Shallow spreading succulent fibrous root fan',
+      classification: 'Spreading succulent fibrous root system (CAM xerophyte)',
       morphology:
-        'Wide, relatively shallow fibrous roots occupy the top 45–55% of pot depth, adapted to episodic desert rainfall with fast osmotic uptake followed by rapid rhizosphere drying.',
-      primaryUptakeDepthPct: [10, 52],
+        'Relatively shallow, spreading fibrous roots adapted to rapid water uptake after intermittent rain followed by thorough aeration.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'Very High (Xerophytic)',
       rhizosphereSensitivity:
-        'Root hairs collapse rapidly under low-oxygen wet conditions; leaf-base collar rot spreads irreversibly when water pools in lower leaf axils.',
+        'Root hairs collapse quickly in saturated low-oxygen media; standing water in lower leaf axils triggers basal stem rot.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Deep infrequent rim soak or 10-minute bottom capillary draw when bone-dry',
+      optimalPlacement: 'Infrequent thorough rim soak or brief bottom-draw only after complete dry-down',
       techniqueSteps: [
-        'Confirm moisture is <= 15% and pot feels light before watering.',
-        'Water strictly around the outer pot rim or via brief bottom-soak so the fleshy basal rosette never gets wet.',
-        'Allow complete rapid drainage through mineral stone layer; never mist Aloe foliage.',
+        'Verify the substrate is dry and lightweight before applying water.',
+        'Water strictly around the outer pot perimeter so the fleshy basal rosette remains dry.',
+        'Allow rapid drainage out the bottom hole and discard all saucer runoff.',
       ],
-      crownAvoidanceWarning:
-        'Never allow water to sit between the basal leaf sheaths — causes rapid soft stem collapse.',
-      waterQualityNote: 'Room-temperature tap or rain water; avoid hard cold water.',
-      absorptionCadence: 'Infrequent thorough soak + complete dry-out interval (14–21+ days indoors).',
-      targetAirFilledPorosityPct: [30, 42],
+      crownAvoidanceWarning: 'Keep water completely out of basal leaf axils and rosette center.',
+      waterQualityNote: 'Room-temperature water; never mist succulent foliage.',
+      absorptionCadence: 'Infrequent thorough pulse watering with complete dry-out interval between events.',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'High-Porosity Succulent & Aloe Grit',
-      targetPh: [6.0, 7.2],
+      mixName: 'Uniform High-Porosity Succulent Mineral Mix',
+      phTendency: 'Slightly acidic to neutral',
       drainageClass: 'Gritty mineral-fast',
       components: [
-        { material: 'Pumice & volcanic lava grit (3–6 mm)', percent: 50, role: 'Immediate gravitational percolation & root respiration' },
-        { material: 'Screened coco coir / low-peat succulent base', percent: 25, role: 'Brief capillary film during pulse absorption' },
-        { material: 'Coarse granite sand / decomposed granite', percent: 15, role: 'Structural support for heavy succulent rosettes' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Moisture-film sweetening & anaerobic odor control' },
+        { material: 'Pumice & volcanic scoria grit', qualitativeProportion: 'Mineral grit', role: 'Rapid percolation and continuous root aeration' },
+        { material: 'Screened low-peat organic base', qualitativeProportion: 'Primary base', role: 'Light moisture retention for brief uptake' },
+        { material: 'Coarse granite sand / decomposed granite', qualitativeProportion: 'Structural aeration', role: 'Stability for heavy succulent rosettes' },
+        { material: 'Optional pre-charged biochar (blended)', qualitativeProportion: 'Optional amendment', role: 'Optional — never substitute for mineral grit or drainage hole' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Coarse lava rock or washed pumice',
-        particleSizeMm: '8–14 mm',
-        physiologicalRole: 'Maximizes sub-root airflow and speeds dry-down after pulse watering.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open drainage hole required; avoid oversized deep containers that retain a wet lower column.',
+        bottomStoneLayerVerdict: 'Avoid bottom gravel/stone layers — raising the perched water table in a shallow succulent pot directly threatens Aloe roots.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [6, 8],
-        material: 'Granular hardwood charcoal / biochar',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole: 'Adsorbs stagnant moisture residues and stops gritty sand from migrating into the stone plenum.',
-      },
-      topCollarPractice: 'Use a 1–1.5 cm coarse pumice collar around the base to lift lower succulent leaves completely off damp soil.',
-      perchedWaterTableNote:
-        'Use breathable terracotta pots with a drainage hole; avoid oversized deep pots where lower substrate stays wet far below Aloe’s shallow root fan.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep lower succulent leaf bases lifted off damp organic particles.',
     },
     commonDiseaseIds: ['root-rot-pythium', 'bacterial-blight', 'mealybugs-scale', 'edema-mesophyll'],
   },
   'peacock-plant': {
     speciesId: 'peacock-plant',
+    peteyPlantTaxonKey: 'Goeppertia makoyana',
+    kewAcceptedName: 'Goeppertia makoyana (É.Morren) Borchs. & S.Suárez',
+    kewUrl: 'https://powo.science.kew.org/taxon/77122575-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Delicate fibrous rhizomatous root mat',
+      classification: 'Fine fibrous rhizomatous understory root mat',
       morphology:
-        'Fine, silky moisture-sensitive feeder roots arise from thin subterranean rhizomes. Evolved on humid rainforest floors where organic litter stays evenly damp yet springy and oxygenated.',
-      primaryUptakeDepthPct: [15, 68],
+        'Delicate moisture-sensitive fibrous roots arising from slender rhizomes, native to humid shaded forest understories with aerated organic litter.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'High',
       rhizosphereSensitivity:
-        'Dual vulnerability: dries to irreversible leaf curling if moisture plunges, yet suffers rapid root hypoxia and mineral leaf-margin burn in heavy tap-watered peat.',
+        'Sensitive to both severe desiccation (leaf curling) and stagnant hypoxia or dissolved tap-water minerals (margin necrosis).',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Gentle even surface mist-free pour or filtered bottom-watering to keep capillary moisture steady',
+      optimalPlacement: 'Gentle even substrate watering with low-mineral room-temperature water',
       techniqueSteps: [
-        'Use filtered, rainwater, or distilled water at room temperature (20–24°C) to prevent mineral edge scorch.',
-        'Water gently across the whole rootzone when moisture approaches 45%, keeping soil evenly damp like a wrung-out sponge.',
-        'Drain excess runoff completely — high humidity should come from ambient air, not a flooded saucer.',
+        'Use filtered, rainwater, or distilled water at room temperature to minimize dissolved salt margin burn.',
+        'Maintain evenly damp — never soggy — substrate across the full container depth.',
+        'Empty saucer runoff completely; provide humidity via room air rather than standing saucer water.',
       ],
-      crownAvoidanceWarning: 'Do not leave water droplets pooling on velvety leaf crowns in low airflow (triggers fungal leaf spot).',
-      waterQualityNote: 'CRITICAL: Highly sensitive to tap-water chlorine, chloramines, fluoride, and hard-water calcium.',
-      absorptionCadence: 'Frequent small-to-moderate filtered waterings maintaining consistent 45–62% moisture.',
-      targetAirFilledPorosityPct: [20, 28],
+      crownAvoidanceWarning: 'Avoid letting water linger on folded foliage in stagnant low-light rooms.',
+      waterQualityNote: 'Sensitive to dissolved fluoride, chlorine, and high soluble salts in tap water.',
+      absorptionCadence: 'Steady moderate moisture maintenance without full drought collapse (calibrated VWC pending RT-01).',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Fluffy Rainforest Capillary Mix',
-      targetPh: [6.0, 6.6],
+      mixName: 'Uniform Aerated Understory Capillary Mix',
+      phTendency: 'Slightly acidic',
       drainageClass: 'Aerated moisture-retentive',
       components: [
-        { material: 'Washed coco coir / low-acid peat', percent: 45, role: 'Steady even moisture retention without soggy collapse' },
-        { material: 'Fine pine bark (4–8 mm)', percent: 20, role: 'Forest-floor loft & fungal balance' },
-        { material: 'Pumice (fluoride-free, 3–5 mm)', percent: 20, role: 'Continuous root-zone O₂ supply' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Binds trace minerals/chlorides & keeps constantly moist mix sweet' },
-        { material: 'Worm castings', percent: 5, role: 'Gentle organic trace minerals' },
+        { material: 'Washed coco coir / fine organic base', qualitativeProportion: 'Primary base', role: 'Steady capillary moisture without soggy collapse' },
+        { material: 'Fine pine bark', qualitativeProportion: 'Structural aeration', role: 'Forest-floor loft and oxygen channels' },
+        { material: 'Fluoride-free pumice', qualitativeProportion: 'Mineral grit', role: 'Permanent aeration while mix remains evenly moist' },
+        { material: 'Optional pre-charged biochar (uniformly blended)', qualitativeProportion: 'Optional amendment', role: 'Optional bulk amendment; monitor pH so mix stays slightly acidic' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Washed pumice or LECA clay pebbles',
-        particleSizeMm: '6–10 mm',
-        physiologicalRole: 'Prevents waterlogging in consistently moist substrates by maintaining an oxygenated lower drainage void.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open drainage hole required so consistently moist substrate never turns stagnant.',
+        bottomStoneLayerVerdict: 'Do NOT place bottom stones inside a drained pot — raising the saturated fringe directly increases root hypoxia in moisture-retentive mixes.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [6, 9],
-        material: 'Activated horticultural charcoal (rinsed)',
-        particleSizeMm: '2–5 mm',
-        physiologicalRole: 'Essential in high-moisture rainforest mixes to adsorb organic acids, salts, and anaerobic compounds.',
-      },
-      topCollarPractice: 'Keep delicate rhizome tips just covered (1 cm) with light airy coir; never compact the soil surface.',
-      perchedWaterTableNote:
-        'Because Calathea stays consistently moist, the charcoal + stone breathing base must drain freely out a bottom hole to prevent stagnant hypoxia.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep slender rhizomes lightly covered in airy mix; never pack surface down.',
     },
     commonDiseaseIds: ['fluoride-salt-burn', 'spider-mites', 'fungal-leaf-spot', 'root-rot-pythium'],
   },
   'areca-palm': {
     speciesId: 'areca-palm',
+    peteyPlantTaxonKey: 'Dypsis lutescens',
+    kewAcceptedName: 'Chrysalidocarpus lutescens H.Wendl.',
+    kewUrl: 'https://powo.science.kew.org/taxon/665962-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Dense adventitious fibrous palm root crown',
+      classification: 'Adventitious fibrous clustered palm root crown',
       morphology:
-        'Hundreds of uniform pencil-thin fibrous roots radiate continuously from clustered cane bases. Palm roots do not regenerate well if severely sheared or suffocated in compacted muck.',
-      primaryUptakeDepthPct: [18, 78],
+        'Uniform adventitious fibrous roots arise from the root initiation zone at clustered cane bases; palm roots recover poorly from severe shearing or anaerobic compaction.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'High',
       rhizosphereSensitivity:
-        'Prone to salt tip-burn, potassium/magnesium lockout in overly alkaline soil, and suffocation when dense cane clusters trap wet peat.',
+        'Sensitive to soluble salt tip-burn, micronutrient lockout in compacted/high-pH mixes, and basal rot when cane crowns are buried.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Even perimeter & inter-cane slow drench with quarterly salt leach',
+      optimalPlacement: 'Even perimeter and inter-cane slow drench with periodic clean-water salt leach',
       techniqueSteps: [
-        'Pour tepid filtered or rested water slowly around the perimeter and lightly between outer cane clusters so the full fibrous column wets evenly.',
-        'Allow 15% gravitational drainage through the stone base and empty the saucer promptly.',
-        'Avoid disturbing or packing soil around cane bases; palms require undisturbed root-zone aeration.',
+        'Pour tepid filtered or rested water slowly across the substrate surface so clustered cane roots hydrate evenly.',
+        'Allow gravitational runoff out the bottom drainage hole and empty the saucer promptly.',
+        'Avoid burying cane bases deeper than their original root initiation line.',
       ],
-      crownAvoidanceWarning: 'Do not flood emerging spear tips or bury cane bases deeper than their original nursery line.',
-      waterQualityNote: 'Prefers filtered or rainwater; sensitive to fluoride and softened sodium-rich water.',
-      absorptionCadence: 'Thorough soak when moisture dips to ~38%, allowing top 3–4 cm to aerate between waterings.',
-      targetAirFilledPorosityPct: [22, 30],
+      crownAvoidanceWarning: 'Do not flood emerging spear tips or bury the basal root initiation zone.',
+      waterQualityNote: 'Prefers low-mineral water; sensitive to excess fluoride and sodium-softened water.',
+      absorptionCadence: 'Thorough soak once upper substrate aerates, avoiding both bone-dry wilt and stagnant saturation.',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Aerated Palm & Cane Structural Mix',
-      targetPh: [6.0, 6.5],
+      mixName: 'Uniform Aerated Palm Structural Mix',
+      phTendency: 'Slightly acidic',
       drainageClass: 'Aerated moisture-retentive',
       components: [
-        { material: 'Buffered coco coir / peat base', percent: 40, role: 'Uniform moisture across dense cane root crowns' },
-        { material: 'Pine bark fines (5–10 mm)', percent: 25, role: 'Long-term aeration structure for sensitive palm roots' },
-        { material: 'Pumice & coarse silica grit', percent: 20, role: 'Rapid percolation & stability for tall fronds' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Adsorbs excess salts & improves rhizosphere breathing' },
-        { material: 'Palm-grade compost / castings', percent: 5, role: 'Trace Mg/K availability' },
+        { material: 'Buffered coco coir / peat base', qualitativeProportion: 'Primary base', role: 'Uniform moisture across dense cane root crowns' },
+        { material: 'Pine bark fines', qualitativeProportion: 'Structural aeration', role: 'Long-term aeration structure for sensitive palm roots' },
+        { material: 'Pumice & coarse silica grit', qualitativeProportion: 'Mineral grit', role: 'Free drainage and ballast for tall fronds' },
+        { material: 'Optional pre-charged biochar (uniformly blended)', qualitativeProportion: 'Optional amendment', role: 'Optional bulk amendment; watch pH so micronutrient availability stays acidic' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 15],
-        material: 'Coarse pumice or washed river lava rock',
-        particleSizeMm: '8–14 mm',
-        physiologicalRole: 'Provides ballast for tall palm fronds while preventing deep fibrous roots from sitting in stagnant runoff.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Use a pot with unobstructed bottom drainage holes.',
+        bottomStoneLayerVerdict: 'Do NOT rely on a bottom gravel layer — use a taller container with uniformly porous palm mix instead of raising the perched water table.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [5, 8],
-        material: 'Granular horticultural charcoal',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole: 'Filters excess salts during flushing and prevents fine bark/coir from clogging the stone aeration zone.',
-      },
-      topCollarPractice: 'Keep root initiation zone at the cane base exposed at soil level; burying palm crowns triggers fatal basal rot.',
-      perchedWaterTableNote:
-        'Tall palm pots benefit greatly from a 12% stone + 6% carbon base paired with wide drainage holes to keep the deep root column oxygenated.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep root initiation zone at cane bases level with the substrate surface.',
     },
     commonDiseaseIds: ['fluoride-salt-burn', 'spider-mites', 'chlorosis-nutrient', 'root-rot-pythium'],
   },
   'fiddle-leaf-fig': {
     speciesId: 'fiddle-leaf-fig',
+    peteyPlantTaxonKey: 'Ficus lyrata',
+    kewAcceptedName: 'Ficus lyrata Warb.',
+    kewUrl: 'https://powo.science.kew.org/taxon/853115-1',
+    evidenceSummary: 'literature_supported',
     rootArchitecture: {
-      classification: 'Woody structural anchor roots + fine peripheral feeder hairs',
+      classification: 'Woody structural anchor roots + fine peripheral absorbing root hairs',
       morphology:
-        'A woody tap/anchor scaffold stabilizes the vertical trunk while delicate absorbing root hairs concentrate in the oxygenated upper-mid outer third of the pot.',
-      primaryUptakeDepthPct: [16, 70],
+        'Woody scaffold roots stabilize the vertical trunk while finer absorbing root hairs depend on steady oxygen diffusion throughout an uncompacted container column.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'High',
       rhizosphereSensitivity:
-        'Extremely sensitive to inconsistent moisture swings — abrupt heavy watering after drought bursts leaf mesophyll cells (reddish-brown edema spots), while stagnant bottom water triggers rapid black leaf drop.',
+        'Sensitive to abrupt drought-to-flood swings (associated with mesophyll edema spots) and lower-pot hypoxia (rapid dark leaf drop).',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Measured, consistent perimeter ring soak targeting the outer feeder-root band',
+      optimalPlacement: 'Consistent, measured perimeter soak around the outer root zone',
       techniqueSteps: [
-        'Water consistently at ~32% soil moisture rather than swinging between parched and flooded.',
-        'Deliver measured water slowly around the outer 60% ring of the pot where active feeder hairs reside.',
-        'Verify immediate free drainage into saucer and empty runoff within 10 minutes.',
+        'Water consistently when upper substrate dries rather than alternating between extreme drought and flooding.',
+        'Pour slowly around the outer perimeter until runoff exits the drainage hole.',
+        'Empty saucer runoff within 10 minutes to prevent lower-pot hypoxia.',
       ],
-      crownAvoidanceWarning: 'Keep woody trunk flare dry and unobstructed; never pile wet mulch against the lower bark.',
-      waterQualityNote: 'Room-temperature tap or filtered water (20–24°C); cold water triggers immediate leaf abscission.',
-      absorptionCadence: 'Predictable rhythm — deep, measured soak followed by steady aeration back to ~32%.',
-      targetAirFilledPorosityPct: [24, 34],
+      crownAvoidanceWarning: 'Keep woody trunk flare exposed and dry; never pile wet organic matter against bark.',
+      waterQualityNote: 'Room-temperature water; avoid cold water shocks.',
+      absorptionCadence: 'Steady measured watering cadence paired with bright indirect light.',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'High-Oxygen Ficus Structural Blend',
-      targetPh: [6.0, 6.8],
+      mixName: 'Uniform High-Oxygen Ficus Structural Mix',
+      phTendency: 'Slightly acidic to neutral',
       drainageClass: 'Fast-draining chunky',
       components: [
-        { material: 'Pine bark chips (6–12 mm)', percent: 35, role: 'High air-filled porosity & woody-root anchorage' },
-        { material: 'Buffered coco coir / quality peat', percent: 30, role: 'Steady moisture buffering to prevent edema swings' },
-        { material: 'Coarse pumice or perlite', percent: 20, role: 'Rapid excess-water evacuation' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Root-zone O₂ retention & pathogen suppression' },
-        { material: 'Worm castings', percent: 5, role: 'Balanced trace nutrition' },
+        { material: 'Pine bark chips', qualitativeProportion: 'Structural aeration', role: 'High macro-porosity and woody-root anchorage' },
+        { material: 'Buffered coco coir / quality peat', qualitativeProportion: 'Primary base', role: 'Steady moisture buffering against drought-flood swings' },
+        { material: 'Coarse pumice or perlite', qualitativeProportion: 'Mineral grit', role: 'Rapid excess-water evacuation throughout full pot depth' },
+        { material: 'Optional pre-charged biochar (uniformly blended)', qualitativeProportion: 'Optional amendment', role: 'Optional bulk amendment — never a substitute for drainage holes' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 15],
-        material: 'Coarse lava stone or LECA pebbles',
-        particleSizeMm: '8–16 mm',
-        physiologicalRole: 'Guarantees zero standing water beneath deep woody roots and acts as a lower air-exchange reservoir.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Abundant bottom drainage holes required (never plant directly in a sealed cachepot).',
+        bottomStoneLayerVerdict: 'Do NOT place bottom stones inside a drained pot — raising the perched water table worsens lower-pot hypoxia in Ficus lyrata.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [6, 8],
-        material: 'Granular activated hardwood charcoal',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole: 'Separates fine soil from bottom stones while adsorbing root-rot metabolites and sweetening enclosed indoor planters.',
-      },
-      topCollarPractice: 'Expose top of structural root flare cleanly at soil line; ensure container has abundant bottom drainage holes.',
-      perchedWaterTableNote:
-        'Because Ficus lyrata drops leaves quickly from lower-pot hypoxia, pair a 12% coarse stone layer + 6% charcoal buffer with a well-draining pot (never a sealed cachepot without inner drainage).',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep structural root flare cleanly visible at the substrate surface.',
     },
     commonDiseaseIds: ['root-rot-pythium', 'edema-mesophyll', 'bacterial-blight', 'spider-mites'],
   },
   [UNKNOWN_SPECIES_ID]: {
     speciesId: UNKNOWN_SPECIES_ID,
+    peteyPlantTaxonKey: '__unknown__',
+    kewAcceptedName: 'Unconfirmed taxon — human or verified visual ID required',
+    kewUrl: null,
+    evidenceSummary: 'unknown',
     rootArchitecture: {
-      classification: 'Unverified — conservative aerated rhizosphere assumption',
+      classification: 'Unknown — conservative aerated assumption until species is identified',
       morphology:
-        'Species is not yet confirmed. Treat as moderate-to-high oxygen-demand indoor root system until Detection Lens or manual confirmation identifies whether roots are succulent, fibrous, or epiphytic.',
-      primaryUptakeDepthPct: [15, 65],
+        'Species identity is not yet verified. Avoid guessing species-specific water thresholds until visual or manual confirmation classifies root habit.',
+      measuredRootDepthCm: null,
+      rootDepthEvidence: 'unknown',
+      rootDepthResearchTaskId: 'RT-02',
       oxygenDemand: 'High',
       rhizosphereSensitivity:
-        'Overwatering causes far faster irreversible damage than brief underwatering when species biology is unknown.',
+        'When species biology is unknown, holding unnecessary water is safer than risking root hypoxia.',
     },
     waterAbsorptionAndPlacement: {
-      optimalPlacement: 'Conservative outer-rim perimeter test pour only when top 5 cm is clearly dry',
+      optimalPlacement: 'Request observation and confirm species before applying routine volume guidance',
       techniqueSteps: [
         'Hold automatic water volume recommendations until species is confirmed.',
-        'Inspect top 5 cm of soil and drainage saucer before applying any water.',
-        'Avoid wetting stem crowns or leaf rosettes until leaf morphology is classified.',
+        'Inspect upper substrate dryness, pot weight, and drainage saucer manually.',
+        'Keep stem crowns and leaf rosettes dry until morphology is verified.',
       ],
-      crownAvoidanceWarning: 'Keep center crown and foliage completely dry until species identity is verified.',
-      waterQualityNote: 'Default to room-temperature filtered water to protect unknown salt-sensitive species.',
-      absorptionCadence: 'Wait until conservative 22% moisture threshold before watering.',
-      targetAirFilledPorosityPct: [22, 32],
+      crownAvoidanceWarning: 'Keep central crown dry until species identity is confirmed.',
+      waterQualityNote: 'Default to room-temperature filtered water to protect potentially salt-sensitive taxa.',
+      absorptionCadence: 'Wait for manual observation and species confirmation before scheduling cadence.',
+      measuredAfpTargetPct: null,
+      afpEvidence: 'unknown',
+      afpResearchTaskId: 'RT-03',
     },
     substratePractice: {
-      mixName: 'Conservative Universal Aerated Mix',
-      targetPh: [6.0, 6.8],
+      mixName: 'Conservative Uniform Aerated Mix (Provisional)',
+      phTendency: 'Slightly acidic to neutral (provisional)',
       drainageClass: 'Fast-draining chunky',
       components: [
-        { material: 'Coco coir / balanced potting base', percent: 40, role: 'Moderate capillary moisture' },
-        { material: 'Pumice / perlite', percent: 30, role: 'Safety margin against root hypoxia' },
-        { material: 'Fine-medium pine bark', percent: 20, role: 'Aeration and compaction resistance' },
-        { material: 'Granular horticultural charcoal', percent: 10, role: 'Root breathing buffer & leachate adsorption' },
+        { material: 'Buffered coco coir / balanced base', qualitativeProportion: 'Primary base', role: 'Moderate capillary moisture' },
+        { material: 'Coarse pumice or perlite', qualitativeProportion: 'Mineral grit', role: 'Safety margin against hypoxia' },
+        { material: 'Pine bark fines', qualitativeProportion: 'Structural aeration', role: 'Resists compaction' },
       ],
-      stoneBaseLayer: {
-        layerName: 'Bottom mineral stone breathing layer',
-        depthPercent: [10, 14],
-        material: 'Washed pumice or lava stone',
-        particleSizeMm: '6–12 mm',
-        physiologicalRole: 'Baseline drainage plenum protecting unverified roots from stagnant water.',
+      hydrologyGuidance: {
+        drainageHolePolicy: 'Open drainage hole required.',
+        bottomStoneLayerVerdict: 'Do not place bottom gravel layers inside drained containers.',
+        perchedWaterTablePhysics: SHARED_HYDROLOGY_NOTE,
+        evidenceStatus: 'literature_supported',
       },
-      activatedCarbonLayer: {
-        layerName: 'Activated horticultural carbon (coals) layer',
-        depthPercent: [5, 8],
-        material: 'Granular horticultural charcoal',
-        particleSizeMm: '3–6 mm',
-        physiologicalRole: 'Adsorbs excess salts and organic fermentation byproducts while preserving airflow.',
-      },
-      topCollarPractice: 'Keep stem collar visible and dry.',
-      perchedWaterTableNote: 'Use a pot with drainage holes and confirm species before repotting into specialized succulent or bog mixes.',
+      carbonAmendmentGuidance: SHARED_CARBON_GUIDANCE,
+      topCollarPractice: 'Keep stem collar exposed and dry until species is identified.',
     },
     commonDiseaseIds: ['root-rot-pythium', 'fungus-gnats', 'spider-mites'],
   },
@@ -631,260 +811,288 @@ export const SPECIES_BOTANICAL_PROFILES: Record<string, SpeciesBotanicalProfile>
 export const DISEASE_LIBRARY: DiseaseProfile[] = [
   {
     id: 'root-rot-pythium',
-    name: 'Root Rot (Pythium / Phytophthora)',
-    scientificAgent: 'Pythium spp. / Phytophthora spp. (Oomycete water molds)',
+    name: 'Suspected Root Rot (Pythium / Phytophthora)',
+    scientificAgent: 'Pythium spp. / Phytophthora spp. (requires root inspection or lab assay to confirm)',
     pathogenClass: 'Fungal / Oomycete',
     targetBboxLabel: 'Root zone',
     visualDiagnosticCues: [
-      'Lower leaves turning soft yellow-brown with wet black petiole bases',
-      'Wilting foliage despite wet or heavy soil (>65% moisture)',
-      'Mushy dark brown/black roots with outer cortex sloughing off (sheathing)',
-      'Sour, swampy anaerobic odor from pot bottom',
+      'Lower leaves turning soft yellow-brown with darkening petiole bases',
+      'Persistent wilting despite wet, heavy substrate',
+      'Visual hypothesis only until rootball is physically unpotted and inspected',
     ],
     rootAndSoilTriggers: [
-      'Prolonged standing water in saucer or sealed pot without drainage hole',
-      'Compacted peat lacking stone + activated charcoal breathing layers',
-      'Cool indoor temperatures (<18°C) paired with frequent watering',
+      'Standing water in saucer or sealed container without a drainage hole',
+      'Compacted fine peat or raised perched water table saturating feeder roots',
+      'Cool indoor temperatures paired with frequent watering',
+    ],
+    requiredVerificationSteps: [
+      'Unpot and physically inspect roots for dark, mushy sloughing cortex vs. firm pale tissue.',
+      'Check for anaerobic sour odor and verify drainage hole is unobstructed.',
+      'Confirm pathogen genus only via plant diagnostic lab assay if clinical confirmation is needed.',
     ],
     highRiskSpeciesIds: ['fiddle-leaf-fig', 'monstera', 'snake-plant', 'aloe-vera', 'golden-pothos'],
     bestSolutionPractices: [
-      'Immediately hold all watering and remove plant from saturated pot.',
-      'Rinse roots gently in lukewarm water; prune all mushy dark roots back to firm white tissue with alcohol-sterilized shears.',
-      'Optional biological/oxidative dip: brief 2-minute soak in diluted 3% hydrogen peroxide (1:3 with water) or beneficial Trichoderma root inoculant.',
-      'Repot into a sanitized drained pot with a fresh 12% washed stone base, 6% activated charcoal layer, and airy species-matched chunky/gritty mix.',
-      'Place in bright indirect light and withhold watering 4–7 days until callus forms and moisture drops to species dry threshold.',
+      'Hold watering immediately and inspect the rootball before applying any treatment.',
+      'Rinse away saturated media gently; prune clearly mushy dark roots back to firm tissue with alcohol-sanitized shears.',
+      'Repot into a sanitized container with open drainage holes and fresh uniformly porous species-appropriate mix (no bottom gravel layer).',
+      'Place in bright indirect light and allow upper substrate to aerate before resuming conservative watering.',
     ],
     soilAndLayerRemediation:
-      'Discard all infected soil. Rebuild pot stratigraphy from scratch: 12% coarse pumice/lava stone base -> 6% rinsed horticultural charcoal layer -> fresh high-porosity species mix (AFP >= 25%).',
-    careEngineOverride: 'Force Emergency Hold (0 mL) regardless of wilting leaves — wilting is caused by dead roots, not dry soil.',
+      'Discard saturated infected media. Repot into a clean drained pot filled uniformly from bottom to top with high-porosity species-appropriate mix (avoid bottom stone layers that elevate the perched water table).',
+    careEngineOverride: 'Hold water (0 mL) pending physical root inspection — wilting in wet media indicates root uptake failure, not drought.',
     waterActionModifier: 'hold',
   },
   {
     id: 'edema-mesophyll',
-    name: 'Cellular Edema (Intumescence)',
-    scientificAgent: 'Abiotic turgor over-pressure (non-pathogenic)',
+    name: 'Suspected Cellular Edema (Intumescence)',
+    scientificAgent: 'Abiotic turgor over-pressure (physiological — non-pathogenic)',
     pathogenClass: 'Physiological',
     targetBboxLabel: 'Disease lesion',
     visualDiagnosticCues: [
-      'Clusters of tiny pinpoint reddish-brown or water-soaked translucent spots on new leaves',
-      'Raised corky blisters on leaf undersides (especially Fiddle-Leaf Fig & Monstera)',
-      'No spreading yellow bacterial halo and no powdery spores',
+      'Pinpoint reddish-brown or water-soaked translucent spots on young leaves',
+      'Raised corky blisters on leaf undersides without powdery spores',
     ],
     rootAndSoilTriggers: [
-      'Sudden heavy soak after prolonged drought while humidity is high and light is dim',
-      'Root water uptake velocity exceeds leaf stomatal transpiration rate',
+      'Heavy watering after prolonged drought during dim light and high indoor humidity',
+      'Root water uptake temporarily exceeding stomatal transpiration rate',
+    ],
+    requiredVerificationSteps: [
+      'Inspect leaf undersides under magnification to distinguish corky blisters from scale insects or fungal fruiting bodies.',
+      'Review recent watering intervals and light/humidity swings.',
     ],
     highRiskSpeciesIds: ['fiddle-leaf-fig', 'monstera', 'aloe-vera'],
     bestSolutionPractices: [
-      'Do NOT apply fungicides — edema is physiological, not infectious.',
-      'Stabilize watering cadence with smaller, consistent measured doses instead of drought-flood swings.',
-      'Increase bright indirect light and gentle room air circulation to raise stomatal transpiration.',
-      'Existing spots fade partially as leaves mature; focus on healthy new growth.',
+      'Do not apply fungicides for physiological edema.',
+      'Stabilize watering cadence with consistent moderate volumes rather than drought-flood cycles.',
+      'Increase bright indirect light and gentle air circulation to support steady transpiration.',
     ],
     soilAndLayerRemediation:
-      'Ensure fast gravitational drainage with >=20% pumice/bark and an active stone + carbon aeration base so excess water cannot surge into roots overnight.',
-    careEngineOverride: 'Reduce next single watering dose by 20–30% and tighten moisture tracking cadence.',
+      'Use a uniformly porous mix with open drainage holes so excess water drains immediately instead of surging into roots.',
+    careEngineOverride: 'Reduce next watering dose conservatively and review watering consistency.',
     waterActionModifier: 'reduce',
   },
   {
     id: 'fungal-leaf-spot',
-    name: 'Fungal Leaf Spot',
-    scientificAgent: 'Cercospora / Alternaria / Septoria spp.',
+    name: 'Suspected Fungal Leaf Spot',
+    scientificAgent: 'Cercospora / Alternaria / Septoria spp. (requires microscopy/lab assay to confirm)',
     pathogenClass: 'Fungal / Oomycete',
     targetBboxLabel: 'Disease lesion',
     visualDiagnosticCues: [
-      'Circular dark brown or black necrotic lesions encircled by a crisp yellow chlorotic halo',
-      'Dry papery lesion centers sometimes showing concentric target rings',
-      'Concentrated on lower shaded leaves or where water droplets lingered',
+      'Circular dark brown or black necrotic lesions bordered by a yellow chlorotic halo',
+      'Dry papery centers sometimes showing concentric rings',
     ],
     rootAndSoilTriggers: [
-      'Overhead misting or splashing soil onto foliage in stagnant indoor air',
-      'Persistently damp soil surface hosting fungal spores',
+      'Overhead misting or water splashing onto foliage in stagnant indoor air',
+      'Persistently damp foliage crowns in low light',
+    ],
+    requiredVerificationSteps: [
+      'Distinguish dry necrotic spots from greasy bacterial water-soaking or abiotic sun/cold scorch.',
+      'Submit sample to diagnostic extension lab if pathogen-specific treatment is required.',
     ],
     highRiskSpeciesIds: ['monstera', 'peacock-plant', 'fiddle-leaf-fig', 'snake-plant'],
     bestSolutionPractices: [
-      'Quarantine plant from nearby foliage and stop all leaf misting immediately.',
-      'Prune heavily spotted leaves with sterilized blades; sanitize blades between cuts.',
-      'Switch strictly to perimeter root-zone or bottom watering to keep foliage 100% dry.',
-      'Improve airflow and apply targeted copper octanoate or potassium bicarbonate bio-fungicide if lesions actively expand.',
+      'Isolate plant from neighboring foliage and stop all leaf misting immediately.',
+      'Prune heavily spotted leaves using shears sanitized in 70% isopropyl alcohol between cuts.',
+      'Water strictly at the substrate surface so foliage remains dry and improve gentle air circulation.',
     ],
     soilAndLayerRemediation:
-      'Refresh top 2 cm of damp surface soil, ensure active charcoal layer beneath mix to keep rhizosphere clean, and allow upper soil collar to dry between waterings.',
-    careEngineOverride: 'Switch watering placement strictly to soil perimeter or bottom draw; zero overhead wetting.',
+      'Remove fallen leaf debris, allow upper substrate surface to dry slightly between waterings, and maintain unobstructed bottom drainage.',
+    careEngineOverride: 'Keep foliage 100% dry; switch strictly to substrate perimeter watering.',
     waterActionModifier: 'reduce',
   },
   {
     id: 'bacterial-blight',
-    name: 'Bacterial Soft Rot & Leaf Blight',
-    scientificAgent: 'Erwinia / Xanthomonas spp.',
+    name: 'Suspected Bacterial Soft Rot / Blight',
+    scientificAgent: 'Erwinia / Xanthomonas spp. (requires lab assay to confirm)',
     pathogenClass: 'Bacterial',
     targetBboxLabel: 'Disease lesion',
     visualDiagnosticCues: [
-      'Rapidly expanding dark, greasy water-soaked blotches with soft mushy margins',
-      'Foul-smelling ooze or collapsing basal rosette leaves (common in Snake Plant & Aloe)',
-      'Progression noticeably faster than dry fungal spots (days rather than weeks)',
+      'Rapidly expanding dark, greasy, water-soaked blotches with soft mushy margins',
+      'Foul-smelling ooze or collapsing basal rosette leaves',
     ],
     rootAndSoilTriggers: [
-      'Water poured directly into succulent rosettes or leaf axils',
-      'Warm humid stagnant air combined with wet damaged stem tissue',
+      'Water trapped inside succulent rosettes or leaf axils',
+      'Warm stagnant air paired with wet damaged tissue',
+    ],
+    requiredVerificationSteps: [
+      'Inspect tissue firmness and odor; check for bacterial streaming or submit to extension lab for confirmation.',
+      'Inspect crown and rhizome base for pooled moisture.',
     ],
     highRiskSpeciesIds: ['snake-plant', 'aloe-vera', 'fiddle-leaf-fig', 'monstera'],
     bestSolutionPractices: [
-      'Isolate immediately; bacterial blight spreads via splash droplets and contaminated tools.',
-      'Excise infected leaves/stems well into clean firm tissue, sterilizing shears in 70% isopropyl alcohol after EVERY cut.',
-      'Hold water completely and lower ambient leaf humidity until cut surfaces dry and callus.',
-      'Fungicides do not cure bacterial infections; copper-based bactericide may protect adjacent healthy tissue.',
+      'Quarantine immediately — bacterial exudate spreads via splash droplets and tools.',
+      'Excise soft water-soaked tissue well into clean firm tissue, sterilizing shears after every cut.',
+      'Hold water completely and keep foliage and cut surfaces dry to callus.',
     ],
     soilAndLayerRemediation:
-      'Repot into sterile gritty mineral mix over rinsed stone + activated carbon layers; add a 1 cm dry lava-grit collar so the crown stays dry.',
-    careEngineOverride: 'Hold watering (0 mL) and flag Emergency quarantine review.',
+      'Repot into sterile, uniformly gritty drained substrate; keep rhizome/crown collar completely dry.',
+    careEngineOverride: 'Hold watering (0 mL) and flag quarantine inspection.',
     waterActionModifier: 'hold',
   },
   {
     id: 'powdery-mildew',
-    name: 'Powdery Mildew',
-    scientificAgent: 'Erysiphales spp.',
+    name: 'Suspected Powdery Mildew',
+    scientificAgent: 'Erysiphales spp. (visual sign strongly suggestive; confirm microscopically if uncertain)',
     pathogenClass: 'Fungal / Oomycete',
     targetBboxLabel: 'Disease lesion',
     visualDiagnosticCues: [
       'White talcum-like powdery patches on upper leaf blades and petioles',
-      'Mild leaf curling or premature yellowing beneath dense fungal colonies',
+      'Mild curling or yellowing beneath white patches',
     ],
     rootAndSoilTriggers: [
-      'High night humidity + dry stagnant indoor airflow + crowded shade',
+      'High night humidity paired with stagnant indoor airflow and shaded foliage',
+    ],
+    requiredVerificationSteps: [
+      'Confirm white coating wipes off leaf surface (distinguishing from hard-water mineral residue or mealybug wax).',
     ],
     highRiskSpeciesIds: ['peacock-plant', 'monstera', 'golden-pothos'],
     bestSolutionPractices: [
-      'Isolate and gently wipe visible spores off leaves with a damp disposable cloth (discard cloth immediately).',
-      'Increase gentle cross-ventilation and bright indirect light.',
-      'Apply potassium bicarbonate or diluted horticultural neem/sulfur spray per label, testing one leaf first.',
+      'Isolate plant and gently wipe visible patches with a damp disposable cloth (discard immediately).',
+      'Increase cross-ventilation and bright indirect light.',
+      'Follow labeled horticultural guidelines if lesions expand.',
     ],
     soilAndLayerRemediation:
-      'Keep watering steady at the soil line without wetting foliage; avoid excess high-nitrogen fertilizer which creates soft susceptible leaves.',
+      'Water strictly at the substrate surface without wetting foliage; avoid excess nitrogen feeding.',
     careEngineOverride: 'Keep root watering normal at soil line; block misting.',
     waterActionModifier: 'normal',
   },
   {
     id: 'spider-mites',
-    name: 'Two-Spotted Spider Mites',
-    scientificAgent: 'Tetranychus urticae',
+    name: 'Suspected Spider Mite Infestation',
+    scientificAgent: 'Tetranychus urticae (confirm mites/eggs with 10x hand lens)',
     pathogenClass: 'Arthropod Pest',
     targetBboxLabel: 'Pest area',
     visualDiagnosticCues: [
-      'Fine pale yellow stippling (pinprick dots) across upper leaf surfaces',
-      'Microscopic silken webbing in leaf axils, petioles, and undersides',
-      'Dusty bronze cast on Calathea, Areca Palm, and Fiddle-Leaf Fig leaves',
+      'Fine pale stippling across upper leaf surfaces',
+      'Fine silken webbing in leaf axils, petioles, and undersides',
     ],
     rootAndSoilTriggers: [
-      'Hot, overly dry indoor heating air (<35% RH) + drought-stressed plants',
+      'Hot, dry indoor air paired with chronic drought stress',
+    ],
+    requiredVerificationSteps: [
+      'Tap leaf over white paper or inspect undersides with a 10x loupe to verify moving mites/eggs.',
     ],
     highRiskSpeciesIds: ['peacock-plant', 'areca-palm', 'fiddle-leaf-fig', 'monstera', 'spider-plant'],
     bestSolutionPractices: [
-      'Quarantine plant and rinse leaf undersides thoroughly with a lukewarm shower stream (shielding soil so it does not flood).',
-      'Treat all leaf surfaces and undersides with insecticidal potassium-salts soap or horticultural oil every 5 days for 3 cycles to break egg-to-adult lifecycle.',
-      'Raise ambient room humidity to 50–60% and eliminate drought stress.',
+      'Quarantine plant and rinse leaf undersides thoroughly with tepid water while shielding the pot from flooding.',
+      'Apply labeled insecticidal potassium-salts soap or horticultural oil thoroughly across leaf undersides in repeated intervals to cover egg hatch.',
+      'Address chronic drought stress and low room humidity.',
     ],
     soilAndLayerRemediation:
-      'Shield pot surface during foliar rinses so excess water does not waterlog the substrate; verify soil drains freely through stone + carbon base.',
-    careEngineOverride: 'Maintain timely hydration (drought accelerates mite reproduction) + trigger Pest inspection flag.',
+      'Shield pot surface during foliar rinses and confirm unobstructed drainage so soil does not become waterlogged.',
+    careEngineOverride: 'Maintain steady hydration (drought stress accelerates mite outbreaks) + flag pest check.',
     waterActionModifier: 'normal',
   },
   {
     id: 'mealybugs-scale',
-    name: 'Mealybugs & Soft Scale',
-    scientificAgent: 'Pseudococcidae / Coccidae',
+    name: 'Suspected Mealybugs / Soft Scale',
+    scientificAgent: 'Pseudococcidae / Coccidae (confirm insects physically)',
     pathogenClass: 'Arthropod Pest',
     targetBboxLabel: 'Pest area',
     visualDiagnosticCues: [
-      'White cottony waxy clusters tucked into leaf nodes, stem crevices, and underside midribs',
-      'Flat brown/tan shell bumps (scale) plus sticky clear honeydew residue or black sooty mold',
+      'White cottony waxy clusters in leaf nodes, stem crevices, and underside midribs',
+      'Flat brown/tan shell bumps with sticky honeydew residue',
     ],
     rootAndSoilTriggers: [
-      'Over-fertilized soft foliage or root-zone stress weakening plant defenses',
-      'Root mealybugs hiding in dry crevices of compacted soil',
+      'Root-zone stress or root mealybugs sheltering in dry crevices of older potting media',
+    ],
+    requiredVerificationSteps: [
+      'Inspect cottony clusters or bumps under magnification to confirm insect bodies vs. perlite dust or sap exudate.',
+      'Check upper root collar if infestation recurs.',
     ],
     highRiskSpeciesIds: ['golden-pothos', 'snake-plant', 'aloe-vera', 'fiddle-leaf-fig', 'monstera'],
     bestSolutionPractices: [
-      'Quarantine immediately and dab visible cottony clusters directly with a cotton swab dipped in 70% isopropyl alcohol.',
-      'Follow with thorough insecticidal soap or horticultural oil coverage into stem crevices weekly for 3–4 weeks.',
-      'Inspect upper root collar for root mealybugs if infestation recurs.',
+      'Quarantine plant and remove visible clusters using a swab dipped in 70% isopropyl alcohol (test sensitivity on one leaf first).',
+      'Follow labeled insecticidal soap or horticultural oil coverage into stem crevices over multiple weeks.',
+      'Inspect upper root collar for root mealybugs if problem persists.',
     ],
     soilAndLayerRemediation:
-      'If root mealybugs are found, wash roots bare, sanitize pot, and repot with fresh aerated soil over rinsed stone + activated carbon layers.',
-    careEngineOverride: 'Pause liquid fertilizers during treatment; inspect stem crevices before watering.',
+      'If root mealybugs are physically confirmed, wash roots clean, sanitize container, and repot in fresh uniformly aerated mix.',
+    careEngineOverride: 'Pause liquid fertilizer during pest treatment; inspect stem crevices before watering.',
     waterActionModifier: 'normal',
   },
   {
     id: 'fungus-gnats',
-    name: 'Fungus Gnat Infestation',
-    scientificAgent: 'Bradysia spp. (larvae feed on root hairs & fungi)',
+    name: 'Suspected Fungus Gnat Activity',
+    scientificAgent: 'Bradysia spp. (confirm adults on sticky traps / larvae in upper mix)',
     pathogenClass: 'Arthropod Pest',
     targetBboxLabel: 'Pot / Soil',
     visualDiagnosticCues: [
-      'Tiny dark mosquito-like flies skimming across damp potting soil surface',
-      'Translucent larvae with black head capsules in top 2–3 cm of wet organic peat',
+      'Tiny dark flies skimming across persistently damp potting substrate',
+      'Translucent larvae with dark head capsules in upper 2–3 cm of wet organic mix',
     ],
     rootAndSoilTriggers: [
-      'Persistently damp organic top layer + slow drainage + decaying surface debris',
+      'Persistently damp organic top layer, slow drainage, or decaying surface leaf litter',
+    ],
+    requiredVerificationSteps: [
+      'Place yellow sticky card at soil level to confirm adult fungus gnats (distinguishing from shore flies or fruit flies).',
     ],
     highRiskSpeciesIds: ['golden-pothos', 'spider-plant', 'monstera', 'peacock-plant'],
     bestSolutionPractices: [
-      'Allow top 3–5 cm of soil to dry thoroughly between waterings (breaks larval survival).',
-      'Drench soil with Bacillus thuringiensis israelensis (BTI / mosquito-bit tea) for 3 consecutive waterings to target larvae selectively.',
-      'Place yellow sticky cards at soil level to trap egg-laying adults.',
+      'Allow upper substrate to dry between waterings where species tolerates it.',
+      'Apply Bacillus thuringiensis israelensis (BTI) soil drench per label across consecutive waterings to target larvae.',
+      'Use yellow sticky traps at soil level to monitor and reduce adult count.',
     ],
     soilAndLayerRemediation:
-      'Switch to bottom watering temporarily, remove decaying leaf litter, add a 1 cm dry coarse pumice top-dress, and ensure stone + activated carbon base layers keep the lower mix sweet and non-anaerobic.',
-    careEngineOverride: 'Extend dry-down interval slightly and prefer bottom-watering capillary draw until top 3 cm stays dry.',
+      'Remove decaying surface debris, verify open drainage hole, and avoid keeping the top organic layer continuously saturated.',
+    careEngineOverride: 'Extend dry-down interval slightly and consider temporary bottom watering so top surface stays drier.',
     waterActionModifier: 'reduce',
   },
   {
     id: 'fluoride-salt-burn',
-    name: 'Fluoride & Soluble Salt Burn',
-    scientificAgent: 'Abiotic halide / excess EC accumulation',
+    name: 'Suspected Fluoride / Soluble Salt Burn',
+    scientificAgent: 'Abiotic halide or soluble salt accumulation (confirm via water/EC check)',
     pathogenClass: 'Abiotic Mineral',
     targetBboxLabel: 'Leaf symptom',
     visualDiagnosticCues: [
-      'Crisp, dry tan-brown necrotic tips and leaf margins bordered by a narrow yellow band',
-      'White crusty mineral ring on pot rim or upper soil surface',
+      'Dry tan-brown necrotic tips and leaf margins with a narrow yellow border',
+      'White crusty mineral ring on pot rim or substrate surface',
     ],
     rootAndSoilTriggers: [
-      'Hard tap water containing fluoride/chlorine or frequent shallow watering without runoff flushing',
-      'Lack of activated charcoal filtration/adsorption in enclosed pots',
+      'Tap water containing fluoride/chlorine or frequent shallow watering without drainage runoff',
+      'Excess fertilizer salt accumulation in substrate',
+    ],
+    requiredVerificationSteps: [
+      'Check municipal water report for fluoride/hardness and measure leachate EC if meter is available.',
+      'Verify watering produces drainage runoff rather than shallow top-ups.',
     ],
     highRiskSpeciesIds: ['peacock-plant', 'spider-plant', 'areca-palm'],
     bestSolutionPractices: [
-      'Switch permanently to filtered, rainwater, or distilled water.',
-      'Perform a slow leach-flush with low-mineral water equal to 2x pot volume to wash accumulated salts out the drainage hole.',
-      'Trim dead brown tips cleanly along the natural leaf angle without cutting into green tissue.',
+      'Switch to filtered, rainwater, or distilled water for salt-sensitive species.',
+      'Perform a slow leach-flush with low-mineral water through the bottom drainage hole.',
+      'Pause fertilizer temporarily until leachate conductivity normalizes.',
     ],
     soilAndLayerRemediation:
-      'Include 8–10% rinsed granular horticultural charcoal in the mix AND a 5–8% charcoal barrier layer above the bottom stone layer to adsorb trace salts and allow clean flushing.',
-    careEngineOverride: 'Recommend gentle filtered-water salt flush when substrate is ready for watering; pause fertilizer 4 weeks.',
+      'Use low-EC washed substrate with an unobstructed bottom drainage hole so periodic flushing removes dissolved salts cleanly.',
+    careEngineOverride: 'Recommend gentle low-mineral leach flush at next watering; pause fertilizer.',
     waterActionModifier: 'flush',
   },
   {
     id: 'chlorosis-nutrient',
-    name: 'Interveinal Chlorosis (Nutrient Lockout)',
-    scientificAgent: 'Abiotic Fe / Mg / N deficiency or pH lockout',
+    name: 'Suspected Interveinal Chlorosis / Nutrient Lockout',
+    scientificAgent: 'Abiotic Fe / Mg / N deficiency or substrate pH/hypoxia lockout (confirm via substrate pH/root check)',
     pathogenClass: 'Abiotic Mineral',
     targetBboxLabel: 'Leaf symptom',
     visualDiagnosticCues: [
-      'Yellowing leaf tissue between dark green veins (iron/magnesium deficiency) or uniform pale older leaves (nitrogen)',
-      'Stunted new leaves with weak thin petioles',
+      'Yellowing tissue between dark green veins or uniform paling on older leaves',
+      'Weak or stunted new leaf expansion',
     ],
     rootAndSoilTriggers: [
-      'Exhausted multi-year soil, pH drift above 7.2, or compacted anaerobic roots unable to absorb dissolved ions',
+      'Depleted multi-year substrate, substrate pH drift, or hypoxic roots unable to absorb dissolved ions',
+    ],
+    requiredVerificationSteps: [
+      'Verify root health and drainage first — suffocated roots mimic nutrient deficiency.',
+      'Check substrate pH and feeding history before adding fertilizer.',
     ],
     highRiskSpeciesIds: ['areca-palm', 'golden-pothos', 'monstera', 'fiddle-leaf-fig'],
     bestSolutionPractices: [
-      'Verify substrate drainage and root health first — suffocated roots cannot absorb fertilizer even when present.',
-      'Flush excess salts, then feed at half-strength with a balanced chelated micronutrient indoor plant fertilizer (with Fe + Mg).',
-      'Refresh top soil or repot in spring if substrate is >2 years old and compacted.',
+      'Confirm substrate drainage and root health before applying any fertilizer.',
+      'If roots are healthy and feeding has been absent, apply a diluted balanced indoor fertilizer with chelated micronutrients per label.',
+      'Refresh depleted compacted substrate during active growth.',
     ],
     soilAndLayerRemediation:
-      'Restore target pH (6.0–6.8) using fresh buffered coco/bark/pumice mix with 5–10% worm castings above a stone + activated charcoal breathing base.',
-    careEngineOverride: 'Keep hydration steady; avoid fertilizing dry wilted roots (always hydrate first).',
+      'Refresh compacted old potting mix with uniformly aerated, species-appropriate pH-balanced substrate in a drained pot.',
+    careEngineOverride: 'Keep hydration steady; never fertilize drought-wilted or hypoxic roots.',
     waterActionModifier: 'normal',
   },
 ];
@@ -899,10 +1107,14 @@ export function getDiseaseById(diseaseId: string | null | undefined): DiseasePro
 }
 
 /**
- * Scientifically reasoned pot-stratigraphy analyzer modeling:
- * - Stone drainage layer proportion & perched water table physics
- * - Activated carbon (horticultural charcoal) layer depth & root-zone breathing buffer
- * - Species-matched growing mix porosity & drainage hole requirement
+ * Container Soil Hydrology & Substrate Evaluator (Phase 1 Corrected Physics):
+ * - Models WSU Extension (Chalker-Scott) & Spomer perched water table physics accurately:
+ *   a coarse bottom stone/gravel layer inside a drained pot RAISES the perched water table
+ *   and reduces effective rooting volume rather than improving drainage.
+ * - Explicitly distinguishes carbon material classes: none, horticultural_charcoal,
+ *   activated_carbon, and uniformly blended pre-charged biochar.
+ * - Clearly tags output as a qualitative literature-supported hydrological model,
+ *   not a direct gravimetric AFP% measurement (Research Task RT-03).
  */
 export function evaluateSubstrateStratigraphy(
   input: SubstrateEvaluationInput
@@ -911,80 +1123,120 @@ export function evaluateSubstrateStratigraphy(
   const profile = getBotanicalProfile(input.speciesId);
   const potH = Math.max(8, Math.min(60, input.potHeightCm));
   const stoneCm = Math.max(0, Math.min(potH * 0.45, input.stoneLayerCm));
-  const carbonCm = Math.max(0, Math.min(potH * 0.25, input.carbonLayerCm));
+  const carbonMaterial: CarbonMaterialType =
+    input.carbonMaterial ??
+    (input.carbonLayerCm > 0 ? 'horticultural_charcoal' : 'none');
+
+  // Uniformly blended biochar occupies bulk volume rather than a separate bottom layer
+  const effectiveBottomCarbonCm =
+    carbonMaterial === 'biochar_amended' || carbonMaterial === 'none'
+      ? 0
+      : Math.max(0, Math.min(potH * 0.25, input.carbonLayerCm));
 
   const stoneLayerPct = Math.round((stoneCm / potH) * 100);
-  const carbonLayerPct = Math.round((carbonCm / potH) * 100);
+  const carbonLayerPct = Math.round((effectiveBottomCarbonCm / potH) * 100);
   const activeSoilPct = Math.max(20, 100 - stoneLayerPct - carbonLayerPct);
 
-  let aerationScore = 62;
+  let aerationScore = 66;
   const findings: string[] = [];
   const recommendations: string[] = [];
   let effectiveDryThresholdDeltaPct = 0;
 
-  // 1. Drainage hole physics
+  // 1. Drainage hole physics (primary hydrological control)
   if (input.hasDrainageHole) {
-    aerationScore += 14;
-    findings.push('Open bottom drainage hole allows gravitational water to exit instead of stagnating.');
-  } else {
-    aerationScore -= 24;
+    aerationScore += 16;
     findings.push(
-      'No drainage hole detected — perched water accumulates permanently at the pot base, increasing anaerobic root rot risk.'
+      'Open bottom drainage hole allows gravitational water to exit freely out of the container.'
+    );
+  } else {
+    aerationScore -= 34;
+    findings.push(
+      'No bottom drainage hole — gravitational water cannot exit, creating a persistent saturated sump and elevated root hypoxia risk.'
     );
     recommendations.push(
-      'Use an inner nursery pot with drainage holes inside a decorative cachepot, or reduce single watering volumes by 35% and rely on the stone + charcoal sump carefully.'
+      'Move the plant into an inner nursery pot with open bottom drainage holes inside a decorative cachepot; bottom stones or charcoal do not replace a drainage hole.'
     );
-    effectiveDryThresholdDeltaPct -= 4;
+    effectiveDryThresholdDeltaPct -= 5;
   }
 
-  // 2. Stone layer breathing & perched water table reasoning
+  // 2. Bottom stone/gravel layer physics (WSU Extension / Spomer perched water table)
+  let perchedWaterShiftNote =
+    'Perched water zone remains at the lowest point of the container (no textural discontinuity above the drainage hole).';
+
   if (stoneLayerPct === 0) {
+    if (input.hasDrainageHole) {
+      aerationScore += 8;
+      findings.push(
+        'No bottom stone/gravel layer (0% of pot height) — avoids a coarse textural discontinuity and keeps the perched water table as low as physically possible.'
+      );
+    } else {
+      findings.push(
+        'No bottom stone layer in a sealed pot — without a drainage hole, water pools directly at the bottom of the substrate.'
+      );
+    }
+  } else if (input.hasDrainageHole) {
+    // In a drained pot, bottom gravel/stones RAISE the perched water table and cut active rooting depth
+    const penalty = stoneLayerPct > 18 ? 16 : stoneLayerPct > 8 ? 11 : 6;
+    aerationScore -= penalty;
+    effectiveDryThresholdDeltaPct -= stoneLayerPct > 15 ? 3 : 2;
+    perchedWaterShiftNote = `Bottom coarse layer (${stoneCm.toFixed(1)} cm / ${stoneLayerPct}% of pot height) raises the perched water table upward by ~${stoneCm.toFixed(1)} cm into the active root zone (textural discontinuity effect).`;
+    findings.push(
+      `Bottom gravel/stone layer (${stoneLayerPct}% of pot height) creates a textural boundary that elevates the saturated perched water zone closer to ${sp.commonName} roots and reduces usable soil depth to ${activeSoilPct}%.`
+    );
+    recommendations.push(
+      'Remove the bottom stone/gravel layer at next repotting; fill the drained container uniformly from bottom to top with a porous species-appropriate mix (use a small mesh screen over the hole only if media washes out).'
+    );
+  } else {
+    // Sealed vessel: stones only create a temporary false-bottom sump, still High hypoxia risk
     aerationScore -= 8;
-    findings.push('No bottom stone/LECA layer — pot bottom can compact and restrict upward air exchange.');
-    recommendations.push(
-      `Add a ${profile.substratePractice.stoneBaseLayer.depthPercent[0]}–${profile.substratePractice.stoneBaseLayer.depthPercent[1]}% washed stone/pumice layer (${profile.substratePractice.stoneBaseLayer.particleSizeMm}) at the pot base.`
-    );
-  } else if (stoneLayerPct >= 8 && stoneLayerPct <= 16) {
-    aerationScore += 10;
+    perchedWaterShiftNote = `Sealed pot with ${stoneCm.toFixed(1)} cm bottom stones acts only as an enclosed sump — perched water still saturates the mix above it and cannot drain out.`;
     findings.push(
-      `Stone breathing base (${stoneLayerPct}% of pot height) sits in the optimal 8–16% band, creating an air-exchange plenum without crowding active roots.`
-    );
-  } else if (stoneLayerPct > 22) {
-    aerationScore -= 10;
-    findings.push(
-      `Stone layer is overly thick (${stoneLayerPct}%), elevating the perched water table closer to ${sp.commonName}’s ${profile.rootArchitecture.primaryUptakeDepthPct[0]}–${profile.rootArchitecture.primaryUptakeDepthPct[1]}% root absorption band.`
-    );
-    recommendations.push(
-      'Reduce the bottom stone layer to 10–15% of pot height so active roots have deep oxygenated soil above the capillary fringe.'
-    );
-  } else {
-    aerationScore += 5;
-    findings.push(`Stone layer (${stoneLayerPct}%) provides baseline sub-root separation.`);
-  }
-
-  // 3. Activated Carbon (Charcoal / Coals) layer reasoning
-  if (carbonLayerPct === 0) {
-    aerationScore -= 7;
-    findings.push(
-      'Missing activated carbon (horticultural charcoal) barrier layer — fine soil particles can silt into the stone base and anaerobic leachates are unbuffered.'
-    );
-    recommendations.push(
-      `Add a ${profile.substratePractice.activatedCarbonLayer.depthPercent[0]}–${profile.substratePractice.activatedCarbonLayer.depthPercent[1]}% granular horticultural charcoal layer (${profile.substratePractice.activatedCarbonLayer.particleSizeMm}) directly above the stones to adsorb toxins, sweeten moisture, and protect stone air cavities.`
-    );
-  } else if (carbonLayerPct >= 4 && carbonLayerPct <= 10) {
-    aerationScore += 12;
-    findings.push(
-      `Activated carbon / charcoal layer (${carbonLayerPct}%) acts as a physical silt baffle and porous O₂/toxin buffer directly beneath the growing medium.`
-    );
-    effectiveDryThresholdDeltaPct += 1;
-  } else {
-    aerationScore += 5;
-    findings.push(
-      `Charcoal layer (${carbonLayerPct}%) is generous; verify it is rinsed granular horticultural charcoal (not briquettes with chemical lighter additives).`
+      `Bottom stone layer (${stoneLayerPct}%) inside a sealed pot acts only as a limited overflow reservoir while still shrinking root volume to ${activeSoilPct}%.`
     );
   }
 
-  // 4. Soil mix alignment with species biology
+  // 3. Carbon material differentiation (none vs horticultural charcoal vs activated carbon vs biochar)
+  if (carbonMaterial === 'none') {
+    findings.push(
+      'No carbon amendment selected — not penalized when an open drainage hole and porous bulk mix are present.'
+    );
+  } else if (carbonMaterial === 'biochar_amended') {
+    aerationScore += 4;
+    findings.push(
+      'Uniformly blended pre-charged biochar selected — may modestly support bulk macro-porosity and cation buffering without introducing a bottom textural discontinuity (verify low ash and neutral/target pH; RT-04).'
+    );
+  } else if (carbonMaterial === 'activated_carbon') {
+    if (carbonLayerPct > 0) {
+      aerationScore -= 3;
+      findings.push(
+        `Activated carbon layered at base (${carbonLayerPct}%) temporarily adsorbs dissolved organics and odors until pore sites saturate, but does not lower the perched water table or prevent root hypoxia.`
+      );
+    } else {
+      findings.push(
+        'Activated carbon noted — offers temporary odor/organic adsorption until saturated, not drainage remediation.'
+      );
+    }
+    recommendations.push(
+      'Do not rely on activated carbon to fix overwatering or substitute for open drainage; never use BBQ charcoal briquettes.'
+    );
+  } else if (carbonMaterial === 'horticultural_charcoal') {
+    if (carbonLayerPct > 0) {
+      aerationScore -= 4;
+      findings.push(
+        `Bottom horticultural charcoal layer (${carbonLayerPct}%) adds inert coarse fragments but acts as another textural discontinuity above the base rather than curing drainage.`
+      );
+      recommendations.push(
+        'If using rinsed horticultural charcoal, blend small amounts evenly into the bulk mix rather than stacking a thick bottom layer; never use BBQ briquettes.'
+      );
+    } else {
+      aerationScore += 1;
+      findings.push(
+        'Horticultural charcoal blended in bulk mix adds inert coarse chunks without replacing proper drainage.'
+      );
+    }
+  }
+
+  // 4. Bulk substrate mix alignment with species biology
   const idealMix =
     profile.substratePractice.drainageClass === 'Gritty mineral-fast'
       ? 'gritty-succulent'
@@ -994,31 +1246,43 @@ export function evaluateSubstrateStratigraphy(
 
   if (input.soilMixType === idealMix) {
     aerationScore += 12;
-    findings.push(`Primary soil mix matches ${sp.commonName}’s native ${profile.substratePractice.drainageClass.toLowerCase()} porosity target.`);
-  } else if (input.soilMixType === 'standard-peat') {
-    aerationScore -= 14;
     findings.push(
-      `Dense standard peat holds excessive capillary water for ${sp.commonName} (target AFP ${profile.waterAbsorptionAndPlacement.targetAirFilledPorosityPct[0]}–${profile.waterAbsorptionAndPlacement.targetAirFilledPorosityPct[1]}%).`
+      `Uniform bulk mix matches ${sp.commonName}’s qualitative ${profile.substratePractice.drainageClass.toLowerCase()} substrate class.`
     );
-    recommendations.push(`Amend with ${profile.substratePractice.mixName}: add coarse pumice/bark and 8–10% horticultural charcoal.`);
+  } else if (input.soilMixType === 'standard-peat') {
+    aerationScore -= 16;
+    findings.push(
+      `Dense standard peat retains excessive capillary water for ${sp.commonName} (exact species AFP% curve pending gravimetric protocol RT-03).`
+    );
+    recommendations.push(
+      `Amend uniformly throughout the container with ${profile.substratePractice.mixName} (coarse pumice/bark) rather than adding bottom gravel.`
+    );
     effectiveDryThresholdDeltaPct -= 3;
   } else if (idealMix === 'gritty-succulent' && input.soilMixType === 'moisture-aerated') {
-    aerationScore -= 18;
+    aerationScore -= 20;
     findings.push(
-      `High-retention mix creates severe rhizome/root rot risk for xerophytic ${sp.commonName}.`
+      `High-retention organic mix creates elevated rhizome/root rot risk for xerophytic ${sp.commonName}.`
     );
-    recommendations.push('Switch immediately to a 50% mineral pumice/lava grit succulent mix.');
+    recommendations.push(
+      'Switch to a uniformly gritty mineral succulent mix (pumice/scoria + coarse grit) in a drained container.'
+    );
     effectiveDryThresholdDeltaPct -= 5;
   } else {
     aerationScore += 2;
-    findings.push(`Soil mix is workable, though ${profile.substratePractice.mixName} provides tighter porosity alignment.`);
+    findings.push(
+      `Bulk mix is workable, though ${profile.substratePractice.mixName} gives closer qualitative drainage alignment.`
+    );
   }
 
   // 5. Compaction
   if (input.compactionLevel === 'compacted') {
-    aerationScore -= 16;
-    findings.push('Compacted substrate collapses macro-pores, starving absorbing root hairs of oxygen.');
-    recommendations.push('Gently aerate upper root zone or repot with non-compacting pumice and aged pine bark.');
+    aerationScore -= 18;
+    findings.push(
+      'Compacted substrate collapses air-filled macro-pores, directly restricting rhizosphere oxygen diffusion.'
+    );
+    recommendations.push(
+      'Repot into fresh, non-compacting coarse pumice/bark substrate without compressing the rootball.'
+    );
   } else if (input.compactionLevel === 'loose') {
     aerationScore += 4;
   }
@@ -1026,33 +1290,40 @@ export function evaluateSubstrateStratigraphy(
   aerationScore = Math.max(5, Math.min(100, Math.round(aerationScore)));
 
   const perchedWaterRisk: SubstrateEvaluationResult['perchedWaterRisk'] =
-    !input.hasDrainageHole || stoneLayerPct > 24 || (input.soilMixType === 'standard-peat' && stoneLayerPct === 0)
+    !input.hasDrainageHole ||
+    stoneLayerPct >= 15 ||
+    (input.soilMixType === 'standard-peat' && input.compactionLevel === 'compacted')
       ? 'High'
-      : aerationScore < 65
+      : stoneLayerPct > 0 || aerationScore < 68
         ? 'Moderate'
         : 'Low';
 
   const breathingRating: SubstrateEvaluationResult['breathingRating'] =
     aerationScore >= 78 && perchedWaterRisk === 'Low'
       ? 'Optimal'
-      : aerationScore >= 55
+      : aerationScore >= 55 && input.hasDrainageHole
         ? 'Acceptable'
         : 'Hypoxia Risk';
 
   if (recommendations.length === 0) {
     recommendations.push(
-      `Stratigraphy is well-tuned for ${sp.commonName}. Follow ${profile.waterAbsorptionAndPlacement.optimalPlacement.toLowerCase()}.`
+      `Container hydrology aligns with literature-supported best practice for ${sp.commonName}. Follow: ${profile.waterAbsorptionAndPlacement.optimalPlacement.toLowerCase()}.`
     );
   }
 
   return {
     speciesId: sp.id,
     speciesName: sp.commonName,
+    evidenceClass: 'literature_supported',
+    modelDisclaimer:
+      'Qualitative hydrological risk index based on WSU Extension / Spomer container physics — not a direct gravimetric air-filled porosity measurement (Research Task RT-03).',
     aerationScore,
     breathingRating,
     stoneLayerPct,
     carbonLayerPct,
     activeSoilPct,
+    carbonMaterial,
+    perchedWaterShiftNote,
     perchedWaterRisk,
     effectiveDryThresholdDeltaPct,
     findings,
@@ -1060,16 +1331,25 @@ export function evaluateSubstrateStratigraphy(
   };
 }
 
+export interface DiseaseDifferentialMatch {
+  disease: DiseaseProfile;
+  matchScore: number;
+  matchedReasons: string[];
+  confirmedDiagnosis: false;
+  evidenceClass: 'inferred';
+  requiredVerificationSteps: string[];
+}
+
 /**
- * Matches observed visual symptoms + substrate/watering clues to ranked differential diagnoses
- * for Disease Detection model validation and care override guidance.
+ * Matches observed visual symptoms + substrate/watering clues to ranked differential HYPOTHESES.
+ * Visible symptoms are never returned as confirmed lab pathogen diagnoses.
  */
 export function diagnosePlantDisease(params: {
   speciesId?: string;
   symptoms: string[];
   moisturePct?: number;
   hasStandingWater?: boolean;
-}): Array<{ disease: DiseaseProfile; matchScore: number; matchedReasons: string[] }> {
+}): DiseaseDifferentialMatch[] {
   const normalizedSymptoms = params.symptoms.map((s) => s.toLowerCase().trim()).filter(Boolean);
 
   return DISEASE_LIBRARY.map((disease) => {
@@ -1078,7 +1358,7 @@ export function diagnosePlantDisease(params: {
 
     if (params.speciesId && disease.highRiskSpeciesIds.includes(params.speciesId)) {
       score += 18;
-      matchedReasons.push(`Known high-risk pathology for ${getSpeciesById(params.speciesId).commonName}`);
+      matchedReasons.push(`Known risk hypothesis for ${getSpeciesById(params.speciesId).commonName}`);
     }
 
     const combinedText = [
@@ -1094,13 +1374,13 @@ export function diagnosePlantDisease(params: {
       const hit = tokens.some((tok) => combinedText.includes(tok));
       if (hit) {
         score += 24;
-        matchedReasons.push(`Matches observed cue "${sym}"`);
+        matchedReasons.push(`Matches observed visual/substrate cue "${sym}"`);
       }
     }
 
     if (params.hasStandingWater && disease.id === 'root-rot-pythium') {
       score += 35;
-      matchedReasons.push('Standing water strongly elevates Pythium/Phytophthora root rot probability');
+      matchedReasons.push('Standing water strongly elevates root-hypoxia / root-rot hypothesis');
     }
     if (
       typeof params.moisturePct === 'number' &&
@@ -1108,7 +1388,7 @@ export function diagnosePlantDisease(params: {
       (disease.id === 'root-rot-pythium' || disease.id === 'fungus-gnats' || disease.id === 'edema-mesophyll')
     ) {
       score += 15;
-      matchedReasons.push(`Elevated soil moisture (${params.moisturePct}%) aligns with trigger profile`);
+      matchedReasons.push(`High raw moisture index (${params.moisturePct}%, uncalibrated) aligns with wet-substrate hypothesis`);
     }
     if (
       typeof params.moisturePct === 'number' &&
@@ -1116,13 +1396,16 @@ export function diagnosePlantDisease(params: {
       disease.id === 'spider-mites'
     ) {
       score += 14;
-      matchedReasons.push(`Dry rhizosphere (${params.moisturePct}%) favors spider mite flare-ups`);
+      matchedReasons.push(`Low raw moisture index (${params.moisturePct}%, uncalibrated) aligns with dry-stress mite hypothesis`);
     }
 
     return {
       disease,
       matchScore: Math.min(99, score),
       matchedReasons,
+      confirmedDiagnosis: false as const,
+      evidenceClass: 'inferred' as const,
+      requiredVerificationSteps: disease.requiredVerificationSteps,
     };
   })
     .filter((entry) => entry.matchScore > 0)
@@ -1130,20 +1413,41 @@ export function diagnosePlantDisease(params: {
 }
 
 /**
- * Hybrid Multimodal Decision Engine:
- * Fuses Vision model outputs (species + disease detection) + Tabular plant sensor parameters
- * + Pot Substrate Stratigraphy (stone layer, activated carbon layer, drainage) into a unified,
- * traceable care & remediation plan.
+ * Hybrid Multimodal Heuristic Simulation Engine:
+ * Fuses Vision outputs + Tabular sensor snapshot (explicit Litres & cm) + Corrected Container Hydrology.
+ * Explicitly tagged as synthetic/heuristic output — may support simulations and labeled distillation
+ * experiments, never independently verified biological ground truth.
  */
 export function runHybridMultimodalDecision(
   input: HybridMultimodalInput
 ): HybridMultimodalResult {
   const version: RuleVersion = input.ruleVersion ?? 'Baseline';
-  const tabularDecision = evaluateCare(
-    { ...input.sensorInput, speciesId: input.speciesId },
-    version,
-    'Local simulation'
-  );
+
+  // Enforce explicit physical units: Litres (L) for CareInput.pot, centimetres (cm) for container height.
+  const rawPotVal = Number(input.sensorInput.pot);
+  const potVolumeL =
+    typeof input.potVolumeL === 'number' && !Number.isNaN(input.potVolumeL) && input.potVolumeL > 0
+      ? Math.min(40, Math.max(0.2, +input.potVolumeL.toFixed(2)))
+      : !Number.isNaN(rawPotVal) && rawPotVal > 0 && rawPotVal <= 40
+        ? +rawPotVal.toFixed(2)
+        : 2.8;
+
+  const potHeightCm =
+    typeof input.potHeightCm === 'number' && !Number.isNaN(input.potHeightCm)
+      ? Math.min(60, Math.max(8, input.potHeightCm))
+      : potVolumeL <= 1.6
+        ? 12
+        : potVolumeL >= 4.5
+          ? 24
+          : 16;
+
+  const normalizedSensorInput: CareInput = {
+    ...input.sensorInput,
+    speciesId: input.speciesId,
+    pot: String(potVolumeL),
+  };
+
+  const tabularDecision = evaluateCare(normalizedSensorInput, version, 'Local simulation');
 
   const botany = getBotanicalProfile(input.speciesId);
   const disease = getDiseaseById(input.detectedDiseaseId);
@@ -1154,15 +1458,20 @@ export function runHybridMultimodalDecision(
     ? input.visionPredictedSpeciesId === input.speciesId
     : null;
 
-  // Substrate breathing modifier
-  const parsedPot = Number(input.sensorInput.pot);
-  const potHeightCm = !Number.isNaN(parsedPot) && parsedPot >= 8 ? parsedPot : 18;
+  const carbonMaterial: CarbonMaterialType =
+    input.substrate.carbonMaterial ??
+    (input.substrate.hasCarbonLayer ? 'horticultural_charcoal' : 'none');
+
   const subEval = evaluateSubstrateStratigraphy({
     speciesId: input.speciesId,
     potHeightCm,
     hasDrainageHole: input.substrate.hasDrainageHole,
-    stoneLayerCm: input.substrate.hasStoneLayer ? 2.2 : 0,
-    carbonLayerCm: input.substrate.hasCarbonLayer ? 1.2 : 0,
+    stoneLayerCm: input.substrate.hasStoneLayer ? 2.5 : 0,
+    carbonLayerCm:
+      carbonMaterial === 'horticultural_charcoal' || carbonMaterial === 'activated_carbon'
+        ? 1.2
+        : 0,
+    carbonMaterial,
     soilMixType: input.substrate.soilMixType,
     compactionLevel: 'loose',
   });
@@ -1178,16 +1487,25 @@ export function runHybridMultimodalDecision(
   let urgency = tabularDecision.level;
   let waterMl = tabularDecision.ml;
   let overrideApplied = false;
+  let missingEvidencePrompt: string | null = null;
   const fusionRationale: string[] = [];
   const treatmentSteps: string[] = [];
+
+  if (input.speciesId === UNKNOWN_SPECIES_ID) {
+    overrideApplied = true;
+    waterMl = null;
+    urgency = urgency === 'Emergency' ? 'Emergency' : 'Check';
+    missingEvidencePrompt =
+      'Species is unconfirmed — capture a clear foliage photo or confirm species manually before applying routine watering volume.';
+    fusionRationale.push(missingEvidencePrompt);
+  }
 
   if (speciesAgreed === false) {
     overrideApplied = true;
     waterMl = null;
     urgency = urgency === 'Emergency' ? 'Emergency' : 'Check';
-    fusionRationale.push(
-      `Vision-Profile conflict: Vision predicted ${predictedSpName} (${input.visionConfidencePct ?? '?'}%) while plant profile is ${getSpeciesById(input.speciesId).commonName}. Water volume held pending species confirmation.`
-    );
+    missingEvidencePrompt = `Vision-Profile conflict: vision predicted ${predictedSpName} (${input.visionConfidencePct ?? '?'}%) while profile is ${getSpeciesById(input.speciesId).commonName}. Requesting manual observation before issuing a water dose.`;
+    fusionRationale.push(missingEvidencePrompt);
   } else if (speciesAgreed === true) {
     fusionRationale.push(
       `Vision agrees with plant profile (${predictedSpName}, ${input.visionConfidencePct ?? '—'}% confidence).`
@@ -1198,28 +1516,28 @@ export function runHybridMultimodalDecision(
     treatmentSteps.push(...disease.bestSolutionPractices);
     if (disease.waterActionModifier === 'hold') {
       overrideApplied = true;
-      action = `Hold water — treat ${disease.name}`;
+      action = `Hold water — inspect ${disease.name}`;
       urgency = 'Emergency';
       waterMl = null;
       fusionRationale.push(
-        `Vision disease override (${disease.name}): ${disease.careEngineOverride}`
+        `Visual symptom hypothesis (${disease.name}, not lab-confirmed): ${disease.careEngineOverride}`
       );
     } else if (disease.waterActionModifier === 'reduce' && waterMl !== null) {
       overrideApplied = true;
       waterMl = Math.max(30, Math.round((waterMl * 0.75) / 10) * 10);
       if (urgency === 'Routine') urgency = 'Check';
       fusionRationale.push(
-        `Vision disease adjustment (${disease.name}): reduced water volume by 25% to ${waterMl} mL; ${disease.careEngineOverride}`
+        `Visual symptom adjustment (${disease.name}): reduced heuristic dose by 25% to ${waterMl} mL; ${disease.careEngineOverride}`
       );
     } else if (disease.waterActionModifier === 'flush') {
       overrideApplied = true;
       if (urgency === 'Routine') urgency = 'Check';
       fusionRationale.push(
-        `Vision mineral-burn detection (${disease.name}): ${disease.careEngineOverride}`
+        `Visual mineral-burn hypothesis (${disease.name}): ${disease.careEngineOverride}`
       );
     } else {
       fusionRationale.push(
-        `Vision detected ${disease.name}: keep root hydration stable while applying targeted treatment.`
+        `Visual symptom hypothesis (${disease.name}): verify physically while keeping hydration stable.`
       );
     }
   }
@@ -1228,24 +1546,40 @@ export function runHybridMultimodalDecision(
     overrideApplied = true;
     waterMl = Math.max(30, Math.round((waterMl * 0.7) / 10) * 10);
     fusionRationale.push(
-      `Substrate hypoxia safety throttle (aeration score ${subEval.aerationScore}/100, perched water risk ${subEval.perchedWaterRisk}): reduced dose to ${waterMl} mL until stone + activated charcoal drainage layers are added.`
+      `Container hydrology safety throttle (perched water risk: ${subEval.perchedWaterRisk}, index ${subEval.aerationScore}/100): reduced heuristic dose to ${waterMl} mL until drainage hole & uniform porous mix are restored.`
+    );
+  } else if (input.substrate.hasStoneLayer && input.substrate.hasDrainageHole) {
+    fusionRationale.push(
+      `Perched water table caution: bottom stone layer raises saturated zone inside this ${potHeightCm} cm pot; consider removing bottom gravel at next repot.`
     );
   } else if (aerationModifier === 'improved') {
     fusionRationale.push(
-      `Substrate stratigraphy optimal (${subEval.aerationScore}/100): stone drainage + activated carbon (charcoal) breathing layers support full calculated volume.`
+      `Container hydrology favorable (index ${subEval.aerationScore}/100, perched water risk: Low): open drainage + uniform porous mix support standard watering volume (${potVolumeL} L container).`
     );
   }
 
   return {
+    epistemicMetadata: {
+      evidenceClass: 'synthetic',
+      notBiologicalGroundTruth: true,
+      potVolumeL,
+      potHeightCm,
+      moistureUnitNote:
+        'Moisture input is treated as an uncalibrated raw sensor index (%) — not calibrated gravimetric VWC (RT-01).',
+      missingEvidencePrompt,
+    },
     tabularDecision,
     visionSummary: {
       predictedSpeciesName: predictedSpName,
       confidencePct: input.visionConfidencePct,
       speciesAgreedWithProfile: speciesAgreed,
       diseaseProfile: disease,
+      symptomHypothesisOnly: true,
     },
     substrateImpact: {
       aerationModifier,
+      perchedWaterRisk: subEval.perchedWaterRisk,
+      carbonMaterial,
       notes: subEval.findings.slice(0, 3),
     },
     fusedDecision: {

@@ -1,0 +1,2 @@
+{"id":"DQI-001","severity":"blocking","ruleCode":"DQ-SYNTHETIC-CONTAMINATION","status":"mitigated","summary":"Fixture batches previously lacked dataOrigin='synthetic' gating; now hard-blocked from Gold PeteyPlant manifests and separated in DatasetAnalyticsPanel.","date":"2026-11-28"}
+{"id":"DQI-002","severity":"informational","ruleCode":"DQ-UNCALIBRATED-MOISTURE","status":"open","summary":"All current sensor snapshots represent uncalibrated raw probe indices (volumetricWaterContentPct=null) pending RT-01.","date":"2026-11-28"}

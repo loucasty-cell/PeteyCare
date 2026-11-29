@@ -145,34 +145,34 @@ export const VirtualTaskList: React.FC<VirtualTaskListProps> = ({
                     <span className="font-mono text-xs font-semibold text-[#1B261E] truncate">
                       {task.sampleId}
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#556258] shrink-0">
+                    <span className="font-mono text-xs uppercase tracking-wider text-[#4B5950] shrink-0">
                       {task.split === 'unassigned' ? '—' : task.split}
                     </span>
                   </div>
 
-                  <p className="mt-0.5 text-xs text-[#3F4E43] truncate">
-                    <span className="font-semibold text-[#1B261E]">{gtName}</span>
+                  <p className="mt-0.5 text-xs text-[#334138] truncate">
+                    <span className="font-semibold text-[#162019]">{gtName}</span>
                     {predName && (
-                      <span className="text-[#556258]">
+                      <span className="text-[#4B5950]">
                         {' '}
                         · Pred {predName} ({task.preAnnotation?.confidence}%)
                       </span>
                     )}
                   </p>
 
-                  <p className="mt-0.5 text-[11px] text-[#556258] truncate">
+                  <p className="mt-0.5 text-xs text-[#4B5950] truncate">
                     <span
                       className={
                         hasDisagreement || task.status === 'review'
-                          ? 'text-[#8A2B24] font-medium'
+                          ? 'text-[#8F241E] font-medium'
                           : task.status === 'labeled'
-                            ? 'text-[#224434] font-medium'
-                            : 'text-[#6B4A14] font-medium'
+                            ? 'text-[#1E4332] font-medium'
+                            : 'text-[#78490B] font-medium'
                       }
                     >
                       {hasDisagreement ? 'Disagreement' : task.status}
                     </span>
-                    {disease && <span className="text-[#8A2B24]"> · {disease.name.split(' (')[0]}</span>}
+                    {disease && <span className="text-[#8F241E]"> · {disease.name.split(' (')[0]}</span>}
                     {task.imageDataUrl && <span> · Photo</span>}
                     {task.boxes.length > 0 && <span> · {task.boxes.length} ROI</span>}
                     {task.source === 'fixture-batch' && <span> · Fixture</span>}

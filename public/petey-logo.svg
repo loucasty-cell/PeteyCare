@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Top center sprouting bud leaf -->
+  <path
+    d="M59 35 C51 27 51 17 61 10 C68 17 68 27 59 35 Z"
+    fill="#A5D332"
+    stroke="#0E4D12"
+    stroke-width="4.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M59.2 31.5 C59.2 25 60.4 20 61.5 16.5"
+    stroke="#0E4D12"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+
+  <!-- Large upper-left fenestrated monstera leaf -->
+  <path
+    d="M56 61 C56 41 44 26 28 28 C17 29 14 38 16 43 C21 39 27 40 28 43 C23 45 18 48 19 54 C21 60 30 61 36 56 C38 54 39 58 37 61 C44 62 50 60 56 61 Z"
+    fill="#A3D130"
+    stroke="#0E4D12"
+    stroke-width="4.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M54.5 57 C50 47 43 39 33 35"
+    stroke="#0E4D12"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+
+  <!-- Large upper-right fenestrated monstera leaf -->
+  <path
+    d="M60 61 C58 43 68 27 84 29 C87 29.5 89 31 86 34 C83 36.5 85 39 90 36 C94 33.5 99 36 101 40 C102 47 93 58 81 60 C72 61.5 65 59 60 61 Z"
+    fill="#A6D433"
+    stroke="#0E4D12"
+    stroke-width="4.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M61.5 57 C67 47 75 41 85 39"
+    stroke="#0E4D12"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+
+  <!-- Lower-left small leaf -->
+  <path
+    d="M55 81 C46 72 34 65 21 68 C26 77 38 82 55 81 Z"
+    fill="#86BC21"
+    stroke="#0E4D12"
+    stroke-width="4.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M50 79 C43 74 36 71.5 29.5 71"
+    stroke="#0E4D12"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Lower-right small leaf -->
+  <path
+    d="M61 81 C65 70 76 66 90 69 C85 78 74 82 61 81 Z"
+    fill="#9BCD2C"
+    stroke="#0E4D12"
+    stroke-width="4.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M65 79 C71 74.5 77 72 83 71.5"
+    stroke="#0E4D12"
+    stroke-width="2.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Central stem -->
+  <path
+    d="M58 81 C57.5 72 58 65 58.5 57"
+    stroke="#0E4D12"
+    stroke-width="5.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Rounded flower pot body -->
+  <path
+    d="M36 90 L84 90 L81 102 C79.5 107.8 74.5 111 68 111 L52 111 C45.5 111 40.5 107.8 39 102 Z"
+    fill="#FCFBF8"
+    stroke="#0E4D12"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Flower pot rim collar -->
+  <rect
+    x="31"
+    y="80"
+    width="58"
+    height="11.5"
+    rx="5.75"
+    fill="#FCFBF8"
+    stroke="#0E4D12"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Cute pot face: vertical eyes and smile -->
+  <rect x="48.8" y="96.2" width="4.4" height="7.6" rx="2.2" fill="#0E4D12" />
+  <rect x="66.8" y="96.2" width="4.4" height="7.6" rx="2.2" fill="#0E4D12" />
+  <path
+    d="M55.8 101.6 C57.5 104.6 62.5 104.6 64.2 101.6"
+    stroke="#0E4D12"
+    stroke-width="3.6"
+    stroke-linecap="round"
+  />
+</svg>

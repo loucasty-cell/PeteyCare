@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useLab } from '../store/LabContext';
+import { usePlatform } from '../store/PlatformContext';
 import { compareRuleVersions, getSpeciesById } from '../engine/careEngine';
 import {
   CleaningDisposition,
@@ -22,9 +23,11 @@ import {
 } from '../types/annotation';
 import {
   applyStratifiedSplit,
+  auditPeteyPlantManifest,
   buildCocoExport,
   buildHybridMultimodalJsonlExport,
   buildLabelStudioExport,
+  buildPeteyPlantManifestJsonl,
   buildTasksFromDetections,
   buildYoloCsvExport,
   generateFixtureDatasetBatch,
@@ -44,7 +47,7 @@ import { DatasetAnalyticsPanel } from '../components/DatasetAnalyticsPanel';
 import { HybridTestingPanel } from '../components/HybridTestingPanel';
 import { McpConsolePanel } from '../components/McpConsolePanel';
 
-type LabTab = 'studio' | 'analytics' | 'training' | 'rules' | 'mcp';
+export type LabTab = 'studio' | 'analytics' | 'training' | 'rules' | 'mcp';
 
 const INITIAL_FILTER: TaskFilterState = {
   search: '',
@@ -58,7 +61,17 @@ const INITIAL_FILTER: TaskFilterState = {
   confusionPair: null,
 };
 
-export const ModelLabView: React.FC = () => {
+interface ModelLabViewProps {
+  forcedTab?: LabTab;
+  onTabChange?: (tab: LabTab) => void;
+  hideHeaderTabs?: boolean;
+}
+
+export const ModelLabView: React.FC<ModelLabViewProps> = ({
+  forcedTab,
+  onTabChange,
+  hideHeaderTabs = false,
+}) => {
   const {
     activePlant,
     trials,
@@ -72,11 +85,20 @@ export const ModelLabView: React.FC = () => {
     compareTargetTrialId,
     setCompareTargetTrialId,
   } = useLab();
+  const { setLabTasksCached } = usePlatform();
 
-  // If user jumped here from a saved trial's "Compare rules" button, land on Rules tab
-  const [activeTab, setActiveTab] = useState<LabTab>(() =>
+  const [internalTab, setInternalTab] = useState<LabTab>(() =>
     compareTargetTrialId !== 'current' ? 'rules' : 'studio'
   );
+  const activeTab = forcedTab ?? internalTab;
+  const setActiveTab = useCallback(
+    (next: LabTab) => {
+      setInternalTab(next);
+      onTabChange?.(next);
+    },
+    [onTabChange]
+  );
+
   const lastCompareTargetRef = useRef(compareTargetTrialId);
   useEffect(() => {
     if (
@@ -86,13 +108,13 @@ export const ModelLabView: React.FC = () => {
       setActiveTab('rules');
     }
     lastCompareTargetRef.current = compareTargetTrialId;
-  }, [compareTargetTrialId]);
+  }, [compareTargetTrialId, setActiveTab]);
 
   // Big-Data IndexedDB Annotation Dataset State + 20-step Undo Stack
   const [tasks, setTasks] = useState<AnnotationTask[]>([]);
   const [undoStack, setUndoStack] = useState<AnnotationTask[][]>([]);
   const [dbLoaded, setDbLoaded] = useState(false);
-  const [dbStatusText, setDbStatusText] = useState('Loading IndexedDB…');
+  const [dbStatusText, setDbStatusText] = useState('Loading workspace…');
   const [dbWarning, setDbWarning] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilterState>(INITIAL_FILTER);
   const [pipelineMsg, setPipelineMsg] = useState<string | null>(null);
@@ -130,11 +152,11 @@ export const ModelLabView: React.FC = () => {
       if (error) setDbWarning(error);
       if (loaded.length > 0) {
         setTasks(loaded);
-        setDbStatusText('IndexedDB synced');
+        setDbStatusText('Saved');
       } else {
         const fromLens = buildTasksFromDetections(detections, []);
         setTasks(fromLens);
-        setDbStatusText(fromLens.length > 0 ? 'Synced from Lens' : 'IndexedDB ready');
+        setDbStatusText(fromLens.length > 0 ? 'Synced from Lens' : 'Ready');
       }
       setDbLoaded(true);
     });
@@ -144,34 +166,32 @@ export const ModelLabView: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced async IndexedDB persistence + live mirror sync to MCP server (/api/lab/sync)
+  // Debounced offline cache persistence + server mirror sync
   useEffect(() => {
     if (!dbLoaded) return;
     setDbStatusText('Saving…');
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
+      setLabTasksCached(tasks);
       saveAnnotationTasks(tasks).then((err) => {
         if (err) {
           setDbWarning(err);
-          setDbStatusText('In-memory only');
+          setDbStatusText('Unsaved session');
         } else {
-          setDbStatusText('IndexedDB + MCP synced');
+          setDbStatusText('Saved');
         }
       });
-      // Mirror dataset state silently to local Express MCP server so external agents stay in sync
       fetch('/api/lab/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tasks }),
-      }).catch(() => {
-        // Non-fatal if running in static build without server
-      });
+      }).catch(() => {});
     }, 320);
 
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
-  }, [tasks, dbLoaded]);
+  }, [tasks, dbLoaded, setLabTasksCached]);
 
   const handleReloadFromMcpServer = useCallback(() => {
     fetch('/api/lab/state')
@@ -179,7 +199,7 @@ export const ModelLabView: React.FC = () => {
       .then((data) => {
         if (data && Array.isArray(data.tasks)) {
           setTasks(data.tasks as AnnotationTask[]);
-          setDbStatusText('Synced from MCP agent');
+          setDbStatusText('Refreshed');
         }
       })
       .catch(() => {});
@@ -213,7 +233,12 @@ export const ModelLabView: React.FC = () => {
       id: `manual-${Date.now()}-${seq}`,
       sampleId: `petey-manual-${String(seq).padStart(4, '0')}`,
       source: 'manual',
-      captureContext: 'Manual studio entry — attach a photo or annotate species, disease & soil layers',
+      dataOrigin: 'observed',
+      humanReviewed: false,
+      rightsReview: 'unreviewed',
+      domain: 'indoor',
+      originalPhoto: true,
+      captureContext: 'Manual studio entry — attach an original photo and verify species, symptoms, and container hydrology',
       split: 'unassigned',
       status: 'unlabeled',
       qualityIssue: 'none',
@@ -223,8 +248,9 @@ export const ModelLabView: React.FC = () => {
       diseaseSeverity: 'none',
       substrateMeta: {
         soilMixType: 'chunky-aroid',
-        hasStoneLayer: true,
-        hasCarbonLayer: true,
+        hasStoneLayer: false,
+        hasCarbonLayer: false,
+        carbonMaterial: 'none',
         hasDrainageHole: true,
       },
       symptomTags: ['Healthy'],
@@ -251,9 +277,14 @@ export const ModelLabView: React.FC = () => {
           id: `photo-${stamp}-${idx}`,
           sampleId: `${cleanBase || 'plant-photo'}-${String(idx + 1).padStart(3, '0')}`,
           source: 'file-import',
+          dataOrigin: 'observed',
+          humanReviewed: false,
+          rightsReview: 'unreviewed',
+          domain: 'indoor',
+          originalPhoto: true,
           imageDataUrl: item.dataUrl,
           imageFileName: item.fileName,
-          captureContext: `Uploaded vision photo (${item.fileName})`,
+          captureContext: `Uploaded original specimen photo (${item.fileName})`,
           split: 'unassigned',
           status: 'unlabeled',
           qualityIssue: 'none',
@@ -263,8 +294,9 @@ export const ModelLabView: React.FC = () => {
           diseaseSeverity: 'none',
           substrateMeta: {
             soilMixType: 'chunky-aroid',
-            hasStoneLayer: true,
-            hasCarbonLayer: true,
+            hasStoneLayer: false,
+            hasCarbonLayer: false,
+            carbonMaterial: 'none',
             hasDrainageHole: true,
           },
           symptomTags: ['Healthy'],
@@ -297,7 +329,7 @@ export const ModelLabView: React.FC = () => {
       setFixtureSeedCounter((c) => c + 1);
       commitTasksWithUndo((prev) => [...batch, ...prev]);
       setPipelineMsg(
-        `Appended ${count.toLocaleString()} synthetic multimodal fixture samples (vision + disease + stone/carbon soil + sensor telemetry, marked "fixture-batch").`
+        `Appended ${count.toLocaleString()} synthetic stress-test fixtures (dataOrigin="synthetic", hard-blocked from PeteyPlant Gold release manifests).`
       );
     },
     [fixtureSeedCounter, commitTasksWithUndo]
@@ -357,16 +389,19 @@ export const ModelLabView: React.FC = () => {
       });
       setActiveTab('studio');
     },
-    []
+    [setActiveTab]
   );
 
-  const handleDrillDownDisease = useCallback((diseaseId: string) => {
-    setFilter({
-      ...INITIAL_FILTER,
-      diseaseId,
-    });
-    setActiveTab('studio');
-  }, []);
+  const handleDrillDownDisease = useCallback(
+    (diseaseId: string) => {
+      setFilter({
+        ...INITIAL_FILTER,
+        diseaseId,
+      });
+      setActiveTab('studio');
+    },
+    [setActiveTab]
+  );
 
   // Watering Rule Comparison Snapshot Selection (Active plant OR any frozen saved trial)
   const selectedTrial = useMemo(
@@ -460,28 +495,67 @@ export const ModelLabView: React.FC = () => {
   const hasComparableModelPair =
     measuredBaseline.length > 0 && measuredFineTuned.length > 0;
 
+  const manifestAudit = useMemo(() => auditPeteyPlantManifest(tasks), [tasks]);
+
+  const tabHeaders: Record<LabTab, { kicker: string; title: string; description: string }> = {
+    studio: {
+      kicker: 'Detection & labeling workbench',
+      title: 'Annotation Studio',
+      description:
+        'Annotate original specimen photos, draw symptom ROI boxes, verify container hydrology metadata, and adjudicate MCP proposals.',
+    },
+    analytics: {
+      kicker: 'Dataset quality & error diagnostics',
+      title: 'Dataset Analytics',
+      description:
+        'Inspect provenance readiness, per-species F1, confusion pairs, and symptom distributions across all annotation tasks.',
+    },
+    training: {
+      kicker: 'Multimodal benchmarks & training exports',
+      title: 'Hybrid & Training Pipeline',
+      description:
+        'Benchmark hybrid visual + telemetry pipelines, apply stratified anti-leakage splits, and export standard ML packages.',
+    },
+    rules: {
+      kicker: 'Deterministic care rules (separate from species ML)',
+      title: 'Watering Rule Comparison',
+      description:
+        'Compare Baseline and Candidate deterministic rule versions side by side against the active specimen or any frozen saved trial.',
+    },
+    mcp: {
+      kicker: 'Proposal-only AI agent governance',
+      title: 'MCP Server Console',
+      description:
+        'Inspect and invoke the 16-tool proposal-only MCP endpoint while keeping human approval strictly enforced on Gold labels.',
+    },
+  };
+
+  const currentMeta = tabHeaders[activeTab];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Petey Plant Label Studio, hybrid multimodal workbench & MCP"
-        title="Model Lab"
-        description="Annotate vision photos, diseases, ROI boxes, and stone/carbon soil metadata at scale; benchmark hybrid vision+telemetry fusion; export training datasets; and connect external AI agents over MCP."
+        kicker={currentMeta.kicker}
+        title={currentMeta.title}
+        description={currentMeta.description}
         action={
-          <SegmentedControl
-            ariaLabel="Model Lab workspace view"
-            options={[
-              {
-                value: 'studio',
-                label: `Studio (${tasks.length.toLocaleString()})`,
-              },
-              { value: 'analytics', label: 'Analytics' },
-              { value: 'training', label: 'Hybrid & Training' },
-              { value: 'rules', label: 'Watering Rules' },
-              { value: 'mcp', label: 'MCP Server' },
-            ]}
-            value={activeTab}
-            onChange={setActiveTab}
-          />
+          !hideHeaderTabs ? (
+            <SegmentedControl
+              ariaLabel="Model Lab workspace view"
+              options={[
+                {
+                  value: 'studio',
+                  label: `Studio (${tasks.length.toLocaleString()})`,
+                },
+                { value: 'analytics', label: 'Analytics' },
+                { value: 'training', label: 'Hybrid & Training' },
+                { value: 'rules', label: 'Watering Rules' },
+                { value: 'mcp', label: 'MCP Server' },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
+          ) : undefined
         }
       />
 
@@ -540,18 +614,58 @@ export const ModelLabView: React.FC = () => {
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#DBDCD3]">
               <div>
                 <p className="text-xs font-semibold text-[#556258]">
-                  Dataset ingestion, splits & training exports
+                  Dataset ingestion, grouped splits &amp; PeteyPlant Gold release gate
                 </p>
                 <h2 className="mt-0.5 font-serif text-2xl font-medium text-[#1B261E]">
-                  Petey Plant training dataset pipeline
+                  PeteyCare training dataset pipeline
                 </h2>
                 <p className="text-xs text-[#556258] mt-1">
-                  Backed by asynchronous IndexedDB storage to handle thousands of rows smoothly without blocking the browser UI.
+                  Virtualizes thousands of tasks smoothly while hard-blocking synthetic fixtures from downstream PeteyPlant Gold manifests.
                 </p>
               </div>
               <span className="font-mono text-xs text-[#556258] tabular-nums">
                 {tasks.length.toLocaleString()} total samples · {dbStatusText}
               </span>
+            </div>
+
+            {/* Live PeteyPlant Gold Manifest Gate Summary */}
+            <div
+              className={`p-4 rounded-[10px] border text-xs flex flex-wrap items-center justify-between gap-3 ${
+                manifestAudit.releaseBlocked
+                  ? 'bg-[#F7DFDA] border-[#E5B9B0] text-[#8A2B24]'
+                  : 'bg-[#E3ECE0] border-[#C6D7C2] text-[#173626]'
+              }`}
+            >
+              <div className="space-y-0.5 max-w-2xl">
+                <p className="font-semibold">
+                  PeteyPlant Gold Manifest Gate ({manifestAudit.taxonomyVersion}):{' '}
+                  {manifestAudit.releaseBlocked
+                    ? `BLOCKED (${manifestAudit.eligibleCount} eligible / ${manifestAudit.blockedCount} blocked)`
+                    : `READY (${manifestAudit.eligibleCount} verified indoor rows)`}
+                </p>
+                {manifestAudit.blockers.length > 0 && (
+                  <p className="leading-relaxed">
+                    Primary blocker: {manifestAudit.blockers[0]}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={manifestAudit.releaseBlocked}
+                onClick={() => {
+                  const { audit, jsonl } = buildPeteyPlantManifestJsonl(tasks);
+                  if (!audit.releaseBlocked) {
+                    triggerTextDownload(
+                      'peteyplant-gold-manifest.jsonl',
+                      jsonl,
+                      'application/x-ndjson'
+                    );
+                  }
+                }}
+                className="mac-button-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40"
+              >
+                Export Gold Manifest JSONL
+              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -1018,7 +1132,7 @@ export const ModelLabView: React.FC = () => {
                               </span>
                             )}
                           </p>
-                          <span className="font-mono text-[11px] text-[#556258]">
+                          <span className="font-mono text-xs text-[#4B5950]">
                             {ev.kind === 'measured'
                               ? 'Measured evaluation'
                               : ev.kind === 'annotated'
@@ -1151,7 +1265,7 @@ export const ModelLabView: React.FC = () => {
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor={`disp-${rec.id}`}
-                            className="text-[11px] font-semibold text-[#556258]"
+                            className="text-xs font-semibold text-[#4B5950]"
                           >
                             Disposition
                           </label>
@@ -1256,7 +1370,7 @@ export const ModelLabView: React.FC = () => {
                   <tr key={res.ruleVersion} className="align-top">
                     <td className="py-4 pl-6 pr-3 whitespace-nowrap">
                       <p className="font-semibold text-[#1B261E]">{res.ruleVersion}</p>
-                      <p className="font-mono text-[11px] text-[#556258] mt-0.5">
+                      <p className="font-mono text-xs text-[#4B5950] mt-0.5">
                         {res.ruleVersion === 'Baseline' ? 'v1 · 55 mL/L' : 'v2 · 65 mL/L + mix'}
                       </p>
                     </td>

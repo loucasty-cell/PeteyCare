@@ -1,4 +1,10 @@
 export type ViewId =
+  | 'overview'
+  | 'data-ops'
+  | 'experiments'
+  | 'ml-ops'
+  | 'memory'
+  | 'releases'
   | 'lab'
   | 'garden'
   | 'species'

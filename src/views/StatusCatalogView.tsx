@@ -73,32 +73,32 @@ export const StatusCatalogView: React.FC = () => {
       }
     >
       <div>
-        <dt className="text-[11px] font-semibold tracking-wide text-[#556258] mb-1">
+        <dt className="text-xs font-semibold tracking-wide text-[#4B5950] mb-1">
           Why it triggers
         </dt>
-        <dd className="text-[13px] text-[#1B261E] font-medium leading-relaxed">
+        <dd className="text-[13px] text-[#162019] font-medium leading-relaxed">
           {rule.triggerSummary}
         </dd>
-        <dd className="mt-1 text-[13px] text-[#556258] leading-relaxed">
+        <dd className="mt-1 text-[13px] text-[#4B5950] leading-relaxed">
           {rule.triggerRationale}
         </dd>
       </div>
 
       <div>
-        <dt className="text-[11px] font-semibold tracking-wide text-[#556258] mb-1">
+        <dt className="text-xs font-semibold tracking-wide text-[#4B5950] mb-1">
           Recommended action
         </dt>
-        <dd className="text-[13px] text-[#1B261E] font-medium leading-relaxed">
+        <dd className="text-[13px] text-[#162019] font-medium leading-relaxed">
           {rule.action}
         </dd>
-        <dd className="mt-1 text-xs text-[#556258]">{rule.timingLabel}</dd>
+        <dd className="mt-1 text-xs text-[#4B5950]">{rule.timingLabel}</dd>
       </div>
 
       <div>
-        <dt className="text-[11px] font-semibold tracking-wide text-[#224434] mb-1">
+        <dt className="text-xs font-semibold tracking-wide text-[#1E4332] mb-1">
           Suggested Care Adjustment
         </dt>
-        <dd className="text-[13px] text-[#1B261E] leading-relaxed">
+        <dd className="text-[13px] text-[#162019] leading-relaxed">
           {rule.suggestedCareAdjustment}
         </dd>
       </div>
@@ -234,7 +234,7 @@ export const StatusCatalogView: React.FC = () => {
                               {rule.reachable ? 'Reachable via rules' : 'Reference entry'}
                             </span>
                           </p>
-                          <p className="mt-1 text-[11px] text-[#556258] leading-relaxed">
+                          <p className="mt-1 text-xs text-[#4B5950] leading-relaxed">
                             {rule.expressionCue}
                           </p>
                         </div>
@@ -304,7 +304,7 @@ export const StatusCatalogView: React.FC = () => {
                         {renderMetadataBlocks(rule, true)}
                       </div>
 
-                      <p className="pt-3 border-t border-[#ECECE5] text-[11px] text-[#556258]">
+                      <p className="pt-3 border-t border-[#ECECE5] text-xs text-[#4B5950]">
                         Specimen cue: {rule.expressionCue}
                       </p>
                     </article>
