@@ -234,11 +234,13 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
   const handleSubmitAndNext = () => {
     if (!activeTask) return;
-    const labelToSave =
-      activeTask.groundTruthSpeciesId ??
-      activeTask.preAnnotation?.speciesId ??
-      UNKNOWN_SPECIES_ID;
-    applySpeciesLabel(labelToSave, true);
+    if (!activeTask.groundTruthSpeciesId) {
+      setBannerMsg(
+        'Select a species (1–8) or explicitly choose Unknown (9) before saving. Model predictions are never saved by fallback.'
+      );
+      return;
+    }
+    applySpeciesLabel(activeTask.groundTruthSpeciesId, true);
   };
 
   const handleSetStatus = (status: TaskStatus, moveNext = false) => {
@@ -273,8 +275,8 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
       ...prev,
       substrateMeta: {
         soilMixType: prev.substrateMeta?.soilMixType ?? 'chunky-aroid',
-        hasStoneLayer: prev.substrateMeta?.hasStoneLayer ?? true,
-        hasCarbonLayer: prev.substrateMeta?.hasCarbonLayer ?? true,
+        hasStoneLayer: prev.substrateMeta?.hasStoneLayer ?? false,
+        hasCarbonLayer: prev.substrateMeta?.hasCarbonLayer ?? false,
         hasDrainageHole: prev.substrateMeta?.hasDrainageHole ?? true,
         ...patch,
       },
@@ -377,21 +379,16 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
     }
   };
 
-  const handleBulkAcceptPredictions = () => {
-    const now = new Date().toISOString();
-    onBulkUpdateTasks(selectedIds, (t) =>
-      t.preAnnotation
-        ? {
-            ...t,
-            groundTruthSpeciesId: t.preAnnotation.speciesId,
-            diseaseLabel: t.preAnnotation.predictedDiseaseId ?? t.diseaseLabel ?? 'healthy',
-            status: 'labeled',
-            annotatedAt: now,
-            revisionCount: t.revisionCount + 1,
-          }
-        : t
+  const handleBulkFlagForReview = () => {
+    onBulkUpdateTasks(selectedIds, (t) => ({
+      ...t,
+      status: 'review',
+      humanReviewed: false,
+      revisionCount: t.revisionCount + 1,
+    }));
+    setBannerMsg(
+      `Flagged ${selectedIds.size} selected tasks for human review. Bulk model predictions cannot be accepted as evaluation truth.`
     );
-    setBannerMsg(`Approved model predictions on ${selectedIds.size} selected tasks.`);
     setSelectedIds(new Set());
   };
 
@@ -686,10 +683,10 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleBulkAcceptPredictions}
+                onClick={handleBulkFlagForReview}
                 className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
               >
-                Approve predictions
+                Flag for review
               </button>
               <div className="inline-flex items-center gap-1">
                 <select

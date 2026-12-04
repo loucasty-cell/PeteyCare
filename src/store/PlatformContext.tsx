@@ -61,21 +61,36 @@ export interface PlatformDatasetRelease {
   id: string;
   releaseTag: string;
   taxonomyVersion: string;
-  releaseBlocked: boolean;
+  status?: string;
+  releaseState?: 'blocked' | 'preview' | 'verified' | string;
+  releaseBlocked?: boolean;
   eligibleCount: number;
   blockedCount: number;
+  plantCount?: number;
+  manifestSha256?: string | null;
+  auditSha256?: string | null;
   splitCountsJson: { train: number; val: number; test: number } | null;
-  blockersJson: string[] | null;
+  blockersJson: unknown[] | null;
   createdAt: string;
 }
 
 export interface PlatformMlRun {
   id: string;
   runName: string;
+  researchDomain?: string | null;
   taskType: string;
   backbone: string;
+  datasetReleaseId?: string | null;
+  manifestSha256?: string | null;
+  schemaVersion?: string | null;
+  labelSchemaVersion?: string | null;
+  preprocessingHash?: string | null;
+  modelArtifactHash?: string | null;
+  evaluationReportId?: string | null;
+  workerStatus?: string;
   status: string;
   leakageAuditPassed: boolean;
+  metricsJson?: Record<string, unknown> | null;
   modelCardJson: Record<string, unknown> | null;
   createdAt: string;
 }
@@ -128,6 +143,8 @@ export interface PlatformOverviewPayload {
   plants: PlatformPlantInstance[];
   revisions: PlatformRevisionEntry[];
   taskCount: number;
+  storageConfigured?: boolean;
+  workerConfigured?: boolean;
 }
 
 interface PlatformContextValue {

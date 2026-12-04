@@ -1,30 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Compass,
   Cpu,
+  Database,
+  Droplets,
   FlaskConical,
-  LayoutDashboard,
   LogIn,
   LogOut,
-  ScanSearch,
-  Sliders,
-  Sprout,
 } from 'lucide-react';
 import { PeteyLogo } from './components/PeteyLogo';
 import { AuthProvider, useAuth } from './store/AuthContext';
 import { LabProvider, useLab } from './store/LabContext';
 import { PlatformProvider, usePlatform } from './store/PlatformContext';
-import { ViewId } from './types/lab';
-import { auditPeteyPlantManifest } from './store/datasetDb';
-import {
-  EngineModeDrawer,
-  StorageNoticesBar,
-  WorkflowBar,
-  WorkflowStepItem,
-} from './components/UiPrimitives';
+import type { ViewId } from './types/lab';
+import { EngineModeDrawer, StorageNoticesBar } from './components/UiPrimitives';
 import { WorkspaceErrorBoundary } from './components/WorkspaceErrorBoundary';
 import { WalkthroughModal } from './components/WalkthroughModal';
 import { MlParadigmsPanel } from './components/MlParadigmsPanel';
+import { DatasetsWorkbench, type DatasetTab } from './components/DatasetsWorkbench';
 import { SimulatorView } from './views/SimulatorView';
 import { GardenView } from './views/GardenView';
 import { SpeciesView } from './views/SpeciesView';
@@ -34,11 +28,12 @@ import { DetectionLensView } from './views/DetectionLensView';
 import { LabTab, ModelLabView } from './views/ModelLabView';
 import { ValidationLogView } from './views/ValidationLogView';
 import { ResearchPlatformView } from './views/ResearchPlatformView';
+import { NutritionCheckupView } from './components/NutritionCheckupView';
 
-type HubId = 'operations' | 'labeling' | 'models-releases' | 'botany-ref' | 'sandbox';
-type MlOpsSubMode = 'paradigms' | 'registry';
+type PrimarySectionId = 'datasets' | 'care-trials' | 'model-runs' | 'reference';
+type MlOpsSubMode = 'registry' | 'paradigms';
 
-interface HubSubTab {
+interface SectionSubTab {
   key: string;
   label: string;
   targetView: ViewId;
@@ -47,8 +42,8 @@ interface HubSubTab {
   badge?: number;
 }
 
-interface HubConfig {
-  id: HubId;
+interface PrimarySectionConfig {
+  id: PrimarySectionId;
   label: string;
   subtitle: string;
   icon: React.FC<{ className?: string }>;
@@ -57,42 +52,35 @@ interface HubConfig {
   defaultMlSubMode?: MlOpsSubMode;
 }
 
-const HUBS: HubConfig[] = [
+const PRIMARY_SECTIONS: PrimarySectionConfig[] = [
   {
-    id: 'operations',
-    label: 'Operations',
-    subtitle: 'Overview, intake & protocols',
-    icon: LayoutDashboard,
-    defaultView: 'overview',
+    id: 'datasets',
+    label: 'Datasets',
+    subtitle: 'Tasks, Focus labeling, Review & Releases',
+    icon: Database,
+    defaultView: 'datasets',
   },
   {
-    id: 'labeling',
-    label: 'Detection & Labeling',
-    subtitle: 'Lens queue, ROI & analytics',
-    icon: ScanSearch,
-    defaultView: 'lens',
+    id: 'care-trials',
+    label: 'Care Trials',
+    subtitle: 'Follow-ups, trials, specimens & simulator',
+    icon: Droplets,
+    defaultView: 'log',
   },
   {
-    id: 'models-releases',
-    label: 'Models & Releases',
-    subtitle: 'ML paradigms, Gold gate & MCP',
+    id: 'model-runs',
+    label: 'Model Runs',
+    subtitle: 'Verified training runs & ML paradigms',
     icon: FlaskConical,
     defaultView: 'ml-ops',
-    defaultMlSubMode: 'paradigms',
+    defaultMlSubMode: 'registry',
   },
   {
-    id: 'botany-ref',
-    label: 'Botany & Reference',
-    subtitle: '3D hydrology, species & memory',
-    icon: Sprout,
-    defaultView: 'botany',
-  },
-  {
-    id: 'sandbox',
-    label: 'Care Sandbox',
-    subtitle: '3D simulator, plants & log',
-    icon: Sliders,
-    defaultView: 'lab',
+    id: 'reference',
+    label: 'Reference & Settings',
+    subtitle: 'Species, botany 3D, rules, memory & MCP',
+    icon: BookOpen,
+    defaultView: 'species',
   },
 ];
 
@@ -115,7 +103,8 @@ const LabShell: React.FC = () => {
   const { overview, labTasks } = usePlatform();
 
   const [modelsTab, setModelsTab] = useState<LabTab>('studio');
-  const [mlSubMode, setMlSubMode] = useState<MlOpsSubMode>('paradigms');
+  const [mlSubMode, setMlSubMode] = useState<MlOpsSubMode>('registry');
+  const [isFocusMode, setIsFocusMode] = useState(false);
   const prevCompareRef = useRef(compareTargetTrialId);
 
   // When a user clicks "Compare rules" from a frozen trial, jump straight to Watering Rules
@@ -129,103 +118,107 @@ const LabShell: React.FC = () => {
     prevCompareRef.current = compareTargetTrialId;
   }, [compareTargetTrialId]);
 
-  const activeHubId: HubId = useMemo(() => {
-    if (view === 'overview' || view === 'data-ops' || view === 'experiments') {
-      return 'operations';
+  const activeSectionId: PrimarySectionId = useMemo(() => {
+    if (view === 'datasets' || view === 'overview' || view === 'releases' || view === 'lens') {
+      return 'datasets';
     }
-    if (view === 'lens') return 'labeling';
+    if (
+      view === 'care-trials' ||
+      view === 'nutrition' ||
+      view === 'log' ||
+      view === 'experiments' ||
+      view === 'garden' ||
+      view === 'lab'
+    ) {
+      return 'care-trials';
+    }
+    if (view === 'model-runs' || view === 'ml-ops') {
+      return 'model-runs';
+    }
     if (view === 'models') {
-      return modelsTab === 'studio' || modelsTab === 'analytics'
-        ? 'labeling'
-        : 'models-releases';
+      if (modelsTab === 'studio' || modelsTab === 'analytics') return 'datasets';
+      if (modelsTab === 'training') return 'model-runs';
+      return 'reference';
     }
-    if (view === 'ml-ops' || view === 'releases') return 'models-releases';
-    if (view === 'botany' || view === 'species' || view === 'states' || view === 'memory') {
-      return 'botany-ref';
-    }
-    return 'sandbox';
+    return 'reference';
   }, [view, modelsTab]);
 
-  const activeHub = HUBS.find((h) => h.id === activeHubId) ?? HUBS[0];
+  const activeSection =
+    PRIMARY_SECTIONS.find((s) => s.id === activeSectionId) ?? PRIMARY_SECTIONS[0];
 
-  // Live queue metrics for workflow ribbon & badges
   const unresolvedDetections = useMemo(
     () => detections.filter((d) => d.resolution === 'unresolved').length,
     [detections]
   );
 
-  const pendingAnnotations = useMemo(
+  const pendingRealTasks = useMemo(
     () =>
       labTasks.filter(
         (t) =>
-          t.status === 'unlabeled' ||
-          t.status === 'review' ||
-          t.proposalStatus === 'pending_human_approval'
+          t.source !== 'fixture-batch' &&
+          t.dataOrigin !== 'synthetic' &&
+          (t.status === 'unlabeled' || t.status === 'review')
       ).length,
     [labTasks]
   );
-
-  const manifestAudit = useMemo(() => auditPeteyPlantManifest(labTasks), [labTasks]);
 
   const pendingTrials = useMemo(
     () => trials.filter((t) => t.fieldValidation.outcome === 'Pending').length,
     [trials]
   );
 
-  const subTabs: HubSubTab[] = useMemo(() => {
-    switch (activeHubId) {
-      case 'operations':
+  // Sub-tabs for secondary sections (Datasets manages its own clean Tasks/Review/Releases/Insights/Demo bar)
+  const subTabs: SectionSubTab[] = useMemo(() => {
+    switch (activeSectionId) {
+      case 'datasets':
+        if (view === 'lens' || view === 'models') {
+          return [
+            { key: 'datasets', label: 'Specimen Dataset', targetView: 'datasets' },
+            {
+              key: 'lens',
+              label: 'Detection Lens Queue',
+              targetView: 'lens',
+              badge: unresolvedDetections > 0 ? unresolvedDetections : undefined,
+            },
+          ];
+        }
+        return [];
+      case 'care-trials':
         return [
-          { key: 'overview', label: 'Overview', targetView: 'overview' },
-          { key: 'data-ops', label: 'Data Intake & Quality', targetView: 'data-ops' },
+          {
+            key: 'log',
+            label: 'Follow-ups',
+            targetView: 'log',
+            badge: pendingTrials > 0 ? pendingTrials : undefined,
+          },
+          {
+            key: 'nutrition',
+            label: 'Nutrition',
+            targetView: 'nutrition',
+          },
           {
             key: 'experiments',
-            label: 'Experiments & Telemetry',
+            label: 'Trials & Telemetry',
             targetView: 'experiments',
             badge: overview?.experiments.length,
           },
+          { key: 'garden', label: 'Specimens', targetView: 'garden' },
+          { key: 'lab', label: 'Simulator (Simulated)', targetView: 'lab' },
         ];
-      case 'labeling':
+      case 'model-runs':
         return [
-          {
-            key: 'lens',
-            label: 'Detection Lens',
-            targetView: 'lens',
-            badge: unresolvedDetections > 0 ? unresolvedDetections : undefined,
-          },
-          {
-            key: 'studio',
-            label: 'Annotation Studio',
-            targetView: 'models',
-            modelsTab: 'studio',
-            badge: pendingAnnotations > 0 ? pendingAnnotations : undefined,
-          },
-          {
-            key: 'analytics',
-            label: 'Dataset Analytics',
-            targetView: 'models',
-            modelsTab: 'analytics',
-          },
-        ];
-      case 'models-releases':
-        return [
-          {
-            key: 'paradigms',
-            label: 'ML Paradigms & Time-Series',
-            targetView: 'ml-ops',
-            mlSubMode: 'paradigms',
-          },
           {
             key: 'registry',
-            label: 'ML Registry',
+            label: 'Registered Runs',
             targetView: 'ml-ops',
             mlSubMode: 'registry',
             badge: overview?.mlRuns.length,
           },
           {
-            key: 'releases',
-            label: 'Gold Releases',
-            targetView: 'releases',
+            key: 'paradigms',
+            label: 'ML Paradigms',
+            targetView: 'ml-ops',
+            mlSubMode: 'paradigms',
           },
           {
             key: 'training',
@@ -233,75 +226,61 @@ const LabShell: React.FC = () => {
             targetView: 'models',
             modelsTab: 'training',
           },
-          {
-            key: 'rules',
-            label: 'Watering Rules',
-            targetView: 'models',
-            modelsTab: 'rules',
-          },
-          {
-            key: 'mcp',
-            label: 'MCP Server',
-            targetView: 'models',
-            modelsTab: 'mcp',
-          },
         ];
-      case 'botany-ref':
+      case 'reference':
+      default:
         return [
-          { key: 'botany', label: 'Botany & Soil Lab (3D)', targetView: 'botany' },
           { key: 'species', label: 'Species Library', targetView: 'species' },
+          { key: 'botany', label: 'Botany & Soil Lab (3D)', targetView: 'botany' },
           { key: 'states', label: 'Status Catalog', targetView: 'states' },
+          { key: 'rules', label: 'Watering Rules', targetView: 'models', modelsTab: 'rules' },
           {
             key: 'memory',
             label: 'Research Memory',
             targetView: 'memory',
             badge: overview?.memory.length,
           },
-        ];
-      case 'sandbox':
-      default:
-        return [
-          { key: 'lab', label: 'Care Simulator (3D)', targetView: 'lab' },
-          { key: 'garden', label: 'Test Specimens', targetView: 'garden' },
-          {
-            key: 'log',
-            label: 'Validation Log',
-            targetView: 'log',
-            badge: trials.length > 0 ? trials.length : undefined,
-          },
+          { key: 'data-ops', label: 'Intake & Sources', targetView: 'data-ops' },
+          { key: 'mcp', label: 'MCP Server', targetView: 'models', modelsTab: 'mcp' },
         ];
     }
   }, [
-    activeHubId,
+    activeSectionId,
+    view,
+    unresolvedDetections,
+    pendingTrials,
     overview?.experiments.length,
     overview?.mlRuns.length,
     overview?.memory.length,
-    unresolvedDetections,
-    pendingAnnotations,
-    trials.length,
   ]);
 
   const activeSubTabKey = useMemo(() => {
+    if (view === 'care-trials') return 'log';
+    if (view === 'model-runs') return mlSubMode;
+    if (view === 'reference') return 'species';
     if (view === 'models') return modelsTab;
     if (view === 'ml-ops') return mlSubMode;
     return view;
   }, [view, modelsTab, mlSubMode]);
 
-  const handleSelectHub = (hub: HubConfig) => {
-    if (hub.defaultModelsTab) setModelsTab(hub.defaultModelsTab);
-    if (hub.defaultMlSubMode) setMlSubMode(hub.defaultMlSubMode);
-    navigate(hub.defaultView);
+  const handleSelectSection = (section: PrimarySectionConfig) => {
+    setIsFocusMode(false);
+    if (section.defaultModelsTab) setModelsTab(section.defaultModelsTab);
+    if (section.defaultMlSubMode) setMlSubMode(section.defaultMlSubMode);
+    navigate(section.defaultView);
   };
 
-  const handleSelectSubTab = (tab: HubSubTab) => {
+  const handleSelectSubTab = (tab: SectionSubTab) => {
+    setIsFocusMode(false);
     if (tab.modelsTab) setModelsTab(tab.modelsTab);
     if (tab.mlSubMode) setMlSubMode(tab.mlSubMode);
     navigate(tab.targetView);
   };
 
-  // Real-world desktop ergonomics: Alt+1..5 switches between the 5 workflow hubs
+  // Alt+1..4 switches between the 4 primary sections (disabled while typing or in Focus mode)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isFocusMode) return;
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -314,141 +293,46 @@ const LabShell: React.FC = () => {
         return;
       }
       const idx = Number(e.key) - 1;
-      if (idx >= 0 && idx < HUBS.length) {
+      if (idx >= 0 && idx < PRIMARY_SECTIONS.length) {
         e.preventDefault();
-        const hub = HUBS[idx];
-        if (hub.defaultModelsTab) setModelsTab(hub.defaultModelsTab);
-        if (hub.defaultMlSubMode) setMlSubMode(hub.defaultMlSubMode);
-        navigate(hub.defaultView);
+        const section = PRIMARY_SECTIONS[idx];
+        if (section.defaultModelsTab) setModelsTab(section.defaultModelsTab);
+        if (section.defaultMlSubMode) setMlSubMode(section.defaultMlSubMode);
+        navigate(section.defaultView);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate]);
+  }, [isFocusMode, navigate]);
 
-  const workflowSteps: WorkflowStepItem[] = useMemo(
-    () => [
-      {
-        stepNumber: 1,
-        label: 'Ingest & Audit',
-        countLabel: `${overview?.sources.length ?? 0} sources`,
-        targetView: 'data-ops',
-        active: view === 'overview' || view === 'data-ops' || view === 'experiments',
-        needsAttention: false,
-      },
-      {
-        stepNumber: 2,
-        label: 'Triage Detections',
-        countLabel: `${unresolvedDetections} open`,
-        targetView: 'lens',
-        active: view === 'lens',
-        needsAttention: unresolvedDetections > 0,
-      },
-      {
-        stepNumber: 3,
-        label: 'Annotate & Verify',
-        countLabel: `${pendingAnnotations} pending`,
-        targetView: 'models',
-        active: view === 'models' && (modelsTab === 'studio' || modelsTab === 'analytics'),
-        needsAttention: pendingAnnotations > 0,
-      },
-      {
-        stepNumber: 4,
-        label: 'Train & Release',
-        countLabel: `${manifestAudit.eligibleCount} Gold`,
-        targetView: 'releases',
-        active:
-          view === 'ml-ops' ||
-          view === 'releases' ||
-          (view === 'models' &&
-            (modelsTab === 'training' || modelsTab === 'rules' || modelsTab === 'mcp')),
-        needsAttention: manifestAudit.releaseBlocked,
-      },
-      {
-        stepNumber: 5,
-        label: 'Validate Care',
-        countLabel: `${pendingTrials} pending`,
-        targetView: 'lab',
-        active: view === 'lab' || view === 'garden' || view === 'log',
-        needsAttention: pendingTrials > 0,
-      },
-    ],
-    [
-      overview?.sources.length,
-      unresolvedDetections,
-      pendingAnnotations,
-      manifestAudit.eligibleCount,
-      manifestAudit.releaseBlocked,
-      pendingTrials,
-      view,
-      modelsTab,
-    ]
+  const renderDatasetsView = (forcedInitialTab?: DatasetTab) => (
+    <DatasetsWorkbench
+      initialTab={forcedInitialTab}
+      onFocusModeChange={setIsFocusMode}
+    />
   );
-
-  const nextAction = useMemo(() => {
-    if (unresolvedDetections > 0) {
-      return {
-        label: 'Review Lens queue',
-        detail: `${unresolvedDetections} unresolved detection${unresolvedDetections === 1 ? '' : 's'} waiting for human confirmation`,
-        targetView: 'lens' as ViewId,
-        urgency: 'attention' as const,
-      };
-    }
-    if (pendingAnnotations > 0) {
-      return {
-        label: 'Open Annotation Studio',
-        detail: `${pendingAnnotations} task${pendingAnnotations === 1 ? '' : 's'} pending ROI review or approval`,
-        targetView: 'models' as ViewId,
-        urgency: 'attention' as const,
-      };
-    }
-    if (manifestAudit.releaseBlocked) {
-      return {
-        label: 'Check Gold Release Gate',
-        detail: `${manifestAudit.eligibleCount} Gold-eligible rows · clear blockers to ship PeteyPlant manifest`,
-        targetView: 'releases' as ViewId,
-        urgency: 'attention' as const,
-      };
-    }
-    if (pendingTrials > 0) {
-      return {
-        label: 'Record field outcome',
-        detail: `${pendingTrials} saved care trial${pendingTrials === 1 ? '' : 's'} awaiting follow-up validation`,
-        targetView: 'log' as ViewId,
-        urgency: 'normal' as const,
-      };
-    }
-    return {
-      label: 'Inspect ML Paradigms',
-      detail: 'All queues clear — review dry-down forecasting & calibration fit',
-      targetView: 'ml-ops' as ViewId,
-      urgency: 'normal' as const,
-    };
-  }, [
-    unresolvedDetections,
-    pendingAnnotations,
-    manifestAudit.releaseBlocked,
-    manifestAudit.eligibleCount,
-    pendingTrials,
-  ]);
-
-  const handleWorkflowNavigate = (target: ViewId) => {
-    if (target === 'models') {
-      setModelsTab('studio');
-    } else if (target === 'ml-ops') {
-      setMlSubMode('paradigms');
-    }
-    navigate(target);
-  };
 
   const renderActiveView = () => {
     switch (view) {
+      case 'datasets':
       case 'overview':
-        return <ResearchPlatformView section="overview" />;
-      case 'data-ops':
-        return <ResearchPlatformView section="data-ops" />;
+        return renderDatasetsView('tasks');
+      case 'releases':
+        return renderDatasetsView('releases');
+      case 'lens':
+        return <DetectionLensView />;
+      case 'care-trials':
+      case 'log':
+        return <ValidationLogView />;
+      case 'nutrition':
+        return <NutritionCheckupView />;
       case 'experiments':
         return <ResearchPlatformView section="experiments" />;
+      case 'garden':
+        return <GardenView />;
+      case 'lab':
+        return <SimulatorView />;
+      case 'model-runs':
       case 'ml-ops':
         return mlSubMode === 'paradigms' ? (
           <MlParadigmsPanel
@@ -458,20 +342,17 @@ const LabShell: React.FC = () => {
         ) : (
           <ResearchPlatformView section="ml-ops" />
         );
-      case 'memory':
-        return <ResearchPlatformView section="memory" />;
-      case 'releases':
-        return <ResearchPlatformView section="releases" />;
-      case 'garden':
-        return <GardenView />;
+      case 'reference':
       case 'species':
         return <SpeciesView />;
       case 'botany':
         return <BotanySoilLabView />;
       case 'states':
         return <StatusCatalogView />;
-      case 'lens':
-        return <DetectionLensView />;
+      case 'memory':
+        return <ResearchPlatformView section="memory" />;
+      case 'data-ops':
+        return <ResearchPlatformView section="data-ops" />;
       case 'models':
         return (
           <ModelLabView
@@ -480,33 +361,38 @@ const LabShell: React.FC = () => {
             hideHeaderTabs
           />
         );
-      case 'log':
-        return <ValidationLogView />;
-      case 'lab':
       default:
-        return <SimulatorView />;
+        return renderDatasetsView('tasks');
     }
   };
 
+  // Full-viewport distraction-free Focus Mode (zero sidebar, zero global workflow bar, zero page scroll)
+  if (isFocusMode && (view === 'datasets' || view === 'overview' || view === 'releases')) {
+    return (
+      <WorkspaceErrorBoundary sectionLabel="Focus Labeling Mode">
+        {renderActiveView()}
+      </WorkspaceErrorBoundary>
+    );
+  }
+
   const activeSubTabLabel =
-    subTabs.find((t) => t.key === activeSubTabKey)?.label ?? activeHub.label;
+    subTabs.find((t) => t.key === activeSubTabKey)?.label ?? activeSection.label;
 
   return (
     <div className="min-h-screen bg-[#F4F3EE] text-[#162019] flex flex-col md:flex-row">
-      {/* Desktop 5-Hub Sidebar Rail */}
-      <aside className="hidden md:flex md:flex-col md:w-[252px] md:shrink-0 bg-[#EAECE5] border-r border-[#D4D7CC] sticky top-0 h-screen">
-        {/* Brand lockup */}
+      {/* Desktop 4-Section Sidebar Rail */}
+      <aside className="hidden md:flex md:flex-col md:w-[244px] md:shrink-0 bg-[#EAECE5] border-r border-[#D4D7CC] sticky top-0 h-screen">
         <div className="px-5 pt-5 pb-4 border-b border-[#D4D7CC]">
           <button
             type="button"
-            onClick={() => navigate('overview')}
+            onClick={() => navigate('datasets')}
             className="group flex items-center gap-3 text-left cursor-pointer w-full rounded-[10px] focus-visible:outline-2 focus-visible:outline-[#1E4332]"
           >
-            <span className="w-11 h-11 rounded-[11px] bg-[#FCFBF8] border border-[#C6D1C0] shadow-[0_1px_2px_rgba(22,32,25,0.08)] grid place-items-center shrink-0">
-              <PeteyLogo size={36} interactive />
+            <span className="w-10 h-10 rounded-[10px] bg-[#FCFBF8] border border-[#C6D1C0] shadow-[0_1px_2px_rgba(22,32,25,0.08)] grid place-items-center shrink-0">
+              <PeteyLogo size={32} interactive />
             </span>
             <span className="leading-tight min-w-0">
-              <span className="block font-serif text-[21px] font-medium tracking-[-0.02em] text-[#162019]">
+              <span className="block font-serif text-[20px] font-medium tracking-[-0.02em] text-[#162019]">
                 peteycare
               </span>
               <span className="block text-xs font-semibold tracking-wide text-[#4B5950]">
@@ -516,28 +402,24 @@ const LabShell: React.FC = () => {
           </button>
         </div>
 
-        {/* 5 Focused Workflow Hubs */}
         <nav
-          aria-label="PeteyCare Lab 5-hub workspace"
-          className="flex-1 overflow-y-auto px-3.5 py-4 space-y-1.5"
+          aria-label="PeteyCare Lab workspace"
+          className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5"
         >
-          <p className="px-2.5 pb-1.5 text-xs font-semibold text-[#4B5950]">
-            Workflow hubs
-          </p>
-          {HUBS.map((hub) => {
-            const Icon = hub.icon;
-            const active = activeHubId === hub.id;
-            const hubBadge =
-              hub.id === 'labeling'
-                ? unresolvedDetections + pendingAnnotations
-                : hub.id === 'sandbox'
+          {PRIMARY_SECTIONS.map((section) => {
+            const Icon = section.icon;
+            const active = activeSectionId === section.id;
+            const badge =
+              section.id === 'datasets'
+                ? pendingRealTasks
+                : section.id === 'care-trials'
                   ? pendingTrials
                   : 0;
             return (
               <button
-                key={hub.id}
+                key={section.id}
                 type="button"
-                onClick={() => handleSelectHub(hub)}
+                onClick={() => handleSelectSection(section)}
                 aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-[9px] text-left transition-colors cursor-pointer border ${
                   active
@@ -553,16 +435,16 @@ const LabShell: React.FC = () => {
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold leading-snug truncate">
-                      {hub.label}
+                      {section.label}
                     </span>
                     <span className="block text-xs text-[#4B5950] leading-snug truncate mt-0.5">
-                      {hub.subtitle}
+                      {section.subtitle}
                     </span>
                   </span>
                 </span>
-                {hubBadge > 0 && (
+                {badge > 0 && (
                   <span className="font-mono text-xs font-semibold text-[#1E4332] bg-[#FCFBF8] border border-[#BFD3BA] px-1.5 py-0.5 rounded tabular-nums shrink-0">
-                    {hubBadge}
+                    {badge}
                   </span>
                 )}
               </button>
@@ -570,8 +452,7 @@ const LabShell: React.FC = () => {
           })}
         </nav>
 
-        {/* Bottom walkthrough button */}
-        <div className="p-3.5 border-t border-[#D4D7CC]">
+        <div className="p-3 border-t border-[#D4D7CC]">
           <button
             type="button"
             onClick={openTour}
@@ -585,27 +466,30 @@ const LabShell: React.FC = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
         <header className="sticky top-0 z-30 bg-[#F4F3EE] border-b border-[#D8DAD0]">
           <div className="h-14 px-4 sm:px-7 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm min-w-0">
               <button
                 type="button"
-                onClick={() => navigate('overview')}
+                onClick={() => navigate('datasets')}
                 className="group md:hidden inline-flex items-center gap-2 font-serif text-lg font-medium text-[#162019] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <PeteyLogo size={26} interactive />
                 <span>peteycare</span>
               </button>
               <span className="hidden md:inline font-medium text-[#4B5950]">
-                {activeHub.label}
+                {activeSection.label}
               </span>
-              <span className="hidden md:inline text-[#9FA695]" aria-hidden="true">
-                /
-              </span>
-              <strong className="hidden md:inline font-semibold text-[#162019] truncate">
-                {activeSubTabLabel}
-              </strong>
+              {activeSubTabLabel !== activeSection.label && (
+                <>
+                  <span className="hidden md:inline text-[#9FA695]" aria-hidden="true">
+                    /
+                  </span>
+                  <strong className="hidden md:inline font-semibold text-[#162019] truncate">
+                    {activeSubTabLabel}
+                  </strong>
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -658,80 +542,75 @@ const LabShell: React.FC = () => {
             </div>
           )}
 
-          {/* Mobile 5-Hub selector strip */}
+          {/* Mobile 4-section selector strip */}
           <nav
-            aria-label="Mobile workflow hubs"
+            aria-label="Mobile workspace sections"
             className="md:hidden flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto"
           >
-            {HUBS.map((hub) => {
-              const active = activeHubId === hub.id;
+            {PRIMARY_SECTIONS.map((section) => {
+              const active = activeSectionId === section.id;
               return (
                 <button
-                  key={hub.id}
+                  key={section.id}
                   type="button"
-                  onClick={() => handleSelectHub(hub)}
+                  onClick={() => handleSelectSection(section)}
                   aria-current={active ? 'page' : undefined}
                   className={`px-3 py-1.5 rounded-[7px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#1E4332] text-white'
-                      : 'bg-[#EAECE5] text-[#334138]'
+                    active ? 'bg-[#1E4332] text-white' : 'bg-[#EAECE5] text-[#334138]'
                   }`}
                 >
-                  {hub.label}
+                  {section.label}
                 </button>
               );
             })}
           </nav>
 
-          {/* Focused Hub Sub-Tab Strip */}
-          <nav
-            aria-label={`${activeHub.label} views`}
-            className="px-4 sm:px-7 py-2 bg-[#FCFBF8] border-t border-[#D8DAD0] flex items-center gap-1.5 overflow-x-auto"
-          >
-            {subTabs.map((tab) => {
-              const active = tab.key === activeSubTabKey;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => handleSelectSubTab(tab)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] border text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#1E4332] border-[#153124] text-white'
-                      : 'bg-white border-[#D8DAD0] text-[#334138] hover:bg-[#F4F3EE] hover:text-[#162019]'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span
-                      className={`font-mono text-xs tabular-nums ${
-                        active ? 'text-[#CFE0D4]' : 'text-[#4B5950]'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Secondary Section Sub-Tabs (only shown when section has sub-tabs) */}
+          {subTabs.length > 0 && (
+            <nav
+              aria-label={`${activeSection.label} views`}
+              className="px-4 sm:px-7 py-2 bg-[#FCFBF8] border-t border-[#D8DAD0] flex items-center gap-1.5 overflow-x-auto"
+            >
+              {subTabs.map((tab) => {
+                const active = tab.key === activeSubTabKey;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => handleSelectSubTab(tab)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] border text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#1E4332] border-[#153124] text-white'
+                        : 'bg-white border-[#D8DAD0] text-[#334138] hover:bg-[#F4F3EE] hover:text-[#162019]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.badge !== undefined && tab.badge > 0 && (
+                      <span
+                        className={`font-mono text-xs tabular-nums ${
+                          active ? 'text-[#CFE0D4]' : 'text-[#4B5950]'
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </header>
 
         <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-7 py-6">
-          <WorkflowBar
-            steps={workflowSteps}
-            nextAction={nextAction}
-            onNavigate={handleWorkflowNavigate}
-          />
           <StorageNoticesBar
             notices={notices}
             onDismiss={dismissNotice}
             onExportBackup={exportTrialsJson}
           />
           <WorkspaceErrorBoundary
-            key={`${activeHubId}-${activeSubTabKey}`}
-            sectionLabel={`${activeHub.label} — ${activeSubTabLabel}`}
+            key={`${activeSectionId}-${activeSubTabKey}`}
+            sectionLabel={`${activeSection.label} — ${activeSubTabLabel}`}
           >
             {renderActiveView()}
           </WorkspaceErrorBoundary>
@@ -746,7 +625,7 @@ const LabShell: React.FC = () => {
               <span>Botanical Data Engineering &amp; Container Hydrology Workbench</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-              <span className="hidden md:inline">Alt+1–5 switch hubs</span>
+              <span className="hidden md:inline">Alt+1–4 switch sections</span>
               <span aria-hidden="true" className="hidden md:inline text-[#9FA695]">
                 ·
               </span>

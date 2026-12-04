@@ -38,6 +38,11 @@ import {
 } from './storage';
 
 const VALID_VIEWS: ViewId[] = [
+  'datasets',
+  'care-trials',
+  'nutrition',
+  'model-runs',
+  'reference',
   'overview',
   'data-ops',
   'experiments',
@@ -55,8 +60,8 @@ const VALID_VIEWS: ViewId[] = [
 ];
 
 function readHashView(): ViewId {
-  const raw = window.location.hash.replace(/^#/, '') as ViewId;
-  return VALID_VIEWS.includes(raw) ? raw : 'overview';
+  const raw = window.location.hash.replace(/^#/, '').split('?')[0] as ViewId;
+  return VALID_VIEWS.includes(raw) ? raw : 'datasets';
 }
 
 interface LabContextValue {

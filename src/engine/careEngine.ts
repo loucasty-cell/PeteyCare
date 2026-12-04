@@ -1,4 +1,4 @@
-import {
+import type {
   CareInput,
   CareResult,
   CareRuleDefinition,
@@ -8,7 +8,7 @@ import {
   SpeciesChangeImpact,
   SpeciesProfile,
   UrgencyLevel,
-} from '../types/lab';
+} from '../types/lab.ts';
 
 export const UNKNOWN_SPECIES_ID = 'unknown';
 export const UNKNOWN_FALLBACK_THRESHOLD = 22;

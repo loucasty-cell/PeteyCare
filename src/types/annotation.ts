@@ -188,6 +188,22 @@ export interface AnnotationTask {
   symptomTags: SymptomTag[];
   boxes: BoundingBoxAnnotation[];
   annotatorNote: string;
+  /** Explicit human species choice kind — prevents absent choices from collapsing to unsure */
+  humanChoiceKind?: 'known' | 'unsure';
+  /** Explicit symptom assessment state — distinguishes not_assessed from no_visible_symptoms */
+  symptomAssessment?: 'not_assessed' | 'no_visible_symptoms' | 'observed';
+  /** Reason captured when a reviewer explicitly flags a task */
+  flagReason?: string;
+  /** Optional household / site grouping ID to prevent cross-split leakage across co-located plants */
+  householdId?: string;
+  /** Task specialization so Focus mode shows only fields relevant to the task type */
+  taskType?: 'species_photo' | 'symptom_photo' | 'root_soil_photo' | 'field_observation';
+  /** Private object-storage key for the immutable original photo (server-verified on release freeze) */
+  storageObjectKey?: string;
+  /** Private object-storage version / content address pinned during release freeze */
+  storageObjectVersion?: string;
+  /** SHA-256 hex digest of the original photo bytes in private storage */
+  assetSha256?: string;
   linkedDetectionId?: string | null;
   createdAt: string;
   annotatedAt: string | null;

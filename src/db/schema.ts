@@ -145,6 +145,14 @@ export const annotationTasks = pgTable(
     substrateMetaJson: jsonb('substrate_meta_json'),
     sensorSnapshotJson: jsonb('sensor_snapshot_json'),
     annotatorNote: text('annotator_note').notNull().default(''),
+    humanChoiceKind: text('human_choice_kind'),
+    symptomAssessment: text('symptom_assessment'),
+    flagReason: text('flag_reason'),
+    householdId: text('household_id'),
+    taskType: text('task_type').notNull().default('species_photo'),
+    storageObjectKey: text('storage_object_key'),
+    storageObjectVersion: text('storage_object_version'),
+    assetSha256: text('asset_sha256'),
     linkedDetectionId: text('linked_detection_id'),
     revisionCount: integer('revision_count').notNull().default(0),
     createdByUid: text('created_by_uid').references(() => users.uid),
@@ -257,9 +265,20 @@ export const datasetReleases = pgTable('dataset_releases', {
   id: text('id').primaryKey(),
   releaseTag: text('release_tag').notNull().unique(),
   taxonomyVersion: text('taxonomy_version').notNull().default('petey-lens-1'),
-  status: text('status').notNull().default('blocked'), // blocked | approved | released
+  status: text('status').notNull().default('blocked'), // blocked | approved | released | verified
+  releaseState: text('release_state').notNull().default('blocked'), // blocked | preview | verified
+  idempotencyKey: text('idempotency_key'),
   eligibleCount: integer('eligible_count').notNull().default(0),
   blockedCount: integer('blocked_count').notNull().default(0),
+  plantCount: integer('plant_count').notNull().default(0),
+  manifestSha256: text('manifest_sha256'),
+  auditSha256: text('audit_sha256'),
+  canonicalManifestJsonl: text('canonical_manifest_jsonl'),
+  devManifestJsonl: text('dev_manifest_jsonl'),
+  lockedTestManifestJsonl: text('locked_test_manifest_jsonl'),
+  auditReportJson: jsonb('audit_report_json'),
+  pinnedRevisionsJson: jsonb('pinned_revisions_json'),
+  assetDigestsJson: jsonb('asset_digests_json'),
   splitCountsJson: jsonb('split_counts_json').notNull().default({}),
   blockersJson: jsonb('blockers_json').notNull().default([]),
   approvedByUid: text('approved_by_uid').references(() => users.uid),
@@ -272,10 +291,18 @@ export const datasetReleases = pgTable('dataset_releases', {
 export const mlExperiments = pgTable('ml_experiments', {
   id: text('id').primaryKey(),
   runName: text('run_name').notNull(),
-  taskType: text('task_type').notNull(), // species_classification | symptom_detection | root_segmentation | water_demand_forecast | duplicate_embedding
-  backbone: text('backbone').notNull(), // BioCLIP | DINOv2 | MobileNetV3 | SAM2 | LightGBM | RidgeBaseline
+  researchDomain: text('research_domain').notNull().default('lens'), // lens | nutrition_risk
+  taskType: text('task_type').notNull(), // species_classification | symptom_detection | root_segmentation | water_demand_forecast | duplicate_embedding | nutrition_adverse_followup_risk
+  backbone: text('backbone').notNull(), // BioCLIP | DINOv2 | MobileNetV3 | SAM2 | LightGBM | RidgeBaseline | TabularMLP_32_16 | LogisticRegressionBaseline
   datasetReleaseId: text('dataset_release_id').references(() => datasetReleases.id),
-  status: text('status').notNull().default('queued'), // queued | running | completed | blocked_no_gold_data | failed
+  manifestSha256: text('manifest_sha256'),
+  schemaVersion: text('schema_version'),
+  labelSchemaVersion: text('label_schema_version'),
+  preprocessingHash: text('preprocessing_hash'),
+  modelArtifactHash: text('model_artifact_hash'),
+  evaluationReportId: text('evaluation_report_id'),
+  workerStatus: text('worker_status').notNull().default('worker_not_configured'),
+  status: text('status').notNull().default('worker_not_configured'), // worker_not_configured | waiting_for_data | worker_unavailable | queued | running | evaluated | completed | blocked | blocked_no_gold_data | failed
   leakageAuditPassed: boolean('leakage_audit_passed').notNull().default(false),
   hyperparamsJson: jsonb('hyperparams_json').notNull().default({}),
   metricsJson: jsonb('metrics_json').notNull().default({}),
@@ -298,3 +325,125 @@ export const agentMemoryEntries = pgTable('agent_memory_entries', {
   author: text('author').notNull().default('PeteyCare Engineering'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+/**
+ * Root-Zone Nutrition Checkups (Additive Silver Layer)
+ * Immutable per-revision checkup snapshots tied to physical plant_instances.
+ */
+export const nutritionCheckups = pgTable(
+  'nutrition_checkups',
+  {
+    id: text('id').primaryKey(),
+    plantInstanceId: text('plant_instance_id')
+      .references(() => plantInstances.id, { onDelete: 'cascade' })
+      .notNull(),
+    ownerUid: text('owner_uid')
+      .references(() => users.uid)
+      .notNull(),
+    speciesId: text('species_id').notNull(),
+    revisionNumber: integer('revision_number').notNull().default(1),
+    idempotencyKey: text('idempotency_key'),
+    dataOrigin: text('data_origin').notNull().default('observed'),
+    observedAt: timestamp('observed_at').notNull(),
+    snapshotJson: jsonb('snapshot_json').notNull(),
+    snapshotSha256: text('snapshot_sha256').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_nutrition_checkups_plant').on(table.plantInstanceId, table.observedAt),
+    index('idx_nutrition_checkups_owner_idem').on(table.ownerUid, table.idempotencyKey),
+  ]
+);
+
+/**
+ * Append-only versioned nutrition policy decisions (supports deterministic replay without mutating history).
+ */
+export const nutritionDecisions = pgTable(
+  'nutrition_decisions',
+  {
+    id: text('id').primaryKey(),
+    checkupId: text('checkup_id')
+      .references(() => nutritionCheckups.id, { onDelete: 'cascade' })
+      .notNull(),
+    checkupRevision: integer('checkup_revision').notNull(),
+    checkupSha256: text('checkup_sha256').notNull(),
+    policyVersion: text('policy_version').notNull(),
+    evaluatedAt: timestamp('evaluated_at').notNull(),
+    action: text('action').notNull(),
+    reasonCodesJson: jsonb('reason_codes_json').notNull().default([]),
+    decisionJson: jsonb('decision_json').notNull(),
+    isReplay: boolean('is_replay').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_nutrition_decisions_checkup').on(table.checkupId, table.createdAt)]
+);
+
+/**
+ * Separate caregiver intervention records (what was ACTUALLY done, with explicit physical liquid units).
+ */
+export const nutritionInterventions = pgTable(
+  'nutrition_interventions',
+  {
+    id: text('id').primaryKey(),
+    checkupId: text('checkup_id')
+      .references(() => nutritionCheckups.id, { onDelete: 'cascade' })
+      .notNull(),
+    decisionId: text('decision_id').references(() => nutritionDecisions.id),
+    plantInstanceId: text('plant_instance_id')
+      .references(() => plantInstances.id, { onDelete: 'cascade' })
+      .notNull(),
+    ownerUid: text('owner_uid')
+      .references(() => users.uid)
+      .notNull(),
+    idempotencyKey: text('idempotency_key'),
+    actionTaken: text('action_taken').notNull(), // did_nothing | adjusted_conditions | fed | unknown
+    performedAt: timestamp('performed_at').notNull(),
+    productLabelRef: text('product_label_ref'),
+    concentrateMl: doublePrecision('concentrate_ml'),
+    mixedVolumeMl: doublePrecision('mixed_volume_ml'),
+    appliedSolutionMl: doublePrecision('applied_solution_ml'),
+    runoffMl: doublePrecision('runoff_ml'),
+    otherChanges: text('other_changes').notNull().default(''),
+    dataOrigin: text('data_origin').notNull().default('observed'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_nutrition_interventions_checkup').on(table.checkupId, table.performedAt),
+    index('idx_nutrition_interventions_owner_idem').on(table.ownerUid, table.idempotencyKey),
+  ]
+);
+
+/**
+ * Longitudinal follow-up observations (including explicit unobserved/missed follow-ups).
+ */
+export const nutritionFollowups = pgTable(
+  'nutrition_followups',
+  {
+    id: text('id').primaryKey(),
+    checkupId: text('checkup_id')
+      .references(() => nutritionCheckups.id, { onDelete: 'cascade' })
+      .notNull(),
+    interventionId: text('intervention_id').references(() => nutritionInterventions.id),
+    plantInstanceId: text('plant_instance_id')
+      .references(() => plantInstances.id, { onDelete: 'cascade' })
+      .notNull(),
+    experimentId: text('experiment_id').references(() => scientificExperiments.id),
+    ownerUid: text('owner_uid')
+      .references(() => users.uid)
+      .notNull(),
+    idempotencyKey: text('idempotency_key'),
+    observedAt: timestamp('observed_at').notNull(),
+    unobserved: boolean('unobserved').notNull().default(false),
+    newGrowthChange: text('new_growth_change').notNull().default('unknown'), // improved | unchanged | declined | unknown
+    tipBurnOrDecline: text('tip_burn_or_decline').notNull().default('unknown'), // none | mild | worsened | unknown
+    comparablePhotoRef: text('comparable_photo_ref'),
+    notes: text('notes').notNull().default(''),
+    dataOrigin: text('data_origin').notNull().default('observed'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_nutrition_followups_checkup').on(table.checkupId, table.observedAt),
+    index('idx_nutrition_followups_owner_idem').on(table.ownerUid, table.idempotencyKey),
+  ]
+);
+

@@ -5,7 +5,7 @@ import {
   evaluateCare,
   getSpeciesById,
   UNKNOWN_SPECIES_ID,
-} from '../engine/careEngine';
+} from '../engine/careEngine.ts';
 import {
   DISEASE_LIBRARY,
   diagnosePlantDisease,
@@ -16,7 +16,7 @@ import {
   runHybridMultimodalDecision,
   SCIENTIFIC_EVIDENCE_REGISTRY,
   SPECIES_BOTANICAL_PROFILES,
-} from '../engine/botanicalScience';
+} from '../engine/botanicalScience.ts';
 import {
   applyStratifiedSplit,
   auditPeteyPlantManifest,
@@ -28,15 +28,15 @@ import {
   computeDatasetAnalytics,
   generateFixtureDatasetBatch,
   runDataQualityAudit,
-} from '../store/datasetDb';
-import {
+} from '../store/datasetDb.ts';
+import type {
   AnnotationTask,
   CarbonMaterialType,
   DatasetSplit,
   DiseaseSeverity,
   TaskStatus,
-} from '../types/annotation';
-import { CareInput, RuleVersion } from '../types/lab';
+} from '../types/annotation.ts';
+import type { CareInput, RuleVersion } from '../types/lab.ts';
 
 export interface McpJsonRpcRequest {
   jsonrpc?: string;

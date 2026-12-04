@@ -1,18 +1,18 @@
-import {
+import type {
   CareInput,
   CareResult,
   RuleVersion,
-} from '../types/lab';
-import {
+} from '../types/lab.ts';
+import type {
   CarbonMaterialType,
   DataOrigin,
-} from '../types/annotation';
+} from '../types/annotation.ts';
 import {
   evaluateCare,
   getSpeciesById,
   SPECIES_REGISTRY,
   UNKNOWN_SPECIES_ID,
-} from './careEngine';
+} from './careEngine.ts';
 
 export interface SoilRecipeComponent {
   material: string;

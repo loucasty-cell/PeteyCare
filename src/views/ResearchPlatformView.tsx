@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -32,6 +32,17 @@ import {
   triggerTextDownload,
 } from '../store/datasetDb';
 import { DisclosureSection, PageHeader } from '../components/UiPrimitives';
+import { NutritionNetworkInspector } from '../components/NutritionNetworkInspector';
+import {
+  extractNutritionNetworkArtifact,
+  formatNutritionStatusLabel,
+  normalizeNutritionRunStatus,
+  NUTRITION_RISK_FEATURE_SCHEMA_VERSION,
+  NUTRITION_RISK_LABEL_SCHEMA_VERSION,
+  NUTRITION_RISK_RESEARCH_DOMAIN,
+  NUTRITION_RISK_TASK_TYPE,
+  type NutritionRiskLabSummary,
+} from '../engine/nutritionRiskContract';
 
 export type PlatformSection =
   | 'overview'
@@ -245,6 +256,85 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
   const [mlRunName, setMlRunName] = useState('');
   const [mlTaskType, setMlTaskType] = useState('species_classification');
   const [mlBackbone, setMlBackbone] = useState('BioCLIP');
+  const [mlReleaseId, setMlReleaseId] = useState('');
+
+  // Nutrition Risk Research workbench state (strictly separate from Lens vision)
+  const [nutritionSummary, setNutritionSummary] = useState<NutritionRiskLabSummary | null>(null);
+  const [nutritionSummaryLoading, setNutritionSummaryLoading] = useState(false);
+  const [nrRunName, setNrRunName] = useState('');
+  const [nrBackbone, setNrBackbone] = useState('TabularMLP_32_16');
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [runInspectorTab, setRunInspectorTab] = useState<'overview' | 'network'>('overview');
+
+  const verifiedReleases = useMemo(
+    () =>
+      (overview?.releases ?? []).filter(
+        (r) => r.releaseState === 'verified' && Boolean(r.manifestSha256)
+      ),
+    [overview?.releases]
+  );
+
+  const loadNutritionSummary = useCallback(async () => {
+    setNutritionSummaryLoading(true);
+    try {
+      const res = await fetch('/api/ml/nutrition-risk/summary');
+      if (res.ok) {
+        const data = (await res.json()) as { summary?: NutritionRiskLabSummary };
+        if (data.summary) setNutritionSummary(data.summary);
+      }
+    } catch {
+      // Non-fatal: summary stays null and UI reports awaiting/unavailable honestly
+    } finally {
+      setNutritionSummaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (section === 'ml-ops') {
+      void loadNutritionSummary();
+    }
+  }, [section, loadNutritionSummary]);
+
+  const selectedRun = useMemo(() => {
+    const runs = overview?.mlRuns ?? [];
+    if (runs.length === 0) return null;
+    if (selectedRunId) {
+      const match = runs.find((r) => r.id === selectedRunId);
+      if (match) return match;
+    }
+    const nutritionFirst = runs.find(
+      (r) =>
+        r.researchDomain === NUTRITION_RISK_RESEARCH_DOMAIN ||
+        r.taskType === NUTRITION_RISK_TASK_TYPE
+    );
+    return nutritionFirst ?? runs[0];
+  }, [overview?.mlRuns, selectedRunId]);
+
+  const selectedRunArtifact = useMemo(() => {
+    if (selectedRun) {
+      return extractNutritionNetworkArtifact(selectedRun);
+    }
+    return extractNutritionNetworkArtifact({
+      id: 'nutrition-risk-spec-preview',
+      runName: 'Nutrition Risk Research · Starter Tabular MLP Spec',
+      researchDomain: NUTRITION_RISK_RESEARCH_DOMAIN,
+      taskType: NUTRITION_RISK_TASK_TYPE,
+      backbone: 'TabularMLP_32_16',
+      schemaVersion: NUTRITION_RISK_FEATURE_SCHEMA_VERSION,
+      labelSchemaVersion: NUTRITION_RISK_LABEL_SCHEMA_VERSION,
+      status: 'waiting_for_data',
+      modelCardJson: {
+        architecture: {
+          modelKind: 'tabular_mlp',
+          hiddenLayers: [
+            { name: 'Dense_1', width: 32, activation: 'ReLU' },
+            { name: 'Dense_2', width: 16, activation: 'ReLU' },
+          ],
+          outputActivation: '1 logit → Platt sigmoid (val-fitted)',
+        },
+      },
+    });
+  }, [selectedRun]);
 
   // Agent Memory form
   const [memCategory, setMemCategory] = useState('research_question');
@@ -665,6 +755,13 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
   const handleRegisterMlRun = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mlRunName.trim()) return;
+    const chosenReleaseId = mlReleaseId || verifiedReleases[0]?.id || '';
+    if (!chosenReleaseId) {
+      setErrorMsg(
+        'Freeze a verified dataset release in Datasets → Releases before registering a training run.'
+      );
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     setActionMsg(null);
@@ -673,12 +770,45 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
         runName: mlRunName.trim(),
         taskType: mlTaskType,
         backbone: mlBackbone,
+        datasetReleaseId: chosenReleaseId,
       });
       setMlRunName('');
-      setActionMsg('Training run registered (gated until Gold release passes all checks).');
+      setActionMsg(
+        overview?.workerConfigured
+          ? 'Training run queued against verified development bundle (train/val only).'
+          : 'Training run registered against verified release — Worker not configured (no run started, no fake metrics).'
+      );
       await loadData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to register ML run.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRegisterNutritionRun = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = nrRunName.trim() || `nutrition-risk-${nrBackbone.toLowerCase()}-${new Date().toISOString().slice(0, 10)}`;
+    setSubmitting(true);
+    setErrorMsg(null);
+    setActionMsg(null);
+    try {
+      const resp = (await authedFetch('/api/ml/nutrition-risk/runs', 'POST', {
+        runName: trimmed,
+        backbone: nrBackbone,
+      })) as { run?: { id: string; status: string } };
+      setNrRunName('');
+      if (resp.run?.id) {
+        setSelectedRunId(resp.run.id);
+        setRunInspectorTab('network');
+      }
+      const st = normalizeNutritionRunStatus(resp.run?.status);
+      setActionMsg(
+        `Nutrition Risk run registered with server status "${formatNutritionStatusLabel(st)}" — no live training started and no scores fabricated.`
+      );
+      await Promise.all([loadData(), loadNutritionSummary()]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to register Nutrition Risk run.');
     } finally {
       setSubmitting(false);
     }
@@ -1977,16 +2107,218 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
       {/* SECTION 4: INDEPENDENT ML REGISTRY & MODEL FAMILIES */}
       {section === 'ml-ops' && (
         <div className="space-y-6">
+          {/* NUTRITION RISK RESEARCH MODEL CARD (Strictly Separate from Lens Vision) */}
+          <section
+            data-testid="nutrition-risk-model-card"
+            className="mac-panel p-6 space-y-4 border-l-4 border-l-[#224434]"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#DBDCD3]">
+              <div className="space-y-1 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FlaskConical className="w-4 h-4 text-[#224434]" aria-hidden="true" />
+                  <h2 className="font-serif text-xl font-medium text-[#1B261E]">
+                    Nutrition Risk Research
+                  </h2>
+                  <span className="rounded bg-[#EAF2ED] border border-[#C6D9CE] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1B4230]">
+                    Separate from Lens Vision
+                  </span>
+                </div>
+                <p className="text-xs text-[#3F4E43] leading-relaxed">
+                  Estimates the risk of a <strong>reviewer-defined adverse follow-up after feeding</strong>{' '}
+                  (14–42 day window) for records with documented feeding and valid{' '}
+                  <code className="font-mono">observed</code>/<code className="font-mono">measured</code>{' '}
+                  provenance. Exploratory Lab risk estimate only — does not establish causality, tell users
+                  whether to feed, diagnose a deficiency, or output an NPK dose. Deterministic nutrition rules
+                  stay authoritative.
+                </p>
+              </div>
+              <span
+                data-testid="nutrition-risk-readiness"
+                className={`shrink-0 rounded-md border px-3 py-1 font-mono text-xs font-semibold ${
+                  nutritionSummary?.readinessStatus === 'ready_for_worker'
+                    ? 'border-[#2D6A4F] bg-[#EAF3EE] text-[#173A2B]'
+                    : 'border-[#D9BE82] bg-[#FAF4E4] text-[#613C08]'
+                }`}
+              >
+                {nutritionSummaryLoading && !nutritionSummary
+                  ? 'Checking reviewed outcomes…'
+                  : nutritionSummary?.readinessLabel ?? 'Awaiting reviewed outcomes'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3">
+                <p className="font-mono text-[10px] uppercase text-[#56645A]">Eligible outcomes</p>
+                <p className="mt-1 font-mono text-lg font-semibold text-[#162019]">
+                  {nutritionSummary?.eligibleReviewedOutcomes ?? 0}
+                </p>
+                <p className="text-[11px] text-[#556258]">14–42d after fed</p>
+              </div>
+              <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3">
+                <p className="font-mono text-[10px] uppercase text-[#56645A]">Specimen groups</p>
+                <p className="mt-1 font-mono text-lg font-semibold text-[#162019]">
+                  {nutritionSummary?.distinctSpecimenGroups ?? 0}
+                </p>
+                <p className="text-[11px] text-[#556258]">Zero-overlap splits</p>
+              </div>
+              <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3">
+                <p className="font-mono text-[10px] uppercase text-[#56645A]">Unknown / unobserved</p>
+                <p className="mt-1 font-mono text-lg font-semibold text-[#162019]">
+                  {nutritionSummary?.unknownOrUnobservedOutcomes ?? 0}
+                </p>
+                <p className="text-[11px] text-[#556258]">Never filled as no harm</p>
+              </div>
+              <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3">
+                <p className="font-mono text-[10px] uppercase text-[#56645A]">Starter models</p>
+                <p className="mt-1 font-mono text-xs font-semibold text-[#162019]">
+                  MLP (32→16) + LogReg
+                </p>
+                <p className="text-[11px] text-[#556258]">+ Base-rate + Rules audit</p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleRegisterNutritionRun}
+              className="flex flex-col md:flex-row md:items-end gap-3 pt-2 border-t border-[#ECECE5] text-xs"
+            >
+              <div className="flex-1">
+                <label htmlFor="nr-run-name" className="block font-semibold text-[#3F4E43] mb-1">
+                  Nutrition Risk run label
+                </label>
+                <input
+                  id="nr-run-name"
+                  placeholder="e.g. nutrition-risk-mlp-pilot-v1"
+                  value={nrRunName}
+                  onChange={(e) => setNrRunName(e.target.value)}
+                  className="mac-input w-full px-2.5 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div className="w-full md:w-64">
+                <label htmlFor="nr-backbone" className="block font-semibold text-[#3F4E43] mb-1">
+                  Candidate / baseline architecture
+                </label>
+                <select
+                  id="nr-backbone"
+                  value={nrBackbone}
+                  onChange={(e) => setNrBackbone(e.target.value)}
+                  className="mac-input w-full px-2.5 py-1.5 font-mono text-xs"
+                >
+                  <option value="TabularMLP_32_16">TabularMLP (Dense 32 → 16 → 1)</option>
+                  <option value="LogisticRegressionBaseline">LogisticRegressionBaseline (Linear)</option>
+                  <option value="BaseRateReference">BaseRateReference (Prevalence)</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={submitting || !user}
+                className="mac-button-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Register Nutrition Risk run</span>
+              </button>
+            </form>
+          </section>
+
+          {/* SELECTED RUN INSPECTOR WITH OVERVIEW & NETWORK TABS */}
+          <section
+            data-testid="selected-run-inspector"
+            className="mac-panel p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DBDCD3]">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wide text-[#556258]">
+                  Selected Run Inspector
+                </p>
+                <h3 className="font-serif text-lg font-medium text-[#1B261E]">
+                  {selectedRun ? selectedRun.runName : selectedRunArtifact.runName}
+                </h3>
+              </div>
+              <div
+                role="tablist"
+                aria-label="Run inspector tabs"
+                className="inline-flex rounded-lg border border-[#D4D8CE] bg-[#F2F3EE] p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={runInspectorTab === 'overview'}
+                  data-testid="run-tab-overview"
+                  onClick={() => setRunInspectorTab('overview')}
+                  className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors ${
+                    runInspectorTab === 'overview'
+                      ? 'bg-[#224434] text-white'
+                      : 'text-[#3F4E43] hover:text-[#162019]'
+                  }`}
+                >
+                  Overview &amp; Artifacts
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={runInspectorTab === 'network'}
+                  data-testid="run-tab-network"
+                  onClick={() => setRunInspectorTab('network')}
+                  className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors ${
+                    runInspectorTab === 'network'
+                      ? 'bg-[#224434] text-white'
+                      : 'text-[#3F4E43] hover:text-[#162019]'
+                  }`}
+                >
+                  Network
+                </button>
+              </div>
+            </div>
+
+            {runInspectorTab === 'network' ? (
+              <NutritionNetworkInspector artifact={selectedRunArtifact} />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3.5 space-y-1">
+                  <p className="font-mono text-[10px] uppercase text-[#56645A]">Status &amp; Domain</p>
+                  <p className="font-mono font-semibold text-[#162019]">
+                    {selectedRunArtifact.statusLabel} ({selectedRunArtifact.status})
+                  </p>
+                  <p className="text-[#4B5950]">
+                    Domain: {selectedRunArtifact.isNutritionRisk ? 'Nutrition Risk Research' : 'Lens Vision'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3.5 space-y-1">
+                  <p className="font-mono text-[10px] uppercase text-[#56645A]">Schema &amp; Provenance</p>
+                  <p className="font-mono text-[11px] text-[#162019] truncate">
+                    Feature: {selectedRunArtifact.schemaVersion ?? '—'}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#4B5950] truncate">
+                    Label: {selectedRunArtifact.labelSchemaVersion ?? '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#E0E2D9] bg-[#F7F7F3] p-3.5 space-y-1">
+                  <p className="font-mono text-[10px] uppercase text-[#56645A]">Trusted Worker Artifacts</p>
+                  <p className="font-mono text-[11px] text-[#162019] truncate">
+                    Eval report: {selectedRunArtifact.evaluationReportId ?? 'Not reported'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRunInspectorTab('network')}
+                    className="mt-1 inline-flex items-center gap-1 font-semibold text-[#224434] hover:underline cursor-pointer"
+                  >
+                    <span>Open Network topology &amp; output card</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Supported Model Families */}
+            {/* Supported Model Families (Lens Vision & Hydrology) */}
             <section className="mac-panel p-6 lg:col-span-7 space-y-4">
               <div className="pb-3 border-b border-[#DBDCD3]">
                 <h2 className="font-serif text-xl font-medium text-[#1B261E] inline-flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-[#224434]" aria-hidden="true" />
-                  <span>Supported Research &amp; Production Model Families</span>
+                  <span>Supported Lens &amp; Multimodal Model Families</span>
                 </h2>
                 <p className="text-xs text-[#556258] mt-0.5">
-                  Backed by PeteyCare&apos;s Python ML backend (<span className="font-mono">ml_backend/</span>: PyTorch, Polars, DuckDB, Parquet, MLflow, ONNX) — zero fabricated benchmark scores are ever displayed.
+                  Backed by PeteyCare&apos;s Python ML backend (<span className="font-mono">ml_backend/</span>) — zero fabricated benchmark scores are ever displayed.
                 </p>
               </div>
               <div className="space-y-3">
@@ -2005,17 +2337,57 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
               </div>
             </section>
 
-            {/* Register Training Experiment */}
+            {/* Register Lens Training Experiment + Clickable Registered Runs */}
             <section className="mac-panel p-6 lg:col-span-5 space-y-4">
               <div className="pb-3 border-b border-[#DBDCD3]">
-                <h3 className="font-serif text-xl font-medium text-[#1B261E]">
-                  Register ML experiment run
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-serif text-xl font-medium text-[#1B261E]">
+                    Register Lens model run
+                  </h3>
+                  <span
+                    className={`font-mono text-[11px] font-semibold ${
+                      overview?.workerConfigured ? 'text-[#1E4332]' : 'text-[#78490B]'
+                    }`}
+                  >
+                    {overview?.workerConfigured ? 'Worker attached' : 'Worker not configured'}
+                  </span>
+                </div>
                 <p className="text-xs text-[#556258] mt-0.5">
-                  Automatically audits the current Gold release gate; runs remain blocked until leakage-free indoor Gold splits exist.
+                  Binds to an immutable verified dataset release ID and passes only{' '}
+                  <code className="font-mono">development.jsonl</code> (train/val) to training;
+                  locked test labels stay excluded.
                 </p>
               </div>
+              {!overview?.workerConfigured && (
+                <div className="rounded-lg border border-[#E2D9C5] bg-[#FAF6EC] px-3 py-2 text-xs text-[#5C3706]">
+                  Worker not configured — runs can be registered, but no training job executes and no
+                  metrics are fabricated until{' '}
+                  <code className="font-mono">PETEY_TRAINING_WORKER_URL</code> is configured.
+                </div>
+              )}
               <form onSubmit={handleRegisterMlRun} className="space-y-3 text-xs">
+                <div>
+                  <label htmlFor="ml-release-id" className="block font-semibold text-[#3F4E43] mb-1">
+                    Verified dataset release
+                  </label>
+                  <select
+                    id="ml-release-id"
+                    value={mlReleaseId || verifiedReleases[0]?.id || ''}
+                    onChange={(e) => setMlReleaseId(e.target.value)}
+                    disabled={verifiedReleases.length === 0}
+                    className="mac-input w-full px-2.5 py-1.5 font-mono text-xs disabled:opacity-60"
+                  >
+                    {verifiedReleases.length === 0 ? (
+                      <option value="">No verified releases frozen yet</option>
+                    ) : (
+                      verifiedReleases.map((rel) => (
+                        <option key={rel.id} value={rel.id}>
+                          {rel.releaseTag} ({rel.eligibleCount} assets · {rel.manifestSha256?.slice(0, 8)}…)
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
                 <div>
                   <label htmlFor="ml-run-name" className="block font-semibold text-[#3F4E43] mb-1">
                     Run identifier
@@ -2066,41 +2438,67 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting || !user}
+                  disabled={submitting || !user || verifiedReleases.length === 0}
                   className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Register run</span>
+                  <span>Register Lens run</span>
                 </button>
               </form>
 
               <div className="pt-3 border-t border-[#ECECE5] space-y-2">
                 <p className="text-xs font-semibold text-[#556258]">
-                  Registered runs ({overview?.mlRuns.length ?? 0})
+                  Registered runs ({overview?.mlRuns.length ?? 0}) — click any run to inspect Network &amp; Artifacts
                 </p>
                 {!overview?.mlRuns.length ? (
                   <p className="text-xs text-[#556258]">
-                    No training runs registered yet.
+                    No training runs registered yet. Metrics appear only after a trusted worker
+                    completes evaluation.
                   </p>
                 ) : (
-                  <div className="divide-y divide-[#ECECE5]">
-                    {overview.mlRuns.map((r) => (
-                      <div key={r.id} className="py-2.5 text-[13px] space-y-0.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold text-[#162019]">{r.runName}</span>
-                          <span
-                            className={`font-mono text-xs font-semibold ${
-                              r.leakageAuditPassed ? 'text-[#1E4332]' : 'text-[#8F241E]'
-                            }`}
-                          >
-                            {r.status}
-                          </span>
-                        </div>
-                        <p className="font-mono text-xs text-[#4B5950]">
-                          {r.backbone} · {r.taskType}
-                        </p>
-                      </div>
-                    ))}
+                  <div className="space-y-1.5" data-testid="registered-runs-list">
+                    {overview.mlRuns.map((r) => {
+                      const isSelected = selectedRun?.id === r.id;
+                      const normalized = normalizeNutritionRunStatus(r.status);
+                      const isNr =
+                        r.researchDomain === NUTRITION_RISK_RESEARCH_DOMAIN ||
+                        r.taskType === NUTRITION_RISK_TASK_TYPE;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          data-testid={`model-run-item-${r.id}`}
+                          data-run-status={normalized}
+                          onClick={() => setSelectedRunId(r.id)}
+                          className={`w-full text-left rounded-lg border px-3 py-2.5 text-[13px] space-y-0.5 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'border-[#224434] bg-[#EEF5F1]'
+                              : 'border-[#E4E6DD] bg-white hover:bg-[#F7F8F4]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-[#162019] truncate">
+                              {r.runName}
+                            </span>
+                            <span
+                              className={`shrink-0 font-mono text-[11px] font-semibold ${
+                                normalized === 'evaluated'
+                                  ? 'text-[#1E4332]'
+                                  : normalized === 'failed' || normalized === 'blocked'
+                                    ? 'text-[#8F241E]'
+                                    : 'text-[#78490B]'
+                              }`}
+                            >
+                              {formatNutritionStatusLabel(normalized)}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-[#4B5950]">
+                            [{isNr ? 'Nutrition Risk' : 'Lens'}] {r.backbone} · {r.taskType}
+                            {r.datasetReleaseId ? ` · release ${r.datasetReleaseId}` : ''}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -2381,7 +2779,11 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
                       Taxonomy {rel.taxonomyVersion} · {new Date(rel.createdAt).toLocaleString()}
                     </p>
                     {Array.isArray(rel.blockersJson) && rel.blockersJson.length > 0 && (
-                      <p className="text-[#8A2B24]">{rel.blockersJson[0]}</p>
+                      <p className="text-[#8A2B24]">
+                        {typeof rel.blockersJson[0] === 'string'
+                          ? rel.blockersJson[0]
+                          : (rel.blockersJson[0] as { message?: string } | null)?.message ?? 'Release blocked'}
+                      </p>
                     )}
                   </div>
                 ))}

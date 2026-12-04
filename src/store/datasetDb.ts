@@ -1,31 +1,32 @@
 import {
-  AnnotationTask,
-  CarbonMaterialType,
-  DataOrigin,
-  DatasetSplit,
-  DiseaseSeverity,
-  HybridSensorSnapshot,
   PETEYPLANT_SYMPTOM_KEYS,
-  PeteyPlantSymptomMap,
-  QualityIssueTag,
-  SubstrateSampleMeta,
-  SymptomTag,
-  TaskStatus,
-} from '../types/annotation';
+  type AnnotationTask,
+  type CarbonMaterialType,
+  type DataOrigin,
+  type DatasetSplit,
+  type DiseaseSeverity,
+  type HybridSensorSnapshot,
+  type PeteyPlantSymptomMap,
+  type QualityIssueTag,
+  type SubstrateSampleMeta,
+  type SymptomTag,
+  type TaskStatus,
+} from '../types/annotation.ts';
 import {
   ALL_SPECIES_WITH_UNKNOWN,
   SPECIES_REGISTRY,
   speciesIdFromLegacyIndex,
   UNKNOWN_SPECIES_ID,
-} from '../engine/careEngine';
+} from '../engine/careEngine.ts';
 import {
   DISEASE_LIBRARY,
   getBotanicalProfile,
   potSizeToHeightCm,
   potSizeToVolumeL,
   runHybridMultimodalDecision,
-} from '../engine/botanicalScience';
-import { DetectionRecord } from '../types/lab';
+} from '../engine/botanicalScience.ts';
+import { applyConnectedStratifiedSplit } from '../engine/labelingWorkflow.ts';
+import type { DetectionRecord } from '../types/lab.ts';
 
 const DB_NAME = 'petey-label-studio-db';
 const DB_VERSION = 1;
@@ -167,7 +168,14 @@ export function buildTasksFromDetections(
           }
         : null,
       groundTruthSpeciesId: isResolved ? scan.resolvedSpeciesId : null,
-      symptomTags: ['Healthy'],
+      humanChoiceKind: isResolved
+        ? scan.resolvedSpeciesId === UNKNOWN_SPECIES_ID
+          ? 'unsure'
+          : 'known'
+        : undefined,
+      symptomAssessment: 'not_assessed',
+      symptomTags: [],
+      taskType: 'species_photo',
       boxes: [],
       annotatorNote:
         scan.resolution === 'corrected'
@@ -194,15 +202,6 @@ function mulberry32(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function stableHash(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
 }
 
 const CONTEXT_POOL = [
@@ -463,62 +462,19 @@ export function generateFixtureDatasetBatch(
 }
 
 /**
- * Deterministic grouped stratified Train / Val / Test split keyed by plantInstanceId / clusterId / sampleId
- * to guarantee zero cross-split leakage across physical plant instances and duplicate clusters.
+ * Deterministic grouped stratified Train / Val / Test split using connected components over
+ * plantInstanceId, clusterId, and householdId so linked specimens never leak across splits.
  */
 export function applyStratifiedSplit(
   tasks: AnnotationTask[],
   trainRatio = 0.7,
   valRatio = 0.15
 ): { updated: AnnotationTask[]; splitCounts: Record<DatasetSplit, number> } {
-  const byClass = new Map<string, string[]>();
-  const groupSplitMap = new Map<string, DatasetSplit>();
-
-  const getGroupKey = (t: AnnotationTask): string =>
-    (t.plantInstanceId?.trim() || t.clusterId?.trim() || t.sampleId).toLowerCase();
-
-  for (const t of tasks) {
-    if (t.status !== 'labeled' || !t.groundTruthSpeciesId) continue;
-    const gKey = getGroupKey(t);
-    if (groupSplitMap.has(gKey)) continue;
-    const spKey = t.groundTruthSpeciesId;
-    const arr = byClass.get(spKey) ?? [];
-    arr.push(gKey);
-    byClass.set(spKey, arr);
-    groupSplitMap.set(gKey, 'unassigned');
-  }
-
-  for (const [, groupKeys] of byClass.entries()) {
-    groupKeys.sort((a, b) => stableHash(a) - stableHash(b));
-    const total = groupKeys.length;
-    const trainEnd = Math.max(1, Math.round(total * trainRatio));
-    const valCount =
-      total >= 3 ? Math.max(1, Math.round(total * valRatio)) : Math.round(total * valRatio);
-    const valEnd = Math.min(total, trainEnd + valCount);
-    groupKeys.forEach((gk, idx) => {
-      if (idx < trainEnd) groupSplitMap.set(gk, 'train');
-      else if (idx < valEnd) groupSplitMap.set(gk, 'val');
-      else groupSplitMap.set(gk, 'test');
-    });
-  }
-
-  const splitCounts: Record<DatasetSplit, number> = {
-    train: 0,
-    val: 0,
-    test: 0,
-    unassigned: 0,
+  const result = applyConnectedStratifiedSplit(tasks, trainRatio, valRatio);
+  return {
+    updated: result.updated,
+    splitCounts: result.splitCounts,
   };
-
-  const updated = tasks.map((t) => {
-    const assigned =
-      t.status === 'labeled' && t.groundTruthSpeciesId
-        ? groupSplitMap.get(getGroupKey(t)) ?? 'unassigned'
-        : 'unassigned';
-    splitCounts[assigned]++;
-    return { ...t, split: assigned };
-  });
-
-  return { updated, splitCounts };
 }
 
 /**

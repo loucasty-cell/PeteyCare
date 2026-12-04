@@ -1,4 +1,9 @@
 export type ViewId =
+  | 'datasets'
+  | 'care-trials'
+  | 'nutrition'
+  | 'model-runs'
+  | 'reference'
   | 'overview'
   | 'data-ops'
   | 'experiments'

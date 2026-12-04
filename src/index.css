@@ -417,6 +417,50 @@
   animation: petey-canopy-sway 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Neon Botanical Workflow instrument panel utilities (compositor-only, zero idle shimmer) */
+.wf-instrument-grid {
+  background-color: #0b1410;
+  background-image: radial-gradient(rgba(148, 184, 162, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes wf-edge-handoff-pulse {
+  0% {
+    stroke-dasharray: 18 100;
+    stroke-dashoffset: 18;
+    opacity: 0.95;
+  }
+  80% {
+    stroke-dasharray: 18 100;
+    stroke-dashoffset: -100;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dasharray: 18 100;
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+.wf-edge-pulse {
+  animation: wf-edge-handoff-pulse 600ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+@keyframes wf-inspector-reveal {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.wf-inspector-enter {
+  animation: wf-inspector-reveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
