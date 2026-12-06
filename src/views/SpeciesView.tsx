@@ -42,51 +42,52 @@ export const SpeciesView: React.FC = () => {
               <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="font-serif text-2xl font-medium text-[#1B261E]">
+                    <h2 className="type-card-title text-[#141E18]">
                       {sp.commonName}
                     </h2>
-                    <span className="font-mono text-xs text-[#556258] tabular-nums">
+                    <span className="type-data text-[13px] text-[#425048]">
                       {sp.id}
                     </span>
                   </div>
-                  <p className="text-sm italic text-[#556258] mt-0.5">{sp.latinName}</p>
+                  <p className="type-meta italic text-[#425048] mt-0.5">{sp.latinName}</p>
 
                   {sp.isFallbackFixture && (
-                    <p className="mt-2.5 px-3 py-2 rounded-md bg-[#F5E9CE] border border-[#E2CCA0] text-xs font-medium text-[#6B4A14]">
+                    <p className="mt-2.5 px-3 py-2 rounded-md bg-[#F5E9CE] border border-[#E2CCA0] type-meta font-medium text-[#78490B]">
                       Fallback fixture — water volume is held until a canonical species is confirmed.
                     </p>
                   )}
 
-                  <dl className="mt-4 pt-3.5 border-t border-[#DBDCD3] grid grid-cols-2 gap-3 text-xs">
+                  <dl className="mt-4 pt-3.5 border-t border-[#DBDCD3] grid grid-cols-2 gap-3">
                     <div>
-                      <dt className="text-[#556258]">Base dry threshold</dt>
-                      <dd className="mt-0.5 font-mono text-base font-semibold text-[#1B261E] tabular-nums">
+                      <dt className="type-meta font-semibold text-[#425048]">Base dry threshold</dt>
+                      <dd className="mt-0.5 type-kpi text-[20px] text-[#141E18]">
                         {sp.dryThreshold}%
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#556258]">Light profile</dt>
-                      <dd className="mt-0.5 font-medium text-[#1B261E]">
+                      <dt className="type-meta font-semibold text-[#425048]">Light profile</dt>
+                      <dd className="mt-0.5 type-label text-[#141E18]">
                         {sp.lightPreference}
                       </dd>
                     </div>
                   </dl>
 
-                  <p className="mt-3 text-xs text-[#3F4E43] leading-relaxed">
+                  <p className="mt-3 type-body text-[#334138]">
                     {sp.careNote}
                   </p>
                 </div>
 
                 <div className="pt-3.5 border-t border-[#DBDCD3] flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#556258] font-mono tabular-nums">
-                    {countInGarden} in My Garden
+                  <span className="type-meta font-medium text-[#425048]">
+                    <span className="type-data text-[13px] font-semibold text-[#141E18]">{countInGarden}</span>{' '}
+                    in My Garden
                   </span>
                   <button
                     type="button"
                     onClick={() => handleQuickAdd(sp.id, sp.commonName)}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                     <span>Add specimen</span>
                   </button>
                 </div>

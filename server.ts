@@ -65,6 +65,49 @@ import {
   putOriginalPhotoBytes,
   sha256Hex,
 } from './src/lib/privateObjectStore.ts';
+import {
+  DecisionsServiceError,
+  runBotanySymptomDecisionTriage,
+  runDatasetTaskDecisionTriage,
+} from './src/lib/decisionsService.ts';
+
+const DECISION_RATE_WINDOW_MS = 60_000;
+const DECISION_RATE_MAX_REQUESTS = 40;
+
+function createDecisionsRateLimiter() {
+  const hitsByClient = new Map<string, number[]>();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const forwarded = req.header('x-forwarded-for')?.split(',')[0]?.trim();
+    const clientKey = forwarded || req.ip || 'local';
+    const now = Date.now();
+    const cutoff = now - DECISION_RATE_WINDOW_MS;
+    const prev = (hitsByClient.get(clientKey) ?? []).filter((ts) => ts > cutoff);
+
+    if (prev.length >= DECISION_RATE_MAX_REQUESTS) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMITED',
+        error: 'Too many calibrated decision requests in the last minute. Wait briefly and retry.',
+      });
+      return;
+    }
+
+    prev.push(now);
+    hitsByClient.set(clientKey, prev);
+
+    // Opportunistically prune stale entries to keep memory bounded
+    if (hitsByClient.size > 500) {
+      for (const [key, timestamps] of hitsByClient.entries()) {
+        if (timestamps.length === 0 || timestamps[timestamps.length - 1] <= cutoff) {
+          hitsByClient.delete(key);
+        }
+      }
+    }
+
+    next();
+  };
+}
 
 export interface CreateAppOptions {
   authMiddleware?: (req: AuthRequest, res: Response, next: NextFunction) => void | Promise<void>;
@@ -108,7 +151,13 @@ export function createApp(options: CreateAppOptions = {}) {
   const auth = options.authMiddleware ?? requireAuth;
   const app = express();
   app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(express.json({ limit: '16mb' }));
+  const decisionsRateLimiter = createDecisionsRateLimiter();
 
   // Working cache hydrated lazily from PostgreSQL on first API/MCP read
   const labStore: McpLabStateStore = {
@@ -1330,6 +1379,59 @@ export function createApp(options: CreateAppOptions = {}) {
       updatedAt: labStore.updatedAt,
     });
   });
+
+  // --- Calibrated Gemini Decision 1 Endpoints (Server-only v1beta, Proposal-only) ---
+  app.post(
+    '/api/decisions/dataset-triage',
+    decisionsRateLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const result = await runDatasetTaskDecisionTriage(req.body);
+        res.json({ ok: true, result });
+      } catch (err) {
+        if (err instanceof DecisionsServiceError) {
+          res.status(err.status).json({
+            ok: false,
+            code: err.code,
+            error: err.message,
+          });
+          return;
+        }
+        console.error('Unexpected dataset decision triage error:', err);
+        res.status(500).json({
+          ok: false,
+          code: 'UPSTREAM_ERROR',
+          error: 'Could not complete calibrated dataset triage.',
+        });
+      }
+    }
+  );
+
+  app.post(
+    '/api/decisions/botany-triage',
+    decisionsRateLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const result = await runBotanySymptomDecisionTriage(req.body);
+        res.json({ ok: true, result });
+      } catch (err) {
+        if (err instanceof DecisionsServiceError) {
+          res.status(err.status).json({
+            ok: false,
+            code: err.code,
+            error: err.message,
+          });
+          return;
+        }
+        console.error('Unexpected botany symptom decision error:', err);
+        res.status(500).json({
+          ok: false,
+          code: 'UPSTREAM_ERROR',
+          error: 'Could not complete calibrated botany symptom scoring.',
+        });
+      }
+    }
+  );
 
   return { app, labStore };
 }

@@ -361,23 +361,25 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
   return (
     <section className="space-y-4" data-testid="workflow-graph-view">
       {/* Top control strip: Release selector + visual mode flag + zoom reset */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCDFD5] bg-[#FCFBF8] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
+      <div className="wf-cartoon-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-3.5 min-w-0">
           <div>
-            <p className="text-xs font-semibold text-[#1A241D]">Botanical pipeline map</p>
-            <p className="text-[11px] text-[#5A685E]">
+            <p className="type-label text-[#141E18]">
+              Botanical pipeline map
+            </p>
+            <p className="type-meta text-[#425048]">
               Read-only state map derived from persisted tasks, verified releases, and stored runs.
             </p>
           </div>
 
           {frozenReleases.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 text-xs text-[#334138]">
-              <span className="text-[#5A685E]">Release:</span>
+            <label className="inline-flex items-center gap-2 type-meta font-semibold text-[#29362E]">
+              <span className="text-[#425048]">Release:</span>
               <select
                 value={selectedReleaseId ?? ''}
                 onChange={(e) => onSelectReleaseId(e.target.value || null)}
                 aria-label="Select frozen dataset release"
-                className="rounded-md border border-[#DCDFD5] bg-white px-2.5 py-1 text-xs font-mono text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
+                className="rounded-xl border-2 border-[#CFCBC0] bg-white px-3 py-1.5 type-data text-[#141E18] focus:outline-none focus:border-[#24533E]"
               >
                 <option value="">Latest release ({graph.selectedRelease?.releaseTag ?? 'none'})</option>
                 {frozenReleases.map((r) => (
@@ -390,7 +392,7 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Single flag to toggle enhanced visuals (motion + 3D) off without changing graph behavior */}
           <button
             type="button"
@@ -403,13 +405,9 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
                 return next;
               });
             }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
-              enhancedVisuals
-                ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
-                : 'border-[#DCDFD5] bg-white text-[#4F5D53] hover:bg-[#F4F3EE]'
-            }`}
+            className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{enhancedVisuals ? 'Enhanced visuals' : 'Static SVG'}</span>
           </button>
 
@@ -429,45 +427,41 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
                     : 'Toggle optional lazy-loaded Three.js depth traces'
             }
             onClick={() => setDepthRequested((d) => !d)}
-            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-              depthRequested && shouldMountDepthCanvas
-                ? 'border-[#1E4332] bg-[#1E4332] text-white'
-                : 'border-[#DCDFD5] bg-white text-[#334138] hover:bg-[#F4F3EE]'
-            }`}
+            className="wf-cartoon-card mac-button-primary hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{!webGlAvailable ? '3D unavailable (SVG)' : '3D depth'}</span>
           </button>
 
           {/* Zoom enhancement + Reset view (desktop graph) */}
-          <div className="hidden md:inline-flex items-center rounded-lg border border-[#DCDFD5] bg-white overflow-hidden">
+          <div className="hidden md:inline-flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.8, Number((z - 0.1).toFixed(2))))}
               aria-label="Zoom out workflow map"
-              className="p-1.5 text-[#334138] hover:bg-[#F4F3EE] cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3 py-2 rounded-xl cursor-pointer"
             >
-              <Minus className="w-3.5 h-3.5" />
+              <Minus className="w-4 h-4" />
             </button>
-            <span className="px-2 font-mono text-[11px] text-[#4F5D53] tabular-nums">
+            <span className="px-2 type-data font-semibold text-[#29362E] min-w-[52px] text-center">
               {Math.round(zoom * 100)}%
             </span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.2, Number((z + 0.1).toFixed(2))))}
               aria-label="Zoom in workflow map"
-              className="p-1.5 border-l border-[#DCDFD5] text-[#334138] hover:bg-[#F4F3EE] cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3 py-2 rounded-xl cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
             </button>
             <button
               type="button"
               data-testid="workflow-reset-view"
               onClick={() => setZoom(1)}
-              className="inline-flex items-center gap-1 px-2 py-1.5 border-l border-[#DCDFD5] text-[11px] font-medium text-[#334138] hover:bg-[#F4F3EE] cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              Reset view
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <span>Reset view</span>
             </button>
           </div>
         </div>
@@ -475,14 +469,14 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
 
       {/* Explicit status notices for loading, offline/stale, synthetic-only, or unconfigured backend */}
       {graph.flags.loading && (
-        <div className="rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] px-3.5 py-2.5 text-xs text-[#4F5D53] flex items-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-[#1E4332]" aria-hidden="true" />
+        <div className="rounded-xl border border-[#DCDFD5] bg-[#FCFBF8] px-4 py-3 type-body flex items-center gap-2.5">
+          <Loader2 className="w-4 h-4 animate-spin text-[#1E4332] shrink-0" aria-hidden="true" />
           <span>Refreshing dataset, release, and model run records…</span>
         </div>
       )}
 
       {graph.flags.offlineOrStale && (
-        <div className="rounded-lg border border-[#E6C7A8] bg-[#FAF4E4] px-3.5 py-2.5 text-xs text-[#5C3706] flex items-center gap-2">
+        <div className="rounded-xl border border-[#E6C7A8] bg-[#FAF4E4] px-4 py-3 type-body text-[#5C3706] flex items-center gap-2.5">
           <WifiOff className="w-4 h-4 shrink-0 text-[#8A540E]" aria-hidden="true" />
           <span>
             Server state is offline or stale. Showing last known records; verified release freezes
@@ -492,7 +486,7 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
       )}
 
       {graph.hasSyntheticOnly && (
-        <div className="rounded-lg border border-[#E6C7A8] bg-[#FAF4E4] px-3.5 py-2.5 text-xs text-[#5C3706] flex items-center gap-2">
+        <div className="rounded-xl border border-[#E6C7A8] bg-[#FAF4E4] px-4 py-3 type-body text-[#5C3706] flex items-center gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 text-[#8A540E]" aria-hidden="true" />
           <span>
             Only synthetic demo fixtures ({graph.syntheticCount}) are loaded. Browser demo data
@@ -501,30 +495,30 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
         </div>
       )}
 
-      {/* Main layout: Graphite-green Neon Botanical Instrument Panel + Contextual Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
+      {/* Main layout: Rich Creamy Alabaster & Dove-Stone Illustrated Pipeline Stage + Contextual Inspector */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-4 items-start">
         {/* Desktop Directed Graph Surface (hidden on narrow mobile in favor of full accessible waterfall list) */}
         <div
           ref={stageOuterRef}
-          className="rounded-xl border border-[#22362C] bg-[#0B1410] text-[#EFF5F0] overflow-hidden"
+          className="wf-cartoon-card rounded-2xl text-[#141E18] overflow-hidden"
         >
           {/* Instrument panel legend bar */}
-          <div className="px-4 py-2.5 border-b border-[#1D2E25] bg-[#0E1914] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A8BCB0]">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-gradient-to-r from-[#34D399] to-[#14B8A6]" />
+          <div className="px-4 py-3 border-b-2 border-[#E1DED5] bg-gradient-to-r from-[#FFFFFF] via-[#FAF8F3] to-[#F1EFE8] flex flex-wrap items-center justify-between gap-2 type-meta text-[#35433B]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span className="inline-flex items-center gap-2">
+                <span className="w-4 h-1.5 rounded-full bg-gradient-to-r from-[#2D6A4F] to-[#4E9375]" />
                 Active / Development (train+val)
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-gradient-to-r from-[#38BDF8] to-[#8B5CF6]" />
+              <span className="inline-flex items-center gap-2">
+                <span className="w-4 h-1.5 rounded-full bg-gradient-to-r from-[#586A94] to-[#7C8EB6]" />
                 Locked holdout (test)
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#F59E0B]" />
+              <span className="inline-flex items-center gap-2">
+                <span className="w-4 h-1.5 rounded-full bg-gradient-to-r from-[#C87B1E] to-[#E2A142]" />
                 Blocker
               </span>
             </div>
-            <span className="font-mono text-[11px] text-[#8DA597]">
+            <span className="type-meta font-semibold text-[#4C5951]">
               {!webGlAvailable
                 ? 'Renderer: Static SVG (WebGL off)'
                 : shouldMountDepthCanvas
@@ -536,7 +530,7 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
           </div>
 
           {/* DESKTOP GRAPH (md+) */}
-          <div className="hidden md:block overflow-x-auto wf-instrument-grid p-5">
+          <div className="hidden md:block overflow-x-auto wf-instrument-grid p-6">
             <div
               ref={stageContentRef}
               className="relative min-w-[980px] origin-top-left transition-transform duration-150"
@@ -624,7 +618,7 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
                 {/* Col 5: Parallel Split Lanes — Development (train/val) vs Locked holdout */}
                 <div className="flex flex-col gap-6">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-mono text-[#6EE7B7] px-1">
+                    <div className="flex items-center justify-between type-meta font-semibold text-[#1D4E38] px-1">
                       <span>Development (train/val)</span>
                     </div>
                     <WorkflowNodeCard
@@ -640,8 +634,8 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1 text-[10px] font-mono text-[#93C5FD] px-1">
-                      <Lock className="w-3 h-3" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 type-meta font-semibold text-[#364770] px-1">
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Locked holdout (test)</span>
                     </div>
                     <WorkflowNodeCard
@@ -659,7 +653,7 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
 
                 {/* Col 6: Evaluate (True Join) */}
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-mono text-[#A8BCB0] px-1">
+                  <div className="type-meta font-semibold text-[#3C4941] px-1">
                     Join ({graph.join.devReady ? 'Dev ✓' : 'Dev ○'} +{' '}
                     {graph.join.holdoutReady ? 'Holdout ✓' : 'Holdout ○'})
                   </div>
@@ -694,27 +688,27 @@ export const WorkflowGraphView: React.FC<WorkflowGraphViewProps> = ({
           </div>
 
           {/* MOBILE / COMPACT ORDERED WATERFALL LIST FALLBACK (<md, 390×844) */}
-          <div className="md:hidden p-3.5 space-y-2.5" data-testid="workflow-mobile-list">
-            <p className="text-[11px] font-mono text-[#9BB0A4] flex items-center gap-1.5">
-              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="md:hidden p-4 space-y-3 bg-gradient-to-b from-[#FCFBF8] to-[#EFECE5]" data-testid="workflow-mobile-list">
+            <p className="type-meta font-semibold text-[#425048] flex items-center gap-1.5">
+              <Eye className="w-4 h-4" aria-hidden="true" />
               Ordered pipeline stages (tap any stage to inspect below)
             </p>
-            <ol className="space-y-2">
+            <ol className="space-y-3">
               {graph.nodes.map((node) => (
                 <li key={node.id}>
                   {node.id === 'train-calibrate' && (
-                    <p className="text-[10px] font-mono text-[#6EE7B7] mb-1 px-1">
+                    <p className="type-meta font-semibold text-[#1D4E38] mb-1.5 px-1">
                       Branch A · Development (train + val)
                     </p>
                   )}
                   {node.id === 'locked-holdout' && (
-                    <p className="text-[10px] font-mono text-[#93C5FD] mb-1 px-1 flex items-center gap-1">
-                      <Lock className="w-3 h-3" aria-hidden="true" />
+                    <p className="type-meta font-semibold text-[#364770] mb-1.5 px-1 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                       Branch B · Locked holdout (test only)
                     </p>
                   )}
                   {node.id === 'evaluate' && (
-                    <p className="text-[10px] font-mono text-[#A8BCB0] mb-1 px-1">
+                    <p className="type-meta font-semibold text-[#3C4941] mb-1.5 px-1">
                       Join · {graph.join.explanation}
                     </p>
                   )}

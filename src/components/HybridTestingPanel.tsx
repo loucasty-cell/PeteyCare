@@ -181,52 +181,53 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
   return (
     <div className="space-y-6">
       {/* Explicit Epistemic Boundary Notice */}
-      <div className="px-4 py-3 rounded-[10px] bg-[#F5E9CE] border border-[#E2CCA0] text-xs text-[#6B4A14] flex items-start gap-2.5">
-        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="leading-relaxed">
+      <div className="px-4 py-3.5 rounded-[10px] bg-[#F5E9CE] border border-[#E2CCA0] type-body text-[#613C08] flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
+        <p>
           <strong>Heuristic Simulation &amp; Distillation Testbench (Not Biological Ground Truth):</strong>{' '}
           Outputs here fuse deterministic care rules with container hydrology heuristics using explicit
-          physical units (<span className="font-mono">L</span> volume vs. <span className="font-mono">cm</span> height).
-          Moisture values are uncalibrated probe indices (%) until gravimetric calibration curves (RT-01) are logged.
+          physical units (<span className="type-data text-[13px]">L</span> volume vs.{' '}
+          <span className="type-data text-[13px]">cm</span> height). Moisture values are uncalibrated probe
+          indices (%) until gravimetric calibration curves (<span className="type-data text-[13px]">RT-01</span>) are logged.
         </p>
       </div>
 
       {/* Batch Multimodal Evaluation Summary */}
       <section className="mac-panel grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-[#DBDCD3]">
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#4B5950]">Hybrid dataset rows</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
+          <p className="type-meta font-semibold text-[#425048]">Hybrid dataset rows</p>
+          <p className="mt-1 type-kpi text-[#141E18]">
             {batchSummary.totalEligible.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-xs text-[#4B5950]">Vision + telemetry + soil</p>
+          <p className="mt-1 type-meta">Vision + telemetry + soil</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#4B5950]">Fusion overrides</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#1E4332] tabular-nums">
+          <p className="type-meta font-semibold text-[#425048]">Fusion overrides</p>
+          <p className="mt-1 type-kpi text-[#1E4332]">
             {batchSummary.overrides.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-xs text-[#4B5950]">Modified tabular rule</p>
+          <p className="mt-1 type-meta">Modified tabular rule</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#4B5950]">Symptom water holds</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#8F241E] tabular-nums">
+          <p className="type-meta font-semibold text-[#425048]">Symptom water holds</p>
+          <p className="mt-1 type-kpi text-[#8F241E]">
             {batchSummary.diseaseHolds.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-xs text-[#4B5950]">Rot/blight safety blocks</p>
+          <p className="mt-1 type-meta">Rot/blight safety blocks</p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#4B5950]">Hypoxia throttles</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#78490B] tabular-nums">
+          <p className="type-meta font-semibold text-[#425048]">Hypoxia throttles</p>
+          <p className="mt-1 type-kpi text-[#78490B]">
             {batchSummary.hypoxiaThrottles.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-xs text-[#4B5950]">Sealed / stone / dense peat</p>
+          <p className="mt-1 type-meta">Sealed / stone / dense peat</p>
         </div>
         <div className="p-4 sm:p-5 col-span-2 lg:col-span-1">
-          <p className="text-xs font-semibold text-[#4B5950]">Vision-profile conflicts</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#162019] tabular-nums">
+          <p className="type-meta font-semibold text-[#425048]">Vision-profile conflicts</p>
+          <p className="mt-1 type-kpi text-[#141E18]">
             {batchSummary.speciesConflicts.toLocaleString()}
           </p>
-          <p className="mt-0.5 text-xs text-[#4B5950]">Held pending confirmation</p>
+          <p className="mt-1 type-meta">Held pending confirmation</p>
         </div>
       </section>
 
@@ -234,19 +235,19 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="mac-panel p-6 lg:col-span-5 space-y-4">
           <div className="pb-3 border-b border-[#DBDCD3]">
-            <h3 className="font-serif text-xl font-medium text-[#1B261E] inline-flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-[#224434]" aria-hidden="true" />
+            <h2 className="type-section-title inline-flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-[#1E4332]" aria-hidden="true" />
               <span>Hybrid model parameter test bench</span>
-            </h3>
-            <p className="text-xs text-[#556258] mt-0.5">
-              Combine vision hypotheses, raw probe readings, explicit pot volume ({potVolumeL} L /{' '}
-              {potHeightCm} cm), and container hydrology.
+            </h2>
+            <p className="type-meta mt-1">
+              Combine vision hypotheses, raw probe readings, explicit pot volume (
+              <span className="type-data text-[13px]">{potVolumeL} L / {potHeightCm} cm</span>), and container hydrology.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label htmlFor="hyb-sp" className="block font-semibold text-[#3F4E43] mb-1">
+              <label htmlFor="hyb-sp" className="block type-label mb-1.5">
                 Confirmed profile species
               </label>
               <select
@@ -256,7 +257,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   setSpeciesId(e.target.value);
                   setVisionPredSpecies(e.target.value);
                 }}
-                className="mac-input w-full px-2.5 py-1.5 text-xs"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 {ALL_SPECIES_WITH_UNKNOWN.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -267,14 +268,14 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             <div>
-              <label htmlFor="hyb-vis-sp" className="block font-semibold text-[#3F4E43] mb-1">
+              <label htmlFor="hyb-vis-sp" className="block type-label mb-1.5">
                 Vision predicted species
               </label>
               <select
                 id="hyb-vis-sp"
                 value={visionPredSpecies}
                 onChange={(e) => setVisionPredSpecies(e.target.value)}
-                className="mac-input w-full px-2.5 py-1.5 text-xs"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 {ALL_SPECIES_WITH_UNKNOWN.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -285,14 +286,14 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             <div>
-              <label htmlFor="hyb-disease" className="block font-semibold text-[#3F4E43] mb-1">
+              <label htmlFor="hyb-disease" className="block type-label mb-1.5">
                 Visual symptom hypothesis
               </label>
               <select
                 id="hyb-disease"
                 value={detectedDiseaseId}
                 onChange={(e) => setDetectedDiseaseId(e.target.value)}
-                className="mac-input w-full px-2.5 py-1.5 text-xs"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 <option value="healthy">Healthy (No lesion)</option>
                 {DISEASE_LIBRARY.map((d) => (
@@ -304,8 +305,8 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             <div>
-              <label htmlFor="hyb-conf" className="block font-semibold text-[#3F4E43] mb-1">
-                Vision confidence ({visionConf}%)
+              <label htmlFor="hyb-conf" className="block type-label mb-1.5">
+                Vision confidence (<span className="type-data">{visionConf}%</span>)
               </label>
               <input
                 id="hyb-conf"
@@ -314,13 +315,13 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 max={99}
                 value={visionConf}
                 onChange={(e) => setVisionConf(Number(e.target.value))}
-                className="w-full accent-[#224434] mt-1.5 cursor-pointer"
+                className="w-full accent-[#1E4332] mt-2 cursor-pointer"
               />
             </div>
 
             <div>
-              <label htmlFor="hyb-moist" className="block font-semibold text-[#3F4E43] mb-1">
-                Raw moisture index ({moisture}% · uncal.)
+              <label htmlFor="hyb-moist" className="block type-label mb-1.5">
+                Raw moisture index (<span className="type-data">{moisture}%</span> · uncal.)
               </label>
               <input
                 id="hyb-moist"
@@ -329,13 +330,13 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 max={100}
                 value={moisture}
                 onChange={(e) => setMoisture(Number(e.target.value))}
-                className="w-full accent-[#224434] cursor-pointer"
+                className="w-full accent-[#1E4332] cursor-pointer"
               />
             </div>
 
             <div>
-              <label htmlFor="hyb-temp" className="block font-semibold text-[#3F4E43] mb-1">
-                Room temp ({temp}°C) · RH {humidity}%
+              <label htmlFor="hyb-temp" className="block type-label mb-1.5">
+                Room temp (<span className="type-data">{temp}°C</span>) · RH <span className="type-data">{humidity}%</span>
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 <input
@@ -345,7 +346,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   max={42}
                   value={temp}
                   onChange={(e) => setTemp(Number(e.target.value))}
-                  className="mac-input px-2 py-1 font-mono text-xs"
+                  className="mac-input px-2.5 py-2 type-data font-normal"
                 />
                 <input
                   aria-label="Humidity percent"
@@ -354,13 +355,13 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   max={95}
                   value={humidity}
                   onChange={(e) => setHumidity(Number(e.target.value))}
-                  className="mac-input px-2 py-1 font-mono text-xs"
+                  className="mac-input px-2.5 py-2 type-data font-normal"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="hyb-pot" className="block font-semibold text-[#3F4E43] mb-1">
+              <label htmlFor="hyb-pot" className="block type-label mb-1.5">
                 Pot size &amp; light
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -368,7 +369,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   id="hyb-pot"
                   value={potSize}
                   onChange={(e) => setPotSize(e.target.value as 'small' | 'medium' | 'large')}
-                  className="mac-input px-2 py-1 text-xs"
+                  className="mac-input px-2.5 py-2 type-label font-normal"
                 >
                   <option value="small">Small (1.2 L / 12 cm)</option>
                   <option value="medium">Medium (2.8 L / 16 cm)</option>
@@ -378,7 +379,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                   aria-label="Light level"
                   value={light}
                   onChange={(e) => setLight(e.target.value as 'low' | 'medium' | 'bright')}
-                  className="mac-input px-2 py-1 text-xs"
+                  className="mac-input px-2.5 py-2 type-label font-normal"
                 >
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
@@ -388,7 +389,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             <div>
-              <label htmlFor="hyb-soil" className="block font-semibold text-[#3F4E43] mb-1">
+              <label htmlFor="hyb-soil" className="block type-label mb-1.5">
                 Soil mix recipe
               </label>
               <select
@@ -397,7 +398,7 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
                 onChange={(e) =>
                   setSoilMixType(e.target.value as SubstrateSampleMeta['soilMixType'])
                 }
-                className="mac-input w-full px-2 py-1 text-xs"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 <option value="chunky-aroid">Chunky Aroid</option>
                 <option value="gritty-succulent">Gritty Succulent</option>
@@ -406,15 +407,15 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
               </select>
             </div>
 
-            <div className="col-span-2">
-              <label htmlFor="hyb-carbon" className="block font-semibold text-[#3F4E43] mb-1">
+            <div className="sm:col-span-2">
+              <label htmlFor="hyb-carbon" className="block type-label mb-1.5">
                 Carbon material
               </label>
               <select
                 id="hyb-carbon"
                 value={carbonMaterial}
                 onChange={(e) => setCarbonMaterial(e.target.value as CarbonMaterialType)}
-                className="mac-input w-full px-2 py-1 text-xs"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 {CARBON_MATERIAL_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -425,22 +426,22 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap gap-4 text-xs text-[#1B261E]">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap gap-4">
+            <label className="inline-flex items-center gap-2 cursor-pointer type-label font-normal">
               <input
                 type="checkbox"
                 checked={hasDrainageHole}
                 onChange={(e) => setHasDrainageHole(e.target.checked)}
-                className="accent-[#224434]"
+                className="accent-[#1E4332]"
               />
               <span>Open drainage hole</span>
             </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <label className="inline-flex items-center gap-2 cursor-pointer type-label font-normal">
               <input
                 type="checkbox"
                 checked={hasStoneLayer}
                 onChange={(e) => setHasStoneLayer(e.target.checked)}
-                className="accent-[#224434]"
+                className="accent-[#1E4332]"
               />
               <span>Bottom stone layer (raises perched water table)</span>
             </label>
@@ -451,14 +452,14 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
         <section className="mac-panel p-6 lg:col-span-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DBDCD3]">
             <div>
-              <h3 className="font-serif text-xl font-medium text-[#1B261E] inline-flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#224434]" aria-hidden="true" />
+              <h2 className="type-section-title inline-flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[#1E4332]" aria-hidden="true" />
                 <span>Tabular-only vs. Hybrid Multimodal Fusion</span>
-              </h3>
-              <p className="text-xs text-[#556258] mt-0.5">
-                Explicit units: <span className="font-mono">{liveHybrid.epistemicMetadata.potVolumeL} L</span>{' '}
-                volume · <span className="font-mono">{liveHybrid.epistemicMetadata.potHeightCm} cm</span>{' '}
-                height · Origin: <span className="font-mono">{liveHybrid.epistemicMetadata.evidenceClass}</span>
+              </h2>
+              <p className="type-meta mt-1">
+                Explicit units: <span className="type-data text-[13px]">{liveHybrid.epistemicMetadata.potVolumeL} L</span>{' '}
+                volume · <span className="type-data text-[13px]">{liveHybrid.epistemicMetadata.potHeightCm} cm</span>{' '}
+                height · Origin: <span className="type-data text-[13px]">{liveHybrid.epistemicMetadata.evidenceClass}</span>
               </p>
             </div>
             <UrgencyTag level={liveHybrid.fusedDecision.urgency} />
@@ -466,11 +467,11 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-1.5">
-              <p className="text-xs font-semibold text-[#556258]">Tabular care engine only</p>
-              <p className="font-serif text-xl font-medium text-[#1B261E]">
+              <p className="type-meta font-semibold text-[#425048]">Tabular care engine only</p>
+              <p className="type-card-title text-[#141E18]">
                 {liveHybrid.tabularDecision.action}
               </p>
-              <p className="font-mono text-xs text-[#3F4E43] tabular-nums">
+              <p className="type-data text-[13px] text-[#29362E]">
                 Rule {liveHybrid.tabularDecision.ruleId} · Volume:{' '}
                 {liveHybrid.tabularDecision.ml === null
                   ? 'Hold'
@@ -479,13 +480,13 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             <div className="p-4 rounded-[10px] bg-[#E3ECE0] border border-[#C6D7C2] space-y-1.5">
-              <p className="text-xs font-semibold text-[#224434]">
+              <p className="type-meta font-semibold text-[#1E4332]">
                 Hybrid Vision + Telemetry + Hydrology Fusion
               </p>
-              <p className="font-serif text-xl font-medium text-[#1B261E]">
+              <p className="type-card-title text-[#141E18]">
                 {liveHybrid.fusedDecision.action}
               </p>
-              <p className="font-mono text-xs text-[#173626] tabular-nums">
+              <p className="type-data text-[13px] text-[#173626]">
                 Volume:{' '}
                 {liveHybrid.fusedDecision.waterMl === null
                   ? 'Hold (0 mL)'
@@ -495,20 +496,20 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-[10px] bg-[#FCFBF8] border border-[#DBDCD3] space-y-1">
-              <p className="font-semibold text-[#1B261E]">Optimal root-zone watering placement</p>
-              <p className="text-[#3F4E43] leading-relaxed">
+          <div className="space-y-4">
+            <div className="p-4 rounded-[10px] bg-[#FCFBF8] border border-[#DBDCD3] space-y-1">
+              <p className="type-label text-[#141E18]">Optimal root-zone watering placement</p>
+              <p className="type-body">
                 {liveHybrid.fusedDecision.waterPlacement}
               </p>
             </div>
 
             <div>
-              <p className="font-semibold text-[#1B261E] mb-1.5 inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+              <p className="type-label text-[#141E18] mb-2 inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                 <span>Fusion reasoning trace</span>
               </p>
-              <ul className="space-y-1.5 text-[#3F4E43] list-disc pl-5 leading-relaxed">
+              <ul className="space-y-1.5 type-body list-disc pl-5">
                 {liveHybrid.fusedDecision.fusionRationale.map((line, i) => (
                   <li key={i}>{line}</li>
                 ))}
@@ -519,11 +520,11 @@ export const HybridTestingPanel: React.FC<HybridTestingPanelProps> = ({ tasks })
             </div>
 
             {liveHybrid.fusedDecision.treatmentSteps.length > 0 && (
-              <div className="p-3.5 rounded-[10px] bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] space-y-1.5">
-                <p className="font-semibold">
+              <div className="p-4 rounded-[10px] bg-[#FBE4DF] border border-[#E4B4AB] text-[#8F241E] space-y-1.5">
+                <p className="type-label text-[#8F241E]">
                   Candidate remediation steps ({liveHybrid.visionSummary.diseaseProfile?.name} — verify before treating)
                 </p>
-                <ol className="list-decimal pl-5 space-y-1 leading-relaxed">
+                <ol className="list-decimal pl-5 space-y-1 type-body text-[#8F241E]">
                   {liveHybrid.fusedDecision.treatmentSteps.map((step, i) => (
                     <li key={i}>{step}</li>
                   ))}

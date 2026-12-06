@@ -456,9 +456,9 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 setActiveTaskId(created.id);
                 setBannerMsg(`Created manual annotation task ${created.sampleId}.`);
               }}
-              className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
               <span>New sample</span>
             </button>
 
@@ -473,9 +473,9 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             <button
               type="button"
               onClick={() => batchPhotoInputRef.current?.click()}
-              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
             >
-              <ImagePlus className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+              <ImagePlus className="w-4 h-4 text-[#224434]" aria-hidden="true" />
               <span>Upload photos</span>
             </button>
 
@@ -489,9 +489,9 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     : 'All Detection Lens records are already in the annotation queue.'
                 );
               }}
-              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
             >
-              <ScanSearch className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+              <ScanSearch className="w-4 h-4 text-[#224434]" aria-hidden="true" />
               <span>Sync from Lens</span>
             </button>
 
@@ -502,9 +502,9 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 onUndo();
                 setBannerMsg('Undid last annotation change.');
               }}
-              className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-lg type-label disabled:opacity-40 cursor-pointer whitespace-nowrap"
             >
-              <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Undo2 className="w-4 h-4" aria-hidden="true" />
               <span>Undo</span>
             </button>
 
@@ -515,17 +515,20 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   onLoadFixtureBatch(500);
                   setBannerMsg('Loaded 500-row multimodal synthetic fixture batch.');
                 }}
-                className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                 <span>Load 500-row fixture batch</span>
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#556258] font-mono tabular-nums">
+          <div className="flex items-center gap-3 type-meta text-[#556258] tabular-nums">
             <span>
-              Showing {filteredTasks.length.toLocaleString()} / {tasks.length.toLocaleString()}
+              Showing{' '}
+              <span className="type-data text-[13px] text-[#1B261E]">
+                {filteredTasks.length.toLocaleString()} / {tasks.length.toLocaleString()}
+              </span>
             </span>
             <span aria-hidden="true">·</span>
             <span>{dbStatusText}</span>
@@ -545,7 +548,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               onChange={(e) => onFilterChange({ ...filter, search: e.target.value })}
               placeholder="Search ID, species, disease..."
               aria-label="Search annotation queue"
-              className="mac-input w-full pl-9 pr-3 py-1.5 text-xs"
+              className="mac-input w-full pl-9 pr-3 py-1.5 type-label font-normal"
             />
           </div>
 
@@ -555,7 +558,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             onChange={(e) =>
               onFilterChange({ ...filter, sortBy: e.target.value as TaskSortMode })
             }
-            className="mac-input lg:col-span-2 px-2.5 py-1.5 text-xs font-medium"
+            className="mac-input lg:col-span-2 px-2.5 py-1.5 type-label font-medium"
           >
             <option value="default">Sort: Default</option>
             <option value="lowest-confidence">AL: Lowest confidence</option>
@@ -570,7 +573,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             onChange={(e) =>
               onFilterChange({ ...filter, status: e.target.value as TaskFilterState['status'] })
             }
-            className="mac-input lg:col-span-1 px-2 py-1.5 text-xs"
+            className="mac-input lg:col-span-1 px-2 py-1.5 type-label font-normal"
           >
             <option value="all">Status</option>
             <option value="unlabeled">Unlabeled</option>
@@ -586,7 +589,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             onChange={(e) =>
               onFilterChange({ ...filter, split: e.target.value as TaskFilterState['split'] })
             }
-            className="mac-input lg:col-span-1 px-2 py-1.5 text-xs"
+            className="mac-input lg:col-span-1 px-2 py-1.5 type-label font-normal"
           >
             <option value="all">Split</option>
             <option value="train">Train</option>
@@ -599,7 +602,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             aria-label="Filter by species"
             value={filter.speciesId}
             onChange={(e) => onFilterChange({ ...filter, speciesId: e.target.value })}
-            className="mac-input lg:col-span-2 px-2.5 py-1.5 text-xs"
+            className="mac-input lg:col-span-2 px-2.5 py-1.5 type-label font-normal"
           >
             <option value="all">All species</option>
             {ALL_SPECIES_WITH_UNKNOWN.map((s) => (
@@ -613,7 +616,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             aria-label="Filter by disease class"
             value={filter.diseaseId}
             onChange={(e) => onFilterChange({ ...filter, diseaseId: e.target.value })}
-            className="mac-input lg:col-span-1 px-2 py-1.5 text-xs"
+            className="mac-input lg:col-span-1 px-2 py-1.5 type-label font-normal"
           >
             <option value="all">Disease</option>
             <option value="healthy">Healthy</option>
@@ -631,7 +634,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 onFilterChange({ ...filter, disagreementOnly: !filter.disagreementOnly })
               }
               aria-pressed={filter.disagreementOnly}
-              className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap border ${
+              className={`flex-1 px-2.5 py-1.5 rounded-lg type-meta font-semibold cursor-pointer whitespace-nowrap border ${
                 filter.disagreementOnly
                   ? 'bg-[#F7DFDA] border-[#E5B9B0] text-[#8A2B24]'
                   : 'bg-white border-[#C8CBBD] text-[#3F4E43]'
@@ -645,7 +648,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 onFilterChange({ ...filter, lowConfidenceOnly: !filter.lowConfidenceOnly })
               }
               aria-pressed={filter.lowConfidenceOnly}
-              className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap border ${
+              className={`flex-1 px-2.5 py-1.5 rounded-lg type-meta font-semibold cursor-pointer whitespace-nowrap border ${
                 filter.lowConfidenceOnly
                   ? 'bg-[#F5E9CE] border-[#E2CCA0] text-[#6B4A14]'
                   : 'bg-white border-[#C8CBBD] text-[#3F4E43]'
@@ -658,7 +661,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
         {/* Confusion Matrix Active Drilldown Banner */}
         {filter.confusionPair && (
-          <div className="px-3.5 py-2 rounded-[9px] bg-[#F7DFDA] border border-[#E5B9B0] text-xs text-[#8A2B24] flex items-center justify-between gap-3">
+          <div className="px-3.5 py-2.5 rounded-[9px] bg-[#F7DFDA] border border-[#E5B9B0] type-body text-[#8A2B24] flex items-center justify-between gap-3">
             <span>
               Filtered by confusion pair: Model predicted{' '}
               <strong>{getSpeciesById(filter.confusionPair.predicted).commonName}</strong> vs.
@@ -667,33 +670,33 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             <button
               type="button"
               onClick={() => onFilterChange({ ...filter, confusionPair: null })}
-              className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+              className="inline-flex items-center gap-1 type-label text-[#8A2B24] underline cursor-pointer shrink-0"
             >
-              <X className="w-3.5 h-3.5" /> Clear drilldown
+              <X className="w-4 h-4" /> Clear drilldown
             </button>
           </div>
         )}
 
         {/* Batch Operations Toolbar when rows are checked */}
         {selectedIds.size > 0 && (
-          <div className="px-3.5 py-2.5 rounded-[9px] bg-[#E3ECE0] border border-[#C6D7C2] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#1B261E] font-mono tabular-nums">
-              {selectedIds.size.toLocaleString()} selected
+          <div className="px-3.5 py-2.5 rounded-[9px] bg-[#E3ECE0] border border-[#C6D7C2] flex flex-wrap items-center justify-between gap-2">
+            <span className="type-label text-[#1B261E]">
+              <span className="type-data">{selectedIds.size.toLocaleString()}</span> selected
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleBulkFlagForReview}
-                className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                className="mac-button-secondary px-3 py-1.5 rounded-md type-meta font-semibold cursor-pointer"
               >
                 Flag for review
               </button>
-              <div className="inline-flex items-center gap-1">
+              <div className="inline-flex items-center gap-1.5">
                 <select
                   aria-label="Batch split target"
                   value={bulkSplit}
                   onChange={(e) => setBulkSplit(e.target.value as DatasetSplit)}
-                  className="mac-input px-2 py-1 text-xs"
+                  className="mac-input px-2.5 py-1.5 type-meta"
                 >
                   <option value="train">Train</option>
                   <option value="val">Val</option>
@@ -703,7 +706,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleBulkAssignSplit}
-                  className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                  className="mac-button-secondary px-3 py-1.5 rounded-md type-meta font-semibold cursor-pointer"
                 >
                   Set split
                 </button>
@@ -711,9 +714,9 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               <button
                 type="button"
                 onClick={handleBulkDelete}
-                className="px-2.5 py-1 rounded-md bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] type-meta font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
-                <Trash2 className="w-3 h-3" /> Delete
+                <Trash2 className="w-3.5 h-3.5" /> Delete
               </button>
             </div>
           </div>
@@ -722,7 +725,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
         {bannerMsg && (
           <div
             role="status"
-            className="px-3.5 py-2 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs text-[#224434] flex items-center justify-between gap-2"
+            className="px-3.5 py-2.5 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] type-body text-[#224434] flex items-center justify-between gap-2"
           >
             <span className="font-medium">{bannerMsg}</span>
             <button
@@ -731,7 +734,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               aria-label="Dismiss status message"
               className="text-[#556258] hover:text-[#1B261E] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         )}
@@ -741,8 +744,8 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT PANE (3 cols): Virtualized Big-Data Queue */}
         <section className="mac-panel overflow-hidden lg:col-span-3">
-          <div className="px-3.5 py-2.5 border-b border-[#DBDCD3] bg-[#F4F3EE] flex items-center justify-between gap-2 text-xs">
-            <label className="inline-flex items-center gap-2 font-semibold text-[#1B261E] cursor-pointer">
+          <div className="px-3.5 py-2.5 border-b border-[#DBDCD3] bg-[#F4F3EE] flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 type-label text-[#1B261E] cursor-pointer">
               <input
                 type="checkbox"
                 checked={
@@ -753,7 +756,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               />
               <span>Task queue</span>
             </label>
-            <span className="font-mono text-xs text-[#4B5950] tabular-nums">
+            <span className="type-data text-[13px] text-[#4B5950]">
               {activeIndex >= 0 ? `${activeIndex + 1}/${filteredTasks.length}` : '0/0'}
             </span>
           </div>
@@ -771,10 +774,10 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
         {/* CENTER + RIGHT PANES (9 cols): Canvas Annotator + Multimodal Taxonomy & Pathology Inspector */}
         {!activeTask ? (
           <section className="mac-panel p-12 text-center lg:col-span-9 space-y-3">
-            <h3 className="font-serif text-2xl font-medium text-[#1B261E]">
+            <h3 className="type-section-title text-[#1B261E]">
               Vision &amp; Multimodal Annotation Studio ready
             </h3>
-            <p className="text-sm text-[#556258] max-w-lg mx-auto leading-relaxed">
+            <p className="type-body text-[#556258] max-w-lg mx-auto">
               Upload real plant photos for vision-model fine-tuning, pull scans from Detection
               Lens, or load a 500-row multimodal fixture batch (species, diseases, ROI boxes,
               stone/carbon soil metadata, and sensor telemetry).
@@ -783,7 +786,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               <button
                 type="button"
                 onClick={() => batchPhotoInputRef.current?.click()}
-                className="mac-button-primary px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                className="mac-button-primary px-4 py-2 rounded-lg type-label cursor-pointer"
               >
                 Upload plant photos
               </button>
@@ -793,7 +796,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   onLoadFixtureBatch(500);
                   setBannerMsg('Loaded 500-row synthetic multimodal fixture batch.');
                 }}
-                className="mac-button-secondary px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                className="mac-button-secondary px-4 py-2 rounded-lg type-label cursor-pointer"
               >
                 Load 500-row fixture batch
               </button>
@@ -805,10 +808,10 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
             <section className="mac-panel p-5 lg:col-span-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-xs font-semibold text-[#1B261E] truncate">
+                  <p className="type-data font-semibold text-[#1B261E] truncate">
                     {activeTask.sampleId}
                   </p>
-                  <p className="text-xs text-[#556258] truncate mt-0.5">
+                  <p className="type-meta text-[#556258] truncate mt-0.5">
                     {activeTask.captureContext}
                   </p>
                 </div>
@@ -819,7 +822,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     onClick={goPrevious}
                     disabled={activeIndex <= 0}
                     aria-label="Previous task"
-                    className="mac-button-secondary p-1.5 rounded-lg disabled:opacity-40 cursor-pointer"
+                    className="mac-button-secondary p-2 rounded-lg disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -828,7 +831,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     onClick={() => advanceToNext(false)}
                     disabled={activeIndex >= filteredTasks.length - 1}
                     aria-label="Next task"
-                    className="mac-button-secondary p-1.5 rounded-lg disabled:opacity-40 cursor-pointer"
+                    className="mac-button-secondary p-2 rounded-lg disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -848,11 +851,11 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
               {/* Attached Hybrid Telemetry Summary (when present) */}
               {activeTask.sensorSnapshot && (
-                <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs space-y-1">
-                  <p className="font-semibold text-[#1B261E]">
+                <div className="p-3.5 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-1">
+                  <p className="type-label text-[#1B261E]">
                     Coupled plant telemetry (hybrid training vector)
                   </p>
-                  <p className="font-mono text-xs text-[#334138] tabular-nums">
+                  <p className="type-data text-[13px] text-[#334138]">
                     Moisture {activeTask.sensorSnapshot.moisture}% · Temp{' '}
                     {activeTask.sensorSnapshot.temp}°C · RH {activeTask.sensorSnapshot.humidity}% ·
                     Pot {activeTask.sensorSnapshot.potSize} · Light {activeTask.sensorSnapshot.light} ·
@@ -862,17 +865,17 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               )}
 
               {/* Keyboard Shortcut Guide */}
-              <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4B5950]">
+              <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center gap-x-3 gap-y-1.5 type-meta text-[#4B5950]">
                 <span className="inline-flex items-center gap-1 font-semibold text-[#334138]">
-                  <Keyboard className="w-3.5 h-3.5" aria-hidden="true" /> Shortcuts:
+                  <Keyboard className="w-4 h-4" aria-hidden="true" /> Shortcuts:
                 </span>
-                <span className="font-mono">1–9 Species</span>
-                <span className="font-mono">Enter Submit</span>
-                <span className="font-mono">J/K Nav</span>
-                <span className="font-mono">B Draw ROI</span>
-                <span className="font-mono">Del Remove ROI</span>
-                <span className="font-mono">R Review</span>
-                <span className="font-mono">S Skip</span>
+                <span><span className="type-data text-[13px]">1–9</span> Species</span>
+                <span><span className="type-data text-[13px]">Enter</span> Submit</span>
+                <span><span className="type-data text-[13px]">J/K</span> Nav</span>
+                <span><span className="type-data text-[13px]">B</span> Draw ROI</span>
+                <span><span className="type-data text-[13px]">Del</span> Remove ROI</span>
+                <span><span className="type-data text-[13px]">R</span> Review</span>
+                <span><span className="type-data text-[13px]">S</span> Skip</span>
               </div>
             </section>
 
@@ -881,21 +884,21 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               {/* Pre-annotation & Disagreement Banner */}
               {activeTask.preAnnotation ? (
                 <div
-                  className={`p-3.5 rounded-[10px] border text-xs space-y-1.5 ${
+                  className={`p-3.5 rounded-[10px] border space-y-1.5 ${
                     activeDisagreement
                       ? 'bg-[#F7DFDA] border-[#E5B9B0] text-[#8A2B24]'
                       : 'bg-[#F4F3EE] border-[#DBDCD3] text-[#1B261E]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">
+                    <span className="type-label text-inherit">
                       {activeDisagreement ? 'Model vs. human mismatch' : 'Vision pre-annotation'}
                     </span>
-                    <span className="font-mono text-xs tabular-nums">
+                    <span className="type-data text-[13px]">
                       {activeTask.preAnnotation.confidence}% · {activeTask.preAnnotation.modelVersion}
                     </span>
                   </div>
-                  <p>
+                  <p className="type-body text-inherit">
                     Species:{' '}
                     <strong>{getSpeciesById(activeTask.preAnnotation.speciesId).commonName}</strong>
                     {activeTask.preAnnotation.predictedDiseaseId && (
@@ -917,22 +920,22 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         onRecordMismatchToCleaning(activeTask);
                         setBannerMsg(`Logged ${activeTask.sampleId} into Data Cleaning Queue.`);
                       }}
-                      className="underline font-semibold cursor-pointer pt-0.5"
+                      className="type-meta font-semibold underline cursor-pointer pt-0.5 text-inherit"
                     >
                       Send mismatch to Data Cleaning Queue
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="p-3 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs text-[#556258]">
+                <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] type-body text-[#556258]">
                   No model pre-annotation attached — assign ground truth manually below.
                 </div>
               )}
 
               {/* Species Ground-Truth Hotkey Grid */}
               <div>
-                <p className="text-xs font-semibold tracking-wide text-[#4B5950] mb-2">
-                  Ground-truth species (keys 1–9)
+                <p className="type-label text-[#4B5950] mb-2">
+                  Ground-truth species (keys <span className="type-data text-[13px]">1–9</span>)
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {ALL_SPECIES_WITH_UNKNOWN.map((sp, idx) => {
@@ -942,15 +945,15 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         key={sp.id}
                         type="button"
                         onClick={() => applySpeciesLabel(sp.id, false)}
-                        className={`px-2.5 py-2 rounded-[8px] border text-left text-xs flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                        className={`px-2.5 py-2 rounded-[8px] border text-left type-label flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
                           selected
-                            ? 'bg-[#1E4332] border-[#153124] text-white font-semibold'
+                            ? 'bg-[#1E4332] border-[#153124] text-white'
                             : 'bg-white border-[#C8CBBD] text-[#162019] hover:bg-[#F4F3EE] font-medium'
                         }`}
                       >
                         <span className="truncate">{sp.commonName}</span>
                         <span
-                          className={`font-mono text-xs shrink-0 ${
+                          className={`type-data text-[13px] shrink-0 ${
                             selected ? 'text-white/85' : 'text-[#4B5950]'
                           }`}
                         >
@@ -968,7 +971,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   <div className="col-span-8">
                     <label
                       htmlFor="task-disease-select"
-                      className="block text-xs font-semibold text-[#4B5950] mb-1"
+                      className="block type-label text-[#4B5950] mb-1"
                     >
                       Disease detection label
                     </label>
@@ -989,7 +992,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                           revisionCount: prev.revisionCount + 1,
                         }));
                       }}
-                      className="mac-input w-full px-2.5 py-1.5 text-xs"
+                      className="mac-input w-full px-2.5 py-1.5 type-label font-normal"
                     >
                       <option value="healthy">Healthy (No disease)</option>
                       {DISEASE_LIBRARY.map((d) => (
@@ -1002,7 +1005,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   <div className="col-span-4">
                     <label
                       htmlFor="task-severity-select"
-                      className="block text-xs font-semibold text-[#4B5950] mb-1"
+                      className="block type-label text-[#4B5950] mb-1"
                     >
                       Severity
                     </label>
@@ -1015,7 +1018,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                           diseaseSeverity: e.target.value as DiseaseSeverity,
                         }))
                       }
-                      className="mac-input w-full px-2 py-1.5 text-xs"
+                      className="mac-input w-full px-2 py-1.5 type-label font-normal"
                     >
                       <option value="none">None</option>
                       <option value="mild">Mild</option>
@@ -1025,7 +1028,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                   </div>
                 </div>
                 {activeDiseaseObj && (
-                  <p className="text-xs text-[#8F241E] leading-snug bg-[#F7DFDA] border border-[#E5B9B0] px-2.5 py-1.5 rounded-[7px]">
+                  <p className="type-meta text-[#8F241E] bg-[#F7DFDA] border border-[#E5B9B0] px-2.5 py-1.5 rounded-[7px]">
                     <strong>Protocol:</strong> {activeDiseaseObj.bestSolutionPractices[0]}
                   </p>
                 )}
@@ -1033,10 +1036,10 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
               {/* Pot Stratigraphy Metadata (Stone + Activated Carbon Layer + Soil Mix) */}
               <div className="pt-3 border-t border-[#ECECE5] space-y-2">
-                <p className="text-xs font-semibold tracking-wide text-[#4B5950]">
+                <p className="type-label text-[#4B5950]">
                   Substrate &amp; container hydrology
                 </p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-2 gap-2">
                   <select
                     aria-label="Soil mix type"
                     value={activeTask.substrateMeta?.soilMixType ?? 'chunky-aroid'}
@@ -1045,7 +1048,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         soilMixType: e.target.value as SubstrateSampleMeta['soilMixType'],
                       })
                     }
-                    className="mac-input col-span-2 px-2.5 py-1.5 text-xs"
+                    className="mac-input col-span-2 px-2.5 py-1.5 type-label font-normal"
                   >
                     <option value="chunky-aroid">Chunky Aroid Mix</option>
                     <option value="gritty-succulent">Gritty Mineral Succulent Mix</option>
@@ -1053,7 +1056,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     <option value="standard-peat">Standard Dense Peat</option>
                   </select>
 
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#162019] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 type-label font-normal text-[#162019] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={activeTask.substrateMeta?.hasStoneLayer ?? false}
@@ -1062,7 +1065,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     />
                     <span>Bottom stone layer</span>
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#162019] cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 type-label font-normal text-[#162019] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={activeTask.substrateMeta?.hasCarbonLayer ?? false}
@@ -1076,7 +1079,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
 
               {/* Multi-Label Symptom & Condition Tags */}
               <div className="pt-3 border-t border-[#ECECE5]">
-                <p className="text-xs font-semibold tracking-wide text-[#4B5950] mb-2">
+                <p className="type-label text-[#4B5950] mb-2">
                   Symptom tags
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1088,7 +1091,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         type="button"
                         onClick={() => toggleSymptom(tag)}
                         aria-pressed={active}
-                        className={`px-2 py-1 rounded-[6px] border text-xs font-semibold cursor-pointer transition-colors ${
+                        className={`px-2.5 py-1 rounded-[6px] border type-meta font-semibold cursor-pointer transition-colors ${
                           active
                             ? 'bg-[#E3ECE0] border-[#1E4332] text-[#173626]'
                             : 'bg-white border-[#D4D7CC] text-[#4B5950] hover:text-[#162019]'
@@ -1106,7 +1109,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <div>
                   <label
                     htmlFor="task-split-select"
-                    className="block text-xs font-semibold text-[#4B5950] mb-1"
+                    className="block type-label text-[#4B5950] mb-1"
                   >
                     Dataset split
                   </label>
@@ -1119,7 +1122,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         split: e.target.value as DatasetSplit,
                       }))
                     }
-                    className="mac-input w-full px-2.5 py-1.5 text-xs"
+                    className="mac-input w-full px-2.5 py-1.5 type-label font-normal"
                   >
                     <option value="unassigned">Unassigned</option>
                     <option value="train">Train</option>
@@ -1131,7 +1134,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <div>
                   <label
                     htmlFor="task-issue-select"
-                    className="block text-xs font-semibold text-[#4B5950] mb-1"
+                    className="block type-label text-[#4B5950] mb-1"
                   >
                     Quality issue
                   </label>
@@ -1144,7 +1147,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                         qualityIssue: e.target.value as QualityIssueTag,
                       }))
                     }
-                    className="mac-input w-full px-2.5 py-1.5 text-xs"
+                    className="mac-input w-full px-2.5 py-1.5 type-label font-normal"
                   >
                     <option value="none">None</option>
                     <option value="Label mismatch">Label mismatch</option>
@@ -1160,7 +1163,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
               <div>
                 <label
                   htmlFor="task-annotator-note"
-                  className="block text-xs font-semibold text-[#4B5950] mb-1"
+                  className="block type-label text-[#4B5950] mb-1"
                 >
                   Annotator note
                 </label>
@@ -1175,7 +1178,7 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                     }))
                   }
                   placeholder="Optional visual cues, soil/root observations..."
-                  className="mac-input w-full px-2.5 py-1.5 text-xs"
+                  className="mac-input w-full px-2.5 py-1.5 type-label font-normal"
                 />
               </div>
 
@@ -1184,25 +1187,25 @@ export const AnnotationStudioPanel: React.FC<AnnotationStudioPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleSubmitAndNext}
-                  className="mac-button-primary flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  className="mac-button-primary flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
                 >
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Check className="w-4 h-4" aria-hidden="true" />
                   <span>Submit &amp; next</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetStatus('review', false)}
-                  className="mac-button-secondary inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  className="mac-button-secondary inline-flex items-center gap-1 px-3 py-2 rounded-lg type-label cursor-pointer"
                 >
-                  <Flag className="w-3.5 h-3.5 text-[#8A2B24]" aria-hidden="true" />
+                  <Flag className="w-4 h-4 text-[#8A2B24]" aria-hidden="true" />
                   <span>Review</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetStatus('skipped', true)}
-                  className="mac-button-secondary inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  className="mac-button-secondary inline-flex items-center gap-1 px-3 py-2 rounded-lg type-label cursor-pointer"
                 >
-                  <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+                  <SkipForward className="w-4 h-4" aria-hidden="true" />
                   <span>Skip</span>
                 </button>
               </div>

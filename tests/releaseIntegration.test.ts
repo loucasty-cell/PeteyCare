@@ -73,8 +73,9 @@ function makeImportTask(sampleId: string, split: 'train' | 'val' | 'test'): Anno
   };
 }
 
-before(async () => {
-  if (!hasSqlEnvConfig()) return;
+before(
+  async () => {
+    if (!hasSqlEnvConfig()) return;
   tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'petey-private-store-'));
 
   // 1) Server using REAL production requireAuth to verify 401 rejection on unauthenticated calls
@@ -100,10 +101,13 @@ before(async () => {
   authServer = authedApp.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => authServer!.once('listening', resolve));
   authBaseUrl = `http://127.0.0.1:${(authServer.address() as AddressInfo).port}`;
-});
+  },
+  { timeout: 30_000 }
+);
 
-after(async () => {
-  await Promise.all([
+after(
+  async () => {
+    await Promise.all([
     authServer ? new Promise<void>((resolve) => authServer!.close(() => resolve())) : Promise.resolve(),
     unauthServer ? new Promise<void>((resolve) => unauthServer!.close(() => resolve())) : Promise.resolve(),
   ]);
@@ -135,37 +139,46 @@ after(async () => {
   if (tempStorageDir) {
     await fs.rm(tempStorageDir, { recursive: true, force: true });
   }
-});
+  },
+  { timeout: 30_000 }
+);
 
-test('unauthorized requests to protected task write and release routes are rejected with 401', async (t) => {
-  if (!hasSqlEnvConfig()) {
-    t.skip('PostgreSQL env not configured');
-    return;
+test(
+  'unauthorized requests to protected task write and release routes are rejected with 401',
+  { timeout: 30_000 },
+  async (t) => {
+    if (!hasSqlEnvConfig()) {
+      t.skip('PostgreSQL env not configured');
+      return;
+    }
+
+    const freezeRes = await fetch(`${unauthBaseUrl}/api/releases/freeze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(freezeRes.status, 401);
+
+    const downloadRes = await fetch(`${unauthBaseUrl}/api/releases/rel-nonexistent/download`);
+    assert.equal(downloadRes.status, 401);
+
+    const intentRes = await fetch(`${unauthBaseUrl}/api/tasks/${SAMPLE_IDS[0]}/intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save-label',
+        choice: { kind: 'known', speciesId: 'monstera' },
+        expectedRevision: 0,
+      }),
+    });
+    assert.equal(intentRes.status, 401);
   }
+);
 
-  const freezeRes = await fetch(`${unauthBaseUrl}/api/releases/freeze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-  });
-  assert.equal(freezeRes.status, 401);
-
-  const downloadRes = await fetch(`${unauthBaseUrl}/api/releases/rel-nonexistent/download`);
-  assert.equal(downloadRes.status, 401);
-
-  const intentRes = await fetch(`${unauthBaseUrl}/api/tasks/${SAMPLE_IDS[0]}/intent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'save-label',
-      choice: { kind: 'known', speciesId: 'monstera' },
-      expectedRevision: 0,
-    }),
-  });
-  assert.equal(intentRes.status, 401);
-});
-
-test('end-to-end import -> intent write -> conflict check -> review approve -> immutable freeze -> edit -> identical re-download -> ML run handoff', async (t) => {
+test(
+  'end-to-end import -> intent write -> conflict check -> review approve -> immutable freeze -> edit -> identical re-download -> ML run handoff',
+  { timeout: 30_000 },
+  async (t) => {
   if (!hasSqlEnvConfig()) {
     t.skip('PostgreSQL env not configured');
     return;

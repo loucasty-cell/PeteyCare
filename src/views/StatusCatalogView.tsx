@@ -73,32 +73,32 @@ export const StatusCatalogView: React.FC = () => {
       }
     >
       <div>
-        <dt className="text-xs font-semibold tracking-wide text-[#4B5950] mb-1">
+        <dt className="type-meta font-semibold tracking-wide text-[#425048] mb-1">
           Why it triggers
         </dt>
-        <dd className="text-[13px] text-[#162019] font-medium leading-relaxed">
+        <dd className="type-label text-[#141E18]">
           {rule.triggerSummary}
         </dd>
-        <dd className="mt-1 text-[13px] text-[#4B5950] leading-relaxed">
+        <dd className="mt-1 type-body text-[#425048]">
           {rule.triggerRationale}
         </dd>
       </div>
 
       <div>
-        <dt className="text-xs font-semibold tracking-wide text-[#4B5950] mb-1">
+        <dt className="type-meta font-semibold tracking-wide text-[#425048] mb-1">
           Recommended action
         </dt>
-        <dd className="text-[13px] text-[#162019] font-medium leading-relaxed">
+        <dd className="type-label text-[#141E18]">
           {rule.action}
         </dd>
-        <dd className="mt-1 text-xs text-[#4B5950]">{rule.timingLabel}</dd>
+        <dd className="mt-1 type-meta text-[#425048]">{rule.timingLabel}</dd>
       </div>
 
       <div>
-        <dt className="text-xs font-semibold tracking-wide text-[#1E4332] mb-1">
+        <dt className="type-meta font-semibold tracking-wide text-[#1E4332] mb-1">
           Suggested Care Adjustment
         </dt>
-        <dd className="text-[13px] text-[#162019] leading-relaxed">
+        <dd className="type-body text-[#141E18]">
           {rule.suggestedCareAdjustment}
         </dd>
       </div>
@@ -126,7 +126,7 @@ export const StatusCatalogView: React.FC = () => {
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
             <div className="relative flex-1 sm:w-72">
               <Search
-                className="w-4 h-4 text-[#556258] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[#425048] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -135,7 +135,7 @@ export const StatusCatalogView: React.FC = () => {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter states, triggers, or adjustments..."
                 aria-label="Search status catalog"
-                className="mac-input w-full pl-9 pr-3 py-1.5 text-sm"
+                className="mac-input w-full pl-9 pr-3 py-2 type-label font-normal"
               />
             </div>
 
@@ -148,26 +148,26 @@ export const StatusCatalogView: React.FC = () => {
                 type="button"
                 onClick={() => setLayoutMode('list')}
                 aria-pressed={layoutMode === 'list'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] type-label whitespace-nowrap cursor-pointer transition-colors ${
                   layoutMode === 'list'
-                    ? 'bg-white text-[#1B261E] shadow-[0_1px_2px_rgba(27,38,30,0.09)] border border-[#D8DBD0]'
-                    : 'text-[#556258] hover:text-[#1B261E] border border-transparent'
+                    ? 'bg-white text-[#141E18] shadow-[0_1px_2px_rgba(27,38,30,0.09)] border border-[#D8DBD0]'
+                    : 'text-[#425048] hover:text-[#141E18] border border-transparent'
                 }`}
               >
-                <List className="w-3.5 h-3.5" aria-hidden="true" />
+                <List className="w-4 h-4" aria-hidden="true" />
                 <span>List</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode('grid')}
                 aria-pressed={layoutMode === 'grid'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] type-label whitespace-nowrap cursor-pointer transition-colors ${
                   layoutMode === 'grid'
-                    ? 'bg-white text-[#1B261E] shadow-[0_1px_2px_rgba(27,38,30,0.09)] border border-[#D8DBD0]'
-                    : 'text-[#556258] hover:text-[#1B261E] border border-transparent'
+                    ? 'bg-white text-[#141E18] shadow-[0_1px_2px_rgba(27,38,30,0.09)] border border-[#D8DBD0]'
+                    : 'text-[#425048] hover:text-[#141E18] border border-transparent'
                 }`}
               >
-                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                <LayoutGrid className="w-4 h-4" aria-hidden="true" />
                 <span>Grid</span>
               </button>
             </div>
@@ -178,10 +178,10 @@ export const StatusCatalogView: React.FC = () => {
       {/* Grouped Results */}
       {groupedRules.length === 0 ? (
         <section className="mac-panel p-10 text-center">
-          <p className="text-sm font-medium text-[#1B261E]">
+          <p className="type-card-title text-[#141E18]">
             No states match your filter.
           </p>
-          <p className="mt-1 text-xs text-[#556258]">
+          <p className="mt-1 type-body text-[#425048]">
             Try clearing the search query or switching back to All levels.
           </p>
         </section>
@@ -195,15 +195,16 @@ export const StatusCatalogView: React.FC = () => {
                   <UrgencyTag level={level} compact />
                   <h2
                     id={`group-heading-${level}`}
-                    className="font-serif text-xl font-medium text-[#1B261E]"
+                    className="type-section-title text-[#141E18]"
                   >
                     {level} states
                   </h2>
-                  <span className="font-mono text-xs text-[#556258] tabular-nums">
-                    {rules.length} {rules.length === 1 ? 'rule' : 'rules'}
+                  <span className="type-meta text-[#425048]">
+                    <span className="type-data text-[13px] font-semibold">{rules.length}</span>{' '}
+                    {rules.length === 1 ? 'rule' : 'rules'}
                   </span>
                 </div>
-                <p className="text-xs text-[#556258]">{GROUP_DESCRIPTIONS[level]}</p>
+                <p className="type-meta text-[#425048]">{GROUP_DESCRIPTIONS[level]}</p>
               </div>
 
               {layoutMode === 'list' ? (
@@ -216,17 +217,17 @@ export const StatusCatalogView: React.FC = () => {
                     >
                       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                         {/* Left Header Column: Order, Title, ID, Mood */}
-                        <div className="md:w-56 xl:w-60 shrink-0">
+                        <div className="md:w-56 xl:w-64 shrink-0">
                           <div className="flex items-baseline gap-2.5">
-                            <span className="font-mono text-xs font-medium text-[#556258] tabular-nums">
+                            <span className="type-data text-[13px] font-semibold text-[#425048]">
                               #{String(rule.order).padStart(2, '0')}
                             </span>
-                            <h3 className="font-serif text-lg font-medium text-[#1B261E] leading-snug">
+                            <h3 className="type-card-title text-[#141E18]">
                               {rule.status}
                             </h3>
                           </div>
-                          <p className="mt-1 text-xs text-[#556258]">
-                            <span className="font-mono">{rule.id}</span>
+                          <p className="mt-1 type-meta text-[#425048]">
+                            <span className="type-data text-[13px]">{rule.id}</span>
                             <span className="mx-1.5" aria-hidden="true">
                               ·
                             </span>
@@ -234,7 +235,7 @@ export const StatusCatalogView: React.FC = () => {
                               {rule.reachable ? 'Reachable via rules' : 'Reference entry'}
                             </span>
                           </p>
-                          <p className="mt-1 text-xs text-[#4B5950] leading-relaxed">
+                          <p className="mt-1 type-meta text-[#425048]">
                             {rule.expressionCue}
                           </p>
                         </div>
@@ -250,9 +251,9 @@ export const StatusCatalogView: React.FC = () => {
                             type="button"
                             onClick={() => loadRuleFixtureInSimulator(rule.id)}
                             title={`Load representative ${rule.status} fixture on ${activePlant.name}`}
-                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
+                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
                           >
-                            <Play className="w-3 h-3 text-[#224434]" aria-hidden="true" />
+                            <Play className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
                             <span>Load case</span>
                           </button>
                         </div>
@@ -272,15 +273,15 @@ export const StatusCatalogView: React.FC = () => {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-baseline gap-2">
-                              <span className="font-mono text-xs font-medium text-[#556258] tabular-nums">
+                              <span className="type-data text-[13px] font-semibold text-[#425048]">
                                 #{String(rule.order).padStart(2, '0')}
                               </span>
-                              <h3 className="font-serif text-xl font-medium text-[#1B261E] leading-snug">
+                              <h3 className="type-card-title text-[#141E18]">
                                 {rule.status}
                               </h3>
                             </div>
-                            <p className="mt-0.5 text-xs text-[#556258]">
-                              <span className="font-mono">{rule.id}</span>
+                            <p className="mt-0.5 type-meta text-[#425048]">
+                              <span className="type-data text-[13px]">{rule.id}</span>
                               <span className="mx-1.5" aria-hidden="true">
                                 ·
                               </span>
@@ -294,9 +295,9 @@ export const StatusCatalogView: React.FC = () => {
                             type="button"
                             onClick={() => loadRuleFixtureInSimulator(rule.id)}
                             title={`Load representative ${rule.status} fixture on ${activePlant.name}`}
-                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Play className="w-3 h-3 text-[#224434]" aria-hidden="true" />
+                            <Play className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
                             <span>Load case</span>
                           </button>
                         </div>
@@ -304,7 +305,7 @@ export const StatusCatalogView: React.FC = () => {
                         {renderMetadataBlocks(rule, true)}
                       </div>
 
-                      <p className="pt-3 border-t border-[#ECECE5] text-xs text-[#4B5950]">
+                      <p className="pt-3 border-t border-[#ECECE5] type-meta text-[#425048]">
                         Specimen cue: {rule.expressionCue}
                       </p>
                     </article>

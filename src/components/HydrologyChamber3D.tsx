@@ -2452,8 +2452,8 @@ const SubstratePorosityScene: React.FC<{
         {showCallouts && (
           <>
             <Html position={[model.outerTopR + 0.12, model.soilTopY - 0.14, 0.15]} center={false}>
-              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#BFD3BA] text-xs font-mono font-semibold text-[#1E4332] whitespace-nowrap shadow-xs">
-                Air pores ~{model.modeledAirPoreSharePct}%
+              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#BFD3BA] type-meta font-semibold text-[#1E4332] whitespace-nowrap shadow-xs">
+                Air pores <span className="type-data text-[13px]">~{model.modeledAirPoreSharePct}%</span>
               </div>
             </Html>
             <Html
@@ -2464,10 +2464,19 @@ const SubstratePorosityScene: React.FC<{
               ]}
               center={false}
             >
-              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] text-xs font-mono font-semibold text-[#162019] whitespace-nowrap shadow-xs">
-                {model.rootDepthReading.depthCm !== null
-                  ? `Root depth: ${model.rootDepthReading.depthCm} cm (${model.rootDepthReading.provenance})`
-                  : 'Root depth: RT-02 pending'}
+              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] type-meta font-semibold text-[#141E18] whitespace-nowrap shadow-xs">
+                {model.rootDepthReading.depthCm !== null ? (
+                  <>
+                    Root depth:{' '}
+                    <span className="type-data text-[13px]">
+                      {model.rootDepthReading.depthCm} cm ({model.rootDepthReading.provenance})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Root depth: <span className="type-data text-[13px]">RT-02</span> pending
+                  </>
+                )}
               </div>
             </Html>
             <Html
@@ -2478,8 +2487,12 @@ const SubstratePorosityScene: React.FC<{
               ]}
               center={false}
             >
-              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] text-xs font-mono font-semibold text-[#1E6C8E] whitespace-nowrap shadow-xs">
-                Perched fringe ({model.hypoxicBranchCount}/{model.totalBranchCount} tips submerged)
+              <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] type-meta font-semibold text-[#1E6C8E] whitespace-nowrap shadow-xs">
+                Perched fringe (
+                <span className="type-data text-[13px]">
+                  {model.hypoxicBranchCount}/{model.totalBranchCount}
+                </span>{' '}
+                tips submerged)
               </div>
             </Html>
             {sensorArrayState && showSensors && (
@@ -2487,7 +2500,7 @@ const SubstratePorosityScene: React.FC<{
                 position={[0.14, 0.02, model.outerBottomR + 0.12]}
                 center={false}
               >
-                <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] text-xs font-mono font-semibold text-[#334138] whitespace-nowrap shadow-xs">
+                <div className="pointer-events-none px-2 py-1 rounded bg-[#FCFBF8] border border-[#C4C8BA] type-meta font-semibold text-[#29362E] whitespace-nowrap shadow-xs">
                   {sensorArrayState.drainageState.label}
                 </div>
               </Html>
@@ -2966,17 +2979,17 @@ export const HydrologyChamber3D = forwardRef<
   if (webglUnavailable) {
     return (
       <div className="rounded-[12px] border border-[#D8DAD0] bg-[#E8EDE4] p-6 text-center space-y-3">
-        <p className="text-sm font-semibold text-[#162019]">
+        <p className="type-card-title text-[#141E18]">
           3D WebGL context unavailable on this display
         </p>
-        <p className="text-xs text-[#4B5950]">
+        <p className="type-body text-[#425048]">
           Switch to the synchronized 2D schematic to inspect the perched water table and root layers.
         </p>
         {onSwitchTo2D && (
           <button
             type="button"
             onClick={onSwitchTo2D}
-            className="mac-button-primary px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+            className="mac-button-primary px-3.5 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
           >
             Open 2D Hydrology Schematic
           </button>
@@ -2988,19 +3001,27 @@ export const HydrologyChamber3D = forwardRef<
   return (
     <div className="relative rounded-[12px] border border-[#D8DAD0] bg-[#E8EDE4] overflow-hidden">
       {/* Minimal Top-Left Legend Strip (Solid surface, zero backdrop-blur over WebGL) */}
-      <div className="absolute top-3 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-[#FCFBF8] border border-[#D8DAD0] text-xs font-medium text-[#334138]">
+      <div className="absolute top-3 left-3 z-10 pointer-events-none flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-[#FCFBF8] border border-[#D8DAD0] type-meta text-[#29362E]">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-xs bg-[#8CC8A7]" aria-hidden="true" />
-          <span>Air pores (~{model.modeledAirPoreSharePct}%)</span>
+          <span>
+            Air pores <span className="type-data text-[13px]">~{model.modeledAirPoreSharePct}%</span>
+          </span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-xs bg-[#2E86AB]" aria-hidden="true" />
-          <span>Water pores (~{model.modeledWaterPoreSharePct}%)</span>
+          <span>
+            Water pores <span className="type-data text-[13px]">~{model.modeledWaterPoreSharePct}%</span>
+          </span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-xs bg-[#B64A2D]" aria-hidden="true" />
           <span>
-            Hypoxic tips ({model.hypoxicBranchCount}/{model.totalBranchCount})
+            Hypoxic tips (
+            <span className="type-data text-[13px]">
+              {model.hypoxicBranchCount}/{model.totalBranchCount}
+            </span>
+            )
           </span>
         </span>
         {showFlow && (
@@ -3010,7 +3031,7 @@ export const HydrologyChamber3D = forwardRef<
           </span>
         )}
         {nutrientEvaluation && (
-          <span className="inline-flex items-center gap-1.5 font-mono text-[#162019]">
+          <span className="inline-flex items-center gap-1.5 text-[#141E18]">
             <span
               className="w-2.5 h-2.5 rounded-xs"
               style={{
@@ -3026,18 +3047,24 @@ export const HydrologyChamber3D = forwardRef<
               aria-hidden="true"
             />
             <span>
-              Tip uptake {nutrientEvaluation.uptakeEfficiencyPct}% ({nutrientEvaluation.summaryCode})
+              Tip uptake{' '}
+              <span className="type-data text-[13px]">
+                {nutrientEvaluation.uptakeEfficiencyPct}% ({nutrientEvaluation.summaryCode})
+              </span>
             </span>
           </span>
         )}
         {sensorArrayState && (
-          <span className="font-mono text-[#1E4332] font-semibold">
-            · {sensorArrayState.hydraulicPreset.shortLabel} (K_sat{' '}
-            {sensorArrayState.hydraulicPreset.kSatCmH} cm/h)
+          <span className="text-[#1E4332] font-semibold">
+            · {sensorArrayState.hydraulicPreset.shortLabel} (
+            <span className="type-data text-[13px]">
+              K_sat {sensorArrayState.hydraulicPreset.kSatCmH} cm/h
+            </span>
+            )
           </span>
         )}
         {telemetryLabel && (
-          <span className="font-mono text-[#4B5950]">
+          <span className="type-data text-[13px] text-[#425048]">
             · {telemetryLabel}
           </span>
         )}
@@ -3124,8 +3151,8 @@ export const HydrologyChamber3D = forwardRef<
         </Canvas>
 
         {/* Discreet Bottom-Right Orbit/Zoom Telemetry & Quick Step Bar (Zero center occlusion) */}
-        <div className="absolute bottom-2.5 right-3 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FCFBF8] border border-[#D8DAD0] text-xs text-[#334138]">
-          <span className="hidden sm:inline text-[#4B5950]">
+        <div className="absolute bottom-2.5 right-3 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FCFBF8] border border-[#D8DAD0] type-meta text-[#29362E]">
+          <span className="hidden sm:inline text-[#425048]">
             Drag orbit · Scroll zoom · Right-drag pan
           </span>
           <span aria-hidden="true" className="hidden sm:inline text-[#C4C8BA]">
@@ -3133,7 +3160,7 @@ export const HydrologyChamber3D = forwardRef<
           </span>
           <span
             ref={orbitReadoutRef}
-            className="font-mono font-semibold text-[#162019] tabular-nums whitespace-nowrap"
+            className="type-data text-[13px] font-semibold text-[#141E18] whitespace-nowrap"
           >
             Az 41° · El 16° · 1.0×
           </span>
@@ -3145,7 +3172,7 @@ export const HydrologyChamber3D = forwardRef<
             onClick={() => triggerCameraStep('orbitLeft')}
             aria-label="Orbit camera left 45 degrees"
             title="Orbit left 45°"
-            className="p-1 rounded hover:bg-[#E3ECE0] text-[#162019] cursor-pointer transition-colors"
+            className="p-1 rounded hover:bg-[#E3ECE0] text-[#141E18] cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -3154,7 +3181,7 @@ export const HydrologyChamber3D = forwardRef<
             onClick={() => triggerCameraStep('orbitRight')}
             aria-label="Orbit camera right 45 degrees"
             title="Orbit right 45°"
-            className="p-1 rounded hover:bg-[#E3ECE0] text-[#162019] cursor-pointer transition-colors"
+            className="p-1 rounded hover:bg-[#E3ECE0] text-[#141E18] cursor-pointer transition-colors"
           >
             <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -3163,7 +3190,7 @@ export const HydrologyChamber3D = forwardRef<
             onClick={() => triggerCameraStep('zoomIn')}
             aria-label="Zoom in toward root zone"
             title="Zoom in"
-            className="p-1 rounded hover:bg-[#E3ECE0] text-[#162019] cursor-pointer transition-colors"
+            className="p-1 rounded hover:bg-[#E3ECE0] text-[#141E18] cursor-pointer transition-colors"
           >
             <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -3172,7 +3199,7 @@ export const HydrologyChamber3D = forwardRef<
             onClick={() => triggerCameraStep('zoomOut')}
             aria-label="Zoom out from chamber"
             title="Zoom out"
-            className="p-1 rounded hover:bg-[#E3ECE0] text-[#162019] cursor-pointer transition-colors"
+            className="p-1 rounded hover:bg-[#E3ECE0] text-[#141E18] cursor-pointer transition-colors"
           >
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -3181,14 +3208,14 @@ export const HydrologyChamber3D = forwardRef<
 
       {/* Modeled Porosity Partition Bar (Explicitly labeled as inferred from substrate + telemetry) */}
       <div className="px-4 py-2.5 bg-[#F4F3EE] border-t border-[#D8DAD0] space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-[#162019]">
+        <div className="flex flex-wrap items-center justify-between gap-2 type-meta">
+          <span className="font-semibold text-[#141E18]">
             3D Substrate Phase Partition{' '}
-            <span className="font-mono text-[#4B5950] font-normal">
-              (inferred · {model.moistureReading.label})
+            <span className="font-normal text-[#425048]">
+              (inferred · <span className="type-data text-[13px]">{model.moistureReading.label}</span>)
             </span>
           </span>
-          <span className="font-mono text-[#334138] tabular-nums">
+          <span className="type-data text-[13px] text-[#29362E]">
             Air {model.modeledAirPoreSharePct}% · Water {model.modeledWaterPoreSharePct}% · Solid{' '}
             {model.solidMatrixSharePct}%
           </span>
@@ -3207,12 +3234,12 @@ export const HydrologyChamber3D = forwardRef<
             className="bg-[#7A634C]"
           />
         </div>
-        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#334138]">
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 type-meta text-[#29362E]">
           <span>
-            <strong className="text-[#162019]">Root archetype:</strong>{' '}
+            <strong className="text-[#141E18]">Root archetype:</strong>{' '}
             {model.rootArchitecture.archetype.label}
           </span>
-          <span className="font-mono text-[#1E4332] tabular-nums">
+          <span className="type-data text-[13px] text-[#1E4332]">
             {model.rootDepthReading.label} · {model.rootArchitecture.segments.length} segs /{' '}
             {model.rootArchitecture.apicalTips.length} tips
           </span>
@@ -3225,14 +3252,14 @@ export const HydrologyChamber3D = forwardRef<
           <button
             type="button"
             onClick={() => setDockCollapsed((c) => !c)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#162019] hover:text-[#1E4332] cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 type-label text-[#141E18] hover:text-[#1E4332] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Layers className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
             <span>3D Porosity &amp; Root Controls</span>
             {dockCollapsed ? (
-              <ChevronUp className="w-3.5 h-3.5 text-[#4B5950]" aria-hidden="true" />
+              <ChevronUp className="w-3.5 h-3.5 text-[#425048]" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[#4B5950]" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#425048]" aria-hidden="true" />
             )}
           </button>
 
@@ -3241,10 +3268,10 @@ export const HydrologyChamber3D = forwardRef<
               type="button"
               onClick={() => setSoilXRay((v) => !v)}
               aria-pressed={soilXRay}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 soilXRay
                   ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                  : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
               }`}
             >
               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3254,10 +3281,10 @@ export const HydrologyChamber3D = forwardRef<
               type="button"
               onClick={() => setShowPores((v) => !v)}
               aria-pressed={showPores}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 showPores
                   ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                  : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3267,10 +3294,10 @@ export const HydrologyChamber3D = forwardRef<
               type="button"
               onClick={() => setShowDiffusion((v) => !v)}
               aria-pressed={showDiffusion}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 showDiffusion
                   ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                  : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
               }`}
             >
               <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3280,10 +3307,10 @@ export const HydrologyChamber3D = forwardRef<
               type="button"
               onClick={() => setShowFlow((v) => !v)}
               aria-pressed={showFlow}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 showFlow
                   ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                  : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
               }`}
             >
               <Waves className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3294,10 +3321,10 @@ export const HydrologyChamber3D = forwardRef<
                 type="button"
                 onClick={() => setShowSensors((v) => !v)}
                 aria-pressed={showSensors}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                   showSensors
                     ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                    : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                    : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3308,10 +3335,10 @@ export const HydrologyChamber3D = forwardRef<
               type="button"
               onClick={() => setShowCallouts((v) => !v)}
               aria-pressed={showCallouts}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 showCallouts
                   ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                  : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
               }`}
             >
               <Tag className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3321,7 +3348,7 @@ export const HydrologyChamber3D = forwardRef<
               <button
                 type="button"
                 onClick={onRequestSnapshot}
-                className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Camera className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                 <span>HD Snapshot</span>
@@ -3331,7 +3358,7 @@ export const HydrologyChamber3D = forwardRef<
               <button
                 type="button"
                 onClick={onSwitchTo2D}
-                className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="mac-button-secondary px-2.5 py-1.5 rounded-md type-label cursor-pointer whitespace-nowrap shrink-0"
               >
                 2D Schematic
               </button>
@@ -3356,10 +3383,10 @@ export const HydrologyChamber3D = forwardRef<
                   key={preset.id}
                   type="button"
                   onClick={() => applyCameraPreset(preset.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                     activePreset === preset.id
                       ? 'bg-[#1E4332] border-[#142C21] text-white'
-                      : 'bg-white border-[#C4C8BA] text-[#162019] hover:bg-[#F4F3EE]'
+                      : 'bg-white border-[#C4C8BA] text-[#141E18] hover:bg-[#F4F3EE]'
                   }`}
                 >
                   {preset.id === 'deepTip' && (
@@ -3375,14 +3402,14 @@ export const HydrologyChamber3D = forwardRef<
                   applyCameraPreset('cutaway');
                 }}
                 aria-label="Reset 3D view"
-                className="mac-button-secondary inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md type-label cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span>Reset</span>
               </button>
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#334138] whitespace-nowrap">
+            <label className="inline-flex items-center gap-2 type-label text-[#29362E] whitespace-nowrap">
               <span>Explode layers</span>
               <input
                 type="range"
@@ -3393,7 +3420,7 @@ export const HydrologyChamber3D = forwardRef<
                 onChange={(e) => setExplodeAmount(Number(e.target.value))}
                 className="w-24 accent-[#1E4332] cursor-pointer"
               />
-              <span className="font-mono tabular-nums text-[#4B5950] w-8 text-right">
+              <span className="type-data text-[13px] text-[#425048] w-10 text-right">
                 {Math.round(explodeAmount * 100)}%
               </span>
             </label>

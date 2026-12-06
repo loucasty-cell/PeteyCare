@@ -204,11 +204,11 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
             type="button"
             onClick={onToggleDrawMode}
             aria-pressed={drawMode}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap ${
               drawMode ? 'mac-button-primary' : 'mac-button-secondary'
             }`}
           >
-            <SquareDashedMousePointer className="w-3.5 h-3.5" aria-hidden="true" />
+            <SquareDashedMousePointer className="w-4 h-4" aria-hidden="true" />
             <span>{drawMode ? 'Drawing ROI (B)' : 'Draw ROI (B)'}</span>
           </button>
 
@@ -216,7 +216,7 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
             aria-label="Bounding box category"
             value={activeBoxLabel}
             onChange={(e) => onActiveBoxLabelChange(e.target.value as BBoxLabel)}
-            className="mac-input px-2.5 py-1.5 text-xs font-medium"
+            className="mac-input px-2.5 py-1.5 type-label font-medium"
           >
             {BBOX_LABELS.map((b) => (
               <option key={b.label} value={b.label}>
@@ -237,9 +237,9 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap"
           >
-            <ImagePlus className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+            <ImagePlus className="w-4 h-4 text-[#224434]" aria-hidden="true" />
             <span>{isSafeImageUrl ? 'Replace photo' : 'Attach photo'}</span>
           </button>
 
@@ -249,23 +249,23 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
               onClick={() => onAttachImage(undefined, undefined)}
               aria-label="Detach photo"
               title="Detach uploaded photo"
-              className="mac-button-secondary p-1.5 rounded-lg text-[#556258] hover:text-[#8A2B24] cursor-pointer"
+              className="mac-button-secondary p-2 rounded-lg text-[#556258] hover:text-[#8A2B24] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setShowBoxes((v) => !v)}
-            className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap"
           >
             {showBoxes ? (
-              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              <Eye className="w-4 h-4" aria-hidden="true" />
             ) : (
-              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+              <EyeOff className="w-4 h-4" aria-hidden="true" />
             )}
-            <span>{task.boxes.length}</span>
+            <span className="type-data">{task.boxes.length}</span>
           </button>
         </div>
       </div>
@@ -350,7 +350,7 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
               >
                 <span
                   style={{ backgroundColor: meta.badgeBg, color: meta.badgeText }}
-                  className="absolute -top-6 left-0 px-1.5 py-0.5 text-xs font-semibold rounded-[3px] whitespace-nowrap leading-none"
+                  className="absolute -top-6 left-0 px-1.5 py-0.5 text-[12px] font-sans font-semibold rounded-[3px] whitespace-nowrap leading-none"
                 >
                   {box.label}
                 </span>
@@ -372,12 +372,12 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
 
         {/* Subtle Viewport Caption */}
         <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-          <span className="px-2 py-0.5 rounded bg-[#FCFBF8]/95 border border-[#DBDCD3] font-mono text-xs text-[#162019] truncate">
+          <span className="px-2.5 py-1 rounded bg-[#FCFBF8]/95 border border-[#DBDCD3] type-meta text-[#162019] truncate">
             {isSafeImageUrl ? task.imageFileName || 'Uploaded photo' : 'Botanical preview'} ·{' '}
-            {task.sampleId}
+            <span className="type-data text-[13px]">{task.sampleId}</span>
           </span>
           {drawMode && (
-            <span className="px-2 py-0.5 rounded bg-[#1E4332] text-white text-xs font-semibold shrink-0">
+            <span className="px-2.5 py-1 rounded bg-[#1E4332] text-white type-meta font-semibold shrink-0">
               Drag to draw {activeBoxLabel}
             </span>
           )}
@@ -391,13 +391,13 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
             <div
               key={box.id}
               onClick={() => setSelectedBoxId(box.id)}
-              className={`px-3 py-2 flex items-center justify-between gap-3 text-xs cursor-pointer ${
+              className={`px-3 py-2 flex items-center justify-between gap-3 cursor-pointer ${
                 selectedBoxId === box.id ? 'bg-[#E3ECE0]' : ''
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[#162019]">{box.label}</span>
-                <span className="font-mono text-xs text-[#4B5950] tabular-nums truncate">
+                <span className="type-label text-[#162019]">{box.label}</span>
+                <span className="type-data text-[13px] text-[#4B5950] truncate">
                   x:{box.x.toFixed(2)} y:{box.y.toFixed(2)} w:{box.width.toFixed(2)} h:
                   {box.height.toFixed(2)}
                 </span>
@@ -410,9 +410,9 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
                   if (selectedBoxId === box.id) setSelectedBoxId(null);
                 }}
                 aria-label={`Delete ${box.label} box`}
-                className="p-1 rounded hover:bg-[#F7DFDA] text-[#556258] hover:text-[#8A2B24] cursor-pointer"
+                className="p-1.5 rounded hover:bg-[#F7DFDA] text-[#556258] hover:text-[#8A2B24] cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))}

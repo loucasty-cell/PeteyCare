@@ -562,13 +562,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
       {dbWarning && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-[10px] bg-[#F5E9CE] border border-[#E2CCA0] text-xs text-[#6B4A14] flex items-center justify-between gap-3"
+          className="px-4 py-3 rounded-[10px] bg-[#F5E9CE] border border-[#E2CCA0] type-meta font-medium text-[#6B4A14] flex items-center justify-between gap-3"
         >
           <span>{dbWarning}</span>
           <button
             type="button"
             onClick={() => setDbWarning(null)}
-            className="underline font-semibold cursor-pointer"
+            className="type-label text-[#6B4A14] underline whitespace-nowrap cursor-pointer"
           >
             Dismiss
           </button>
@@ -613,38 +613,39 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
           <section className="mac-panel p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#DBDCD3]">
               <div>
-                <p className="text-xs font-semibold text-[#556258]">
+                <p className="type-meta font-semibold text-[#425048]">
                   Dataset ingestion, grouped splits &amp; PeteyPlant Gold release gate
                 </p>
-                <h2 className="mt-0.5 font-serif text-2xl font-medium text-[#1B261E]">
+                <h2 className="mt-1 type-section-title text-[#141E18]">
                   PeteyCare training dataset pipeline
                 </h2>
-                <p className="text-xs text-[#556258] mt-1">
+                <p className="type-body text-[#425048] mt-1">
                   Virtualizes thousands of tasks smoothly while hard-blocking synthetic fixtures from downstream PeteyPlant Gold manifests.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[#556258] tabular-nums">
+              <span className="type-data text-[13px] text-[#425048]">
                 {tasks.length.toLocaleString()} total samples · {dbStatusText}
               </span>
             </div>
 
             {/* Live PeteyPlant Gold Manifest Gate Summary */}
             <div
-              className={`p-4 rounded-[10px] border text-xs flex flex-wrap items-center justify-between gap-3 ${
+              className={`p-4 rounded-[10px] border type-meta flex flex-wrap items-center justify-between gap-3 ${
                 manifestAudit.releaseBlocked
                   ? 'bg-[#F7DFDA] border-[#E5B9B0] text-[#8A2B24]'
                   : 'bg-[#E3ECE0] border-[#C6D7C2] text-[#173626]'
               }`}
             >
-              <div className="space-y-0.5 max-w-2xl">
-                <p className="font-semibold">
-                  PeteyPlant Gold Manifest Gate ({manifestAudit.taxonomyVersion}):{' '}
+              <div className="space-y-1 max-w-2xl">
+                <p className="type-label text-current">
+                  PeteyPlant Gold Manifest Gate (
+                  <span className="type-data text-[13px]">{manifestAudit.taxonomyVersion}</span>):{' '}
                   {manifestAudit.releaseBlocked
                     ? `BLOCKED (${manifestAudit.eligibleCount} eligible / ${manifestAudit.blockedCount} blocked)`
                     : `READY (${manifestAudit.eligibleCount} verified indoor rows)`}
                 </p>
                 {manifestAudit.blockers.length > 0 && (
-                  <p className="leading-relaxed">
+                  <p className="type-meta text-current">
                     Primary blocker: {manifestAudit.blockers[0]}
                   </p>
                 )}
@@ -662,7 +663,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     );
                   }
                 }}
-                className="mac-button-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40"
+                className="mac-button-primary px-3.5 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer disabled:opacity-40"
               >
                 Export Gold Manifest JSONL
               </button>
@@ -671,11 +672,11 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* 1. Ingestion & Stress Batch */}
               <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#1B261E]">
+                <div className="flex items-center gap-2 type-card-title text-[#141E18]">
                   <Upload className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                   <span>Import or benchmark dataset</span>
                 </div>
-                <p className="text-xs text-[#556258] leading-relaxed">
+                <p className="type-body text-[#425048]">
                   Import CSV, JSON, or JSONL labeling tables, or append a clearly labeled synthetic fixture batch to test big-data performance.
                 </p>
                 <input
@@ -689,21 +690,21 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                   <button
                     type="button"
                     onClick={() => fileUploadRef.current?.click()}
-                    className="mac-button-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-primary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Import CSV / JSON
                   </button>
                   <button
                     type="button"
                     onClick={() => handleLoadFixtureBatch(500)}
-                    className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     +500 fixtures
                   </button>
                   <button
                     type="button"
                     onClick={() => handleLoadFixtureBatch(2500)}
-                    className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     +2,500 fixtures
                   </button>
@@ -712,25 +713,25 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
 
               {/* 2. Stratified Anti-Leakage Split */}
               <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#1B261E]">
+                <div className="flex items-center gap-2 type-card-title text-[#141E18]">
                   <Shuffle className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                   <span>Stratified anti-leakage split</span>
                 </div>
-                <p className="text-xs text-[#556258] leading-relaxed">
+                <p className="type-body text-[#425048]">
                   Balances every species across Train / Val / Test while locking duplicate sample IDs into a single split to prevent data leakage.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => handleAutoStratifiedSplit(0.7, 0.15)}
-                    className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Split 70 / 15 / 15
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAutoStratifiedSplit(0.8, 0.1)}
-                    className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Split 80 / 10 / 10
                   </button>
@@ -741,9 +742,9 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         setTasks([]);
                         setPipelineMsg('Cleared local annotation dataset.');
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#F7DFDA] border border-[#E5B9B0] text-[#8A2B24] type-label inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" /> Clear
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Clear
                     </button>
                   )}
                 </div>
@@ -751,11 +752,11 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
 
               {/* 3. Standard ML Format Exporters */}
               <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#1B261E]">
+                <div className="flex items-center gap-2 type-card-title text-[#141E18]">
                   <Download className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                   <span>Export training package</span>
                 </div>
-                <p className="text-xs text-[#556258] leading-relaxed">
+                <p className="type-body text-[#425048]">
                   Download annotations, ROI bounding boxes, splits, and provenance in industry-standard ML formats.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -768,7 +769,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         'application/x-ndjson'
                       )
                     }
-                    className="mac-button-primary px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-primary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Hybrid JSONL
                   </button>
@@ -780,7 +781,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         buildLabelStudioExport(tasks)
                       )
                     }
-                    className="mac-button-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Label Studio JSON
                   </button>
@@ -789,7 +790,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     onClick={() =>
                       triggerJsonDownload('petey-coco.json', buildCocoExport(tasks))
                     }
-                    className="mac-button-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     COCO JSON
                   </button>
@@ -801,14 +802,14 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         buildYoloCsvExport(tasks)
                       )
                     }
-                    className="mac-button-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     YOLO CSV
                   </button>
                   <button
                     type="button"
                     onClick={exportModelRecordsJson}
-                    className="mac-button-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     Eval JSON
                   </button>
@@ -819,7 +820,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             {pipelineMsg && (
               <p
                 role="status"
-                className="px-4 py-2.5 rounded-[9px] bg-[#E3ECE0] border border-[#C6D7C2] text-xs font-medium text-[#1B261E]"
+                className="px-4 py-2.5 rounded-[9px] bg-[#E3ECE0] border border-[#C6D7C2] type-meta font-semibold text-[#141E18]"
               >
                 {pipelineMsg}
               </p>
@@ -829,17 +830,17 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
           {/* Baseline vs Fine-tuned measured evaluation comparison */}
           <section className="mac-panel p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DBDCD3]">
-              <h3 className="text-sm font-semibold text-[#1B261E] inline-flex items-center gap-2">
+              <h3 className="type-card-title text-[#141E18] inline-flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                 <span>Baseline vs. fine-tuned model comparison</span>
               </h3>
-              <span className="text-xs text-[#556258]">
+              <span className="type-meta text-[#425048]">
                 Metrics display only when backed by recorded measured evaluations
               </span>
             </div>
 
             {!hasComparableModelPair ? (
-              <p className="mt-3 text-xs text-[#556258] leading-relaxed">
+              <p className="mt-3 type-body text-[#425048]">
                 No comparable measured evaluation pair recorded yet. Log at least one{' '}
                 <strong>Measured evaluation</strong> for a <strong>Baseline</strong> model and one
                 for a <strong>Fine-tuned</strong> model (with sample size and split) below to
@@ -855,15 +856,15 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     key={item.id}
                     className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-1.5"
                   >
-                    <p className="text-xs font-semibold text-[#556258]">{label}</p>
-                    <p className="font-mono text-sm font-semibold text-[#1B261E]">
+                    <p className="type-meta font-semibold text-[#425048]">{label}</p>
+                    <p className="type-data font-semibold text-[#141E18]">
                       {item.modelVersion}
                       {item.checkpointVersion ? ` (${item.checkpointVersion})` : ''}
                     </p>
-                    <p className="font-serif text-2xl font-medium text-[#224434] tabular-nums">
+                    <p className="type-kpi text-[22px] text-[#1E4332]">
                       {item.metric}: {item.measuredResult}
                     </p>
-                    <p className="text-xs text-[#3F4E43] font-mono tabular-nums">
+                    <p className="type-data text-[13px] text-[#29362E]">
                       Dataset {item.datasetVersion} · Split {item.splitName} · n={item.sampleSize}
                     </p>
                   </div>
@@ -877,10 +878,10 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             <section className="mac-panel p-6 lg:col-span-7 space-y-5">
               <form onSubmit={handleSaveEval} className="space-y-4">
                 <div className="pb-3 border-b border-[#DBDCD3]">
-                  <h3 className="text-base font-semibold text-[#1B261E]">
+                  <h3 className="type-card-title text-[#141E18]">
                     Record ML training run or evaluation
                   </h3>
-                  <p className="text-xs text-[#556258] mt-0.5">
+                  <p className="type-meta text-[#425048] mt-1">
                     Distinguish manual notes, annotated Lens examples, and measured split evaluations.
                   </p>
                 </div>
@@ -913,7 +914,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                   <div>
                     <label
                       htmlFor="ml-model"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Model version
                     </label>
@@ -924,13 +925,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. mobilenetv3-plant-v1"
                       value={modelVersion}
                       onChange={(e) => setModelVersion(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm font-mono"
+                      className="mac-input w-full px-3 py-1.5 type-data font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-ckpt"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Checkpoint version
                     </label>
@@ -940,13 +941,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. epoch-18-ema"
                       value={checkpointVersion}
                       onChange={(e) => setCheckpointVersion(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm font-mono"
+                      className="mac-input w-full px-3 py-1.5 type-data font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-dataset"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Dataset version
                     </label>
@@ -957,13 +958,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. petey-indoor-v2.1"
                       value={datasetVersion}
                       onChange={(e) => setDatasetVersion(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm font-mono"
+                      className="mac-input w-full px-3 py-1.5 type-data font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-split"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Split & sample size
                     </label>
@@ -974,7 +975,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         placeholder="val / test"
                         value={splitName}
                         onChange={(e) => setSplitName(e.target.value)}
-                        className="mac-input w-full px-2.5 py-1.5 text-sm font-mono"
+                        className="mac-input w-full px-2.5 py-1.5 type-data font-normal"
                       />
                       <input
                         aria-label="Sample size"
@@ -983,14 +984,14 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                         placeholder="n samples"
                         value={sampleSize}
                         onChange={(e) => setSampleSize(e.target.value)}
-                        className="mac-input w-full px-2.5 py-1.5 text-sm font-mono tabular-nums"
+                        className="mac-input w-full px-2.5 py-1.5 type-data font-normal"
                       />
                     </div>
                   </div>
                   <div>
                     <label
                       htmlFor="ml-coverage"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Class coverage
                     </label>
@@ -1000,13 +1001,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. 8/8 canonical species"
                       value={classCoverage}
                       onChange={(e) => setClassCoverage(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm"
+                      className="mac-input w-full px-3 py-1.5 type-label font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-threshold"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Confidence threshold
                     </label>
@@ -1016,13 +1017,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. 70% confirmation gate"
                       value={decisionThreshold}
                       onChange={(e) => setDecisionThreshold(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm font-mono"
+                      className="mac-input w-full px-3 py-1.5 type-data font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-metric"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Metric
                     </label>
@@ -1031,13 +1032,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       maxLength={80}
                       value={metric}
                       onChange={(e) => setMetric(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm"
+                      className="mac-input w-full px-3 py-1.5 type-label font-normal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ml-result"
-                      className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                      className="block type-label text-[#141E18] mb-1"
                     >
                       Measured result (leave blank if unmeasured)
                     </label>
@@ -1047,7 +1048,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                       placeholder="e.g. 88.4%"
                       value={measuredResult}
                       onChange={(e) => setMeasuredResult(e.target.value)}
-                      className="mac-input w-full px-3 py-1.5 text-sm font-mono tabular-nums"
+                      className="mac-input w-full px-3 py-1.5 type-data font-normal"
                     />
                   </div>
                 </div>
@@ -1055,7 +1056,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                 <div>
                   <label
                     htmlFor="ml-failure"
-                    className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                    className="block type-label text-[#141E18] mb-1"
                   >
                     Failure example (optional)
                   </label>
@@ -1065,14 +1066,14 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     placeholder="e.g. Low-light Golden Pothos misclassified as Monstera"
                     value={failureExample}
                     onChange={(e) => setFailureExample(e.target.value)}
-                    className="mac-input w-full px-3 py-1.5 text-sm"
+                    className="mac-input w-full px-3 py-1.5 type-label font-normal"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="ml-notes"
-                    className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                    className="block type-label text-[#141E18] mb-1"
                   >
                     Evaluation notes
                   </label>
@@ -1083,20 +1084,20 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Summarize augmentation, class balance, or observed failure modes..."
-                    className="mac-input w-full px-3 py-2 text-sm"
+                    className="mac-input w-full px-3 py-2 type-label font-normal"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                    className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                     <span>Save ML record</span>
                   </button>
                   {evalSavedMsg && (
-                    <span role="status" className="text-xs font-medium text-[#224434]">
+                    <span role="status" className="type-meta font-semibold text-[#1E4332]">
                       {evalSavedMsg}
                     </span>
                   )}
@@ -1105,34 +1106,35 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
 
               {/* Recorded ML Evidence List */}
               <div className="pt-4 border-t border-[#DBDCD3]">
-                <p className="text-xs font-semibold text-[#556258] mb-2">
-                  Recorded evidence ({evaluations.length})
+                <p className="type-label text-[#141E18] mb-2">
+                  Recorded evidence (<span className="type-data">{evaluations.length}</span>)
                 </p>
                 {evaluations.length === 0 ? (
-                  <p className="text-xs text-[#556258] py-3">
+                  <p className="type-body text-[#425048] py-3">
                     No ML evaluations recorded yet. You can also link reviewed scans directly from Detection Lens.
                   </p>
                 ) : (
                   <div className="divide-y divide-[#ECECE5]">
                     {evaluations.map((ev) => (
-                      <article key={ev.id} className="py-3.5 space-y-1 text-xs">
+                      <article key={ev.id} className="py-3.5 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-semibold text-[#1B261E]">
-                            <span className="font-mono">{ev.modelVersion}</span>
+                          <p className="type-label text-[#141E18]">
+                            <span className="type-data text-[13px]">{ev.modelVersion}</span>
                             {ev.checkpointVersion && (
-                              <span className="font-mono text-[#556258]">
+                              <span className="type-data text-[13px] text-[#425048]">
                                 {' '}
                                 · {ev.checkpointVersion}
                               </span>
                             )}
                             {ev.measuredResult && (
-                              <span className="text-[#224434]">
+                              <span className="text-[#1E4332]">
                                 {' · '}
-                                {ev.metric}: <span className="font-mono">{ev.measuredResult}</span>
+                                {ev.metric}:{' '}
+                                <span className="type-data text-[13px]">{ev.measuredResult}</span>
                               </span>
                             )}
                           </p>
-                          <span className="font-mono text-xs text-[#4B5950]">
+                          <span className="type-meta font-semibold text-[#425048]">
                             {ev.kind === 'measured'
                               ? 'Measured evaluation'
                               : ev.kind === 'annotated'
@@ -1141,15 +1143,17 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                             {ev.modelRole !== 'other' ? ` · ${ev.modelRole}` : ''}
                           </span>
                         </div>
-                        <p className="text-[#556258] font-mono tabular-nums">
+                        <p className="type-data text-[13px] text-[#425048]">
                           Dataset {ev.datasetVersion} · Split {ev.splitName}
                           {ev.sampleSize ? ` · n=${ev.sampleSize}` : ''}
                           {ev.classCoverage ? ` · ${ev.classCoverage}` : ''}
                           {ev.decisionThreshold ? ` · Gate ${ev.decisionThreshold}` : ''}
                         </p>
-                        <p className="text-[#3F4E43] leading-relaxed">{ev.notes}</p>
+                        <p className="type-body text-[#29362E]">{ev.notes}</p>
                         {ev.failureExample && (
-                          <p className="text-[#8A2B24]">Failure case: {ev.failureExample}</p>
+                          <p className="type-meta font-semibold text-[#8F241E]">
+                            Failure case: {ev.failureExample}
+                          </p>
                         )}
                       </article>
                     ))}
@@ -1162,11 +1166,11 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             <section className="mac-panel p-6 lg:col-span-5 space-y-5">
               <form onSubmit={handleAddClean} className="space-y-3.5">
                 <div className="pb-3 border-b border-[#DBDCD3]">
-                  <h3 className="text-base font-semibold text-[#1B261E] inline-flex items-center gap-2">
+                  <h3 className="type-card-title text-[#141E18] inline-flex items-center gap-2">
                     <Database className="w-4 h-4 text-[#224434]" aria-hidden="true" />
                     <span>Data cleaning queue</span>
                   </h3>
-                  <p className="text-xs text-[#556258] mt-0.5">
+                  <p className="type-meta text-[#425048] mt-1">
                     Track duplicates, label mismatches, leakage risks, and cleaning dispositions.
                   </p>
                 </div>
@@ -1174,7 +1178,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                 <div>
                   <label
                     htmlFor="clean-sample"
-                    className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                    className="block type-label text-[#141E18] mb-1"
                   >
                     Sample ID
                   </label>
@@ -1185,14 +1189,14 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     placeholder="e.g. img-pothos-112"
                     value={cleanSample}
                     onChange={(e) => setCleanSample(e.target.value)}
-                    className="mac-input w-full px-3 py-1.5 text-sm font-mono"
+                    className="mac-input w-full px-3 py-1.5 type-data font-normal"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="clean-issue"
-                    className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                    className="block type-label text-[#141E18] mb-1"
                   >
                     Issue category
                   </label>
@@ -1200,7 +1204,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     id="clean-issue"
                     value={cleanIssue}
                     onChange={(e) => setCleanIssue(e.target.value as CleaningIssue)}
-                    className="mac-input w-full px-3 py-1.5 text-sm"
+                    className="mac-input w-full px-3 py-1.5 type-label font-normal"
                   >
                     <option value="Duplicate">Duplicate</option>
                     <option value="Label mismatch">Label mismatch</option>
@@ -1213,7 +1217,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                 <div>
                   <label
                     htmlFor="clean-note"
-                    className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                    className="block type-label text-[#141E18] mb-1"
                   >
                     Cleaning note (optional)
                   </label>
@@ -1223,20 +1227,20 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                     placeholder="Reason or corrective action"
                     value={cleanNote}
                     onChange={(e) => setCleanNote(e.target.value)}
-                    className="mac-input w-full px-3 py-1.5 text-sm"
+                    className="mac-input w-full px-3 py-1.5 type-label font-normal"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                    className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                     <span>Add sample</span>
                   </button>
                   {cleanSavedMsg && (
-                    <span role="status" className="text-xs font-medium text-[#224434]">
+                    <span role="status" className="type-meta font-semibold text-[#1E4332]">
                       {cleanSavedMsg}
                     </span>
                   )}
@@ -1244,28 +1248,28 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
               </form>
 
               <div className="pt-4 border-t border-[#DBDCD3]">
-                <p className="text-xs font-semibold text-[#556258] mb-2">
-                  Queue items ({cleaningRecords.length})
+                <p className="type-label text-[#141E18] mb-2">
+                  Queue items (<span className="type-data">{cleaningRecords.length}</span>)
                 </p>
                 {cleaningRecords.length === 0 ? (
-                  <p className="text-xs text-[#556258] py-3">
+                  <p className="type-body text-[#425048] py-3">
                     Cleaning queue is empty. Corrected Lens scans and Studio mismatches can be sent here in one click.
                   </p>
                 ) : (
                   <div className="divide-y divide-[#ECECE5]">
                     {cleaningRecords.map((rec) => (
-                      <div key={rec.id} className="py-3 space-y-2 text-xs">
+                      <div key={rec.id} className="py-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold text-[#1B261E] break-all">
+                          <span className="type-data text-[13px] font-semibold text-[#141E18] break-all">
                             {rec.sample}
                           </span>
-                          <span className="text-[#556258] shrink-0">{rec.issue}</span>
+                          <span className="type-meta text-[#425048] shrink-0">{rec.issue}</span>
                         </div>
-                        {rec.note && <p className="text-[#3F4E43]">{rec.note}</p>}
+                        {rec.note && <p className="type-body text-[#29362E]">{rec.note}</p>}
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor={`disp-${rec.id}`}
-                            className="text-xs font-semibold text-[#4B5950]"
+                            className="type-meta font-semibold text-[#425048]"
                           >
                             Disposition
                           </label>
@@ -1278,7 +1282,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                                 e.target.value as CleaningDisposition
                               )
                             }
-                            className="mac-input px-2.5 py-1 text-xs font-medium"
+                            className="mac-input px-2.5 py-1 type-label font-normal"
                           >
                             <option value="Pending">Pending</option>
                             <option value="Corrected">Corrected</option>
@@ -1301,13 +1305,13 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
         <section className="mac-panel overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-[#DBDCD3] bg-[#F4F3EE] flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-[#556258]">
+              <p className="type-meta font-semibold text-[#425048]">
                 Watering rules · Deterministic simulator comparison (separate from species ML)
               </p>
-              <h2 className="mt-0.5 font-serif text-2xl font-medium text-[#1B261E]">
+              <h2 className="mt-1 type-section-title text-[#141E18]">
                 Rule version comparison (Baseline vs. Candidate)
               </h2>
-              <p className="text-xs text-[#556258] mt-1">
+              <p className="type-body text-[#425048] mt-1">
                 Both versions run on the identical input snapshot below. Source: Local deterministic simulation.
               </p>
             </div>
@@ -1315,7 +1319,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             <div className="min-w-[260px]">
               <label
                 htmlFor="compare-snapshot-select"
-                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                className="block type-label text-[#141E18] mb-1"
               >
                 Input snapshot
               </label>
@@ -1323,7 +1327,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                 id="compare-snapshot-select"
                 value={selectedTrial ? selectedTrial.id : 'current'}
                 onChange={(e) => setCompareTargetTrialId(e.target.value)}
-                className="mac-input w-full px-3 py-2 text-sm"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 <option value="current">
                   Current active plant ({activePlant.name} —{' '}
@@ -1338,17 +1342,33 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             </div>
           </div>
 
-          <div className="px-6 py-3.5 border-b border-[#DBDCD3] bg-[#FCFBF8] text-xs text-[#3F4E43] flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
-            <span className="font-sans font-semibold text-[#1B261E]">{comparedLabel}</span>
+          <div className="px-6 py-3.5 border-b border-[#DBDCD3] bg-[#FCFBF8] type-meta text-[#29362E] flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="type-label text-[#141E18]">{comparedLabel}</span>
             <span>
-              Species: {comparedSpecies.commonName} ({comparedSpecies.id})
+              Species: {comparedSpecies.commonName} (
+              <span className="type-data text-[13px]">{comparedSpecies.id}</span>)
             </span>
             <span>
-              Moisture: {comparedInput.moisture === '' ? 'Unknown' : `${comparedInput.moisture}%`}
+              Moisture:{' '}
+              <span className="type-data text-[13px]">
+                {comparedInput.moisture === '' ? 'Unknown' : `${comparedInput.moisture}%`}
+              </span>
             </span>
-            <span>Mix: {comparedInput.mix || 'Unknown'}</span>
-            <span>Pot: {comparedInput.pot === '' ? 'Unknown' : `${comparedInput.pot} L`}</span>
-            <span>Age: {comparedInput.age === '' ? 'Unknown' : `${comparedInput.age} h`}</span>
+            <span>
+              Mix: <span className="type-data text-[13px]">{comparedInput.mix || 'Unknown'}</span>
+            </span>
+            <span>
+              Pot:{' '}
+              <span className="type-data text-[13px]">
+                {comparedInput.pot === '' ? 'Unknown' : `${comparedInput.pot} L`}
+              </span>
+            </span>
+            <span>
+              Age:{' '}
+              <span className="type-data text-[13px]">
+                {comparedInput.age === '' ? 'Unknown' : `${comparedInput.age} h`}
+              </span>
+            </span>
             <span>Soil feel: {comparedInput.soil || 'Unknown'}</span>
             <span>Symptom: {comparedInput.symptom || 'Unknown'}</span>
           </div>
@@ -1356,7 +1376,7 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#DBDCD3] text-xs font-semibold text-[#556258] bg-[#FCFBF8]">
+                <tr className="border-b border-[#DBDCD3] type-meta font-semibold text-[#425048] bg-[#FCFBF8]">
                   <th className="py-3 pl-6 pr-3">Rule version</th>
                   <th className="py-3 px-3">Dry threshold</th>
                   <th className="py-3 px-3">Status & urgency</th>
@@ -1365,32 +1385,32 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
                   <th className="py-3 pl-3 pr-6">Reasoning trace</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#ECECE5] text-sm">
+              <tbody className="divide-y divide-[#ECECE5]">
                 {[comparison.baseline, comparison.candidate].map((res) => (
                   <tr key={res.ruleVersion} className="align-top">
                     <td className="py-4 pl-6 pr-3 whitespace-nowrap">
-                      <p className="font-semibold text-[#1B261E]">{res.ruleVersion}</p>
-                      <p className="font-mono text-xs text-[#4B5950] mt-0.5">
+                      <p className="type-label text-[#141E18]">{res.ruleVersion}</p>
+                      <p className="type-data text-[13px] text-[#425048] mt-0.5">
                         {res.ruleVersion === 'Baseline' ? 'v1 · 55 mL/L' : 'v2 · 65 mL/L + mix'}
                       </p>
                     </td>
-                    <td className="py-4 px-3 font-mono text-sm font-semibold text-[#1B261E] tabular-nums whitespace-nowrap">
+                    <td className="py-4 px-3 type-data font-semibold text-[#141E18] whitespace-nowrap">
                       {res.threshold}%
                     </td>
                     <td className="py-4 px-3">
-                      <p className="font-semibold text-[#1B261E]">{res.status}</p>
+                      <p className="type-label text-[#141E18]">{res.status}</p>
                       <div className="mt-1">
                         <UrgencyTag level={res.level} compact />
                       </div>
                     </td>
                     <td className="py-4 px-3 max-w-xs">
-                      <p className="text-xs font-semibold text-[#1B261E]">{res.action}</p>
-                      <p className="text-xs text-[#556258] mt-0.5">{res.timingLabel}</p>
+                      <p className="type-label text-[#141E18]">{res.action}</p>
+                      <p className="type-meta text-[#425048] mt-0.5">{res.timingLabel}</p>
                     </td>
-                    <td className="py-4 px-3 font-mono text-sm font-semibold text-[#224434] tabular-nums whitespace-nowrap">
+                    <td className="py-4 px-3 type-data font-semibold text-[#1E4332] whitespace-nowrap">
                       {res.ml === null ? 'Hold watering' : `${res.ml} mL`}
                     </td>
-                    <td className="py-4 pl-3 pr-6 text-xs text-[#3F4E43] max-w-xs">
+                    <td className="py-4 pl-3 pr-6 type-meta text-[#29362E] max-w-xs">
                       {res.trace.join(' -> ')}
                     </td>
                   </tr>
@@ -1399,8 +1419,8 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
             </table>
           </div>
 
-          <div className="px-6 py-4 bg-[#F4F3EE] border-t border-[#DBDCD3] text-xs">
-            <div className="flex items-center gap-2 font-semibold text-[#1B261E]">
+          <div className="px-6 py-4 bg-[#F4F3EE] border-t border-[#DBDCD3]">
+            <div className="flex items-center gap-2 type-label text-[#141E18]">
               <GitCompareArrows className="w-4 h-4 text-[#224434]" aria-hidden="true" />
               <span>
                 {comparison.hasDifferences
@@ -1409,16 +1429,16 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
               </span>
             </div>
             {comparison.hasDifferences ? (
-              <ul className="mt-2 space-y-1 text-[#3F4E43] list-disc pl-5 leading-relaxed">
+              <ul className="mt-2 space-y-1 type-body text-[#29362E] list-disc pl-5">
                 {comparison.divergences.map((d, i) => (
                   <li key={i}>{d}</li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-1.5 text-[#556258] leading-relaxed">
+              <p className="mt-1.5 type-body text-[#425048]">
                 Both versions produced identical thresholds, statuses, actions, and water amounts
-                for this snapshot. Try testing an <span className="font-mono">airy</span> or{' '}
-                <span className="font-mono">dense</span> soil mix, or a moisture reading that
+                for this snapshot. Try testing an <span className="type-data text-[13px]">airy</span> or{' '}
+                <span className="type-data text-[13px]">dense</span> soil mix, or a moisture reading that
                 triggers watering, to inspect divergence.
               </p>
             )}

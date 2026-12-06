@@ -72,6 +72,7 @@ import {
 } from '../components/HydrologyChamber3D';
 import { BiomassAccumulationChart } from '../components/BiomassAccumulationChart';
 import { RootTipGrowthHistoryChart } from '../components/RootTipGrowthHistoryChart';
+import { BotanySymptomDecisionScorer } from '../components/BotanySymptomDecisionScorer';
 
 type BotanyTab = 'stratigraphy' | 'pathology';
 type VisualMode = '3d' | '2d';
@@ -711,10 +712,10 @@ export const BotanySoilLabView: React.FC = () => {
                 key={sp.id}
                 type="button"
                 onClick={() => handleSelectSpecies(sp.id)}
-                className={`px-3 py-1.5 rounded-[7px] text-[13px] font-semibold border cursor-pointer transition-colors ${
+                className={`px-3 py-1.5 rounded-[7px] type-label border whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#1E4332] border-[#153124] text-white'
-                    : 'bg-white border-[#D8DAD0] text-[#334138] hover:bg-[#F4F3EE]'
+                    : 'bg-white border-[#D8DAD0] text-[#29362E] hover:bg-[#F4F3EE]'
                 }`}
               >
                 {sp.commonName}
@@ -722,16 +723,16 @@ export const BotanySoilLabView: React.FC = () => {
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-mono text-[#4B5950] italic">
-            Kew POWO: <strong className="text-[#162019]">{profile.kewAcceptedName}</strong>
+        <div className="flex flex-wrap items-center gap-3 type-meta">
+          <span className="text-[#425048]">
+            Kew POWO: <strong className="italic font-semibold text-[#141E18]">{profile.kewAcceptedName}</strong>
           </span>
           {profile.kewUrl && (
             <a
               href={profile.kewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-[#1E4332] hover:underline"
+              className="inline-flex items-center gap-1 type-label text-[#1E4332] hover:underline whitespace-nowrap"
             >
               <span>POWO</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -746,16 +747,28 @@ export const BotanySoilLabView: React.FC = () => {
           <section className="mac-panel p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#4B5950] inline-flex items-center gap-1.5">
+                <p className="type-meta font-semibold text-[#425048] inline-flex items-center gap-1.5">
                   <FlaskConical className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                   <span>3D Porosity &amp; Root Architecture Data Source</span>
                 </p>
-                <p className="text-sm text-[#334138] mt-0.5">
-                  {sourceMode === 'telemetry' && boundPlant
-                    ? `Bound to registered plant ${boundPlant.instanceCode} (${species.commonName})${
-                        activeExperiment ? ` · ${activeExperiment.code}` : ''
-                      }`
-                    : 'Manual sandbox mode — adjust container hydrology and compaction sliders directly.'}
+                <p className="type-body text-[#29362E] mt-1">
+                  {sourceMode === 'telemetry' && boundPlant ? (
+                    <>
+                      Bound to registered plant{' '}
+                      <span className="type-data text-[13px] font-semibold text-[#141E18]">
+                        {boundPlant.instanceCode}
+                      </span>{' '}
+                      ({species.commonName})
+                      {activeExperiment ? (
+                        <>
+                          {' '}
+                          · <span className="type-data text-[13px]">{activeExperiment.code}</span>
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    'Manual sandbox mode — adjust container hydrology and compaction sliders directly.'
+                  )}
                 </p>
               </div>
 
@@ -776,7 +789,7 @@ export const BotanySoilLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleForkTelemetryToSandbox}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Fork to Sandbox</span>
@@ -789,11 +802,11 @@ export const BotanySoilLabView: React.FC = () => {
               <>
                 {registeredPlants.length === 0 ? (
                   <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-sm text-[#334138]">
-                      <p className="font-semibold text-[#162019]">
+                    <div>
+                      <p className="type-card-title text-[#141E18]">
                         No registered plant instances found yet
                       </p>
-                      <p className="text-xs text-[#4B5950] mt-0.5">
+                      <p className="type-body text-[#425048] mt-1">
                         Register a plant instance and log protocol RT-01 / RT-02 readings in Experiments &amp; Telemetry, or use Manual Sandbox.
                       </p>
                     </div>
@@ -801,7 +814,7 @@ export const BotanySoilLabView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => navigate('experiments')}
-                        className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                        className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                       >
                         <span>Open Experiments</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -809,7 +822,7 @@ export const BotanySoilLabView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSourceModeOverride('sandbox')}
-                        className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                        className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                       >
                         Use Sandbox
                       </button>
@@ -821,7 +834,7 @@ export const BotanySoilLabView: React.FC = () => {
                       <div className="md:col-span-4">
                         <label
                           htmlFor="botany-exp-select"
-                          className="block text-xs font-semibold text-[#162019] mb-1"
+                          className="block type-label text-[#141E18] mb-1"
                         >
                           Registered experiment
                         </label>
@@ -832,7 +845,7 @@ export const BotanySoilLabView: React.FC = () => {
                             setSelectedExperimentId(e.target.value);
                             setTimelineCursor(null);
                           }}
-                          className="mac-input w-full px-3 py-1.5 text-[13px]"
+                          className="mac-input w-full px-3 py-1.5 type-label font-normal"
                         >
                           <option value="all">
                             All experiments ({experiments.length})
@@ -848,7 +861,7 @@ export const BotanySoilLabView: React.FC = () => {
                       <div className="md:col-span-4">
                         <label
                           htmlFor="botany-plant-select"
-                          className="block text-xs font-semibold text-[#162019] mb-1"
+                          className="block type-label text-[#141E18] mb-1"
                         >
                           Registered plant instance
                         </label>
@@ -859,7 +872,7 @@ export const BotanySoilLabView: React.FC = () => {
                             setSelectedPlantId(e.target.value);
                             setTimelineCursor(null);
                           }}
-                          className="mac-input w-full px-3 py-1.5 text-[13px]"
+                          className="mac-input w-full px-3 py-1.5 type-label font-normal"
                         >
                           {eligiblePlants.map((pl) => (
                             <option key={pl.id} value={pl.id}>
@@ -871,7 +884,7 @@ export const BotanySoilLabView: React.FC = () => {
                       </div>
 
                       <div className="md:col-span-4">
-                        <p className="text-xs font-semibold text-[#162019] mb-1">
+                        <p className="type-label text-[#141E18] mb-1">
                           Telemetry timepoint ({plantTimeline.length} logged)
                         </p>
                         {plantTimeline.length > 0 ? (
@@ -887,7 +900,7 @@ export const BotanySoilLabView: React.FC = () => {
                             >
                               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                             </button>
-                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#F4F3EE] border border-[#D8DAD0] text-xs font-mono text-[#162019] text-center truncate tabular-nums">
+                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#F4F3EE] border border-[#D8DAD0] type-data text-[13px] text-[#141E18] text-center truncate">
                               #{clampedTimelineIdx + 1}/{plantTimeline.length} ·{' '}
                               {activeTelemetryRecord
                                 ? new Date(activeTelemetryRecord.observedAt).toLocaleDateString()
@@ -908,7 +921,7 @@ export const BotanySoilLabView: React.FC = () => {
                             </button>
                           </div>
                         ) : (
-                          <div className="px-3 py-1.5 rounded-lg bg-[#FBF0D9] border border-[#DFC28B] text-xs font-medium text-[#78490B]">
+                          <div className="px-3 py-1.5 rounded-lg bg-[#FBF0D9] border border-[#DFC28B] type-meta font-semibold text-[#78490B]">
                             No readings logged for this plant yet
                           </div>
                         )}
@@ -986,12 +999,12 @@ export const BotanySoilLabView: React.FC = () => {
 
                     {/* Experimental Moisture & Drainage Sensor Array Strip + Fast Scrubber */}
                     <div className="rounded-[10px] border border-[#D8DAD0] bg-[#F4F3EE] p-3.5 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#162019] inline-flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="type-label text-[#141E18] inline-flex items-center gap-1.5">
                           <Activity className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                           <span>Mapped 3D Moisture &amp; Drainage Sensor Array</span>
                         </span>
-                        <span className="font-mono text-[#4B5950] tabular-nums">
+                        <span className="type-data text-[13px] text-[#425048]">
                           {compiledSensorSeries.summary.moistureSampleCount} moisture ·{' '}
                           {compiledSensorSeries.summary.drainageSampleCount} drainage samples
                           {sensorArrayImmediate.moistureDeltaPct !== null && (
@@ -1009,7 +1022,7 @@ export const BotanySoilLabView: React.FC = () => {
                           <div className="flex items-center gap-3">
                             <label
                               htmlFor="sensor-array-scrubber"
-                              className="text-xs font-semibold text-[#334138] whitespace-nowrap"
+                              className="type-label text-[#29362E] whitespace-nowrap"
                             >
                               Scrub array
                             </label>
@@ -1023,7 +1036,7 @@ export const BotanySoilLabView: React.FC = () => {
                               onChange={(e) => setTimelineCursor(Number(e.target.value))}
                               className="flex-1 accent-[#1E4332] cursor-pointer"
                             />
-                            <span className="font-mono text-xs text-[#162019] tabular-nums w-14 text-right">
+                            <span className="type-data text-[13px] text-[#141E18] w-14 text-right">
                               {clampedTimelineIdx + 1}/{plantTimeline.length}
                             </span>
                           </div>
@@ -1063,30 +1076,30 @@ export const BotanySoilLabView: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                         {sensorArrayImmediate.depthProbes.map((probe) => (
                           <div
                             key={probe.id}
                             className="px-2.5 py-2 rounded-md bg-[#FCFBF8] border border-[#D8DAD0] flex items-center justify-between gap-2"
                           >
                             <div>
-                              <p className="font-semibold text-[#162019]">{probe.depthLabel}</p>
-                              <p className="font-mono text-[#4B5950]">{probe.provenance}</p>
+                              <p className="type-label text-[#141E18]">{probe.depthLabel}</p>
+                              <p className="type-data text-[13px] text-[#425048]">{probe.provenance}</p>
                             </div>
-                            <span className="font-mono font-semibold text-[#162019] tabular-nums">
+                            <span className="type-data text-[13px] font-semibold text-[#141E18]">
                               {probe.readingPct !== null ? `${probe.readingPct}%` : '—'}
                             </span>
                           </div>
                         ))}
                         <div className="px-2.5 py-2 rounded-md bg-[#FCFBF8] border border-[#D8DAD0] flex items-center justify-between gap-2">
                           <div>
-                            <p className="font-semibold text-[#162019]">Drainage sensor</p>
-                            <p className="font-mono text-[#4B5950]">
+                            <p className="type-label text-[#141E18]">Drainage sensor</p>
+                            <p className="type-data text-[13px] text-[#425048]">
                               {sensorArrayImmediate.drainageState.provenance}
                             </p>
                           </div>
                           <span
-                            className={`font-mono font-semibold tabular-nums ${
+                            className={`type-data text-[13px] font-semibold ${
                               sensorArrayImmediate.drainageState.kind === 'sealed_blocked'
                                 ? 'text-[#8F241E]'
                                 : 'text-[#1E4332]'
@@ -1112,11 +1125,11 @@ export const BotanySoilLabView: React.FC = () => {
           <section className="mac-panel p-6 lg:col-span-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#D8DAD0]">
               <div>
-                <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
+                <h2 className="type-section-title text-[#141E18] inline-flex items-center gap-2">
                   <Layers className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                   <span>3D substrate porosity &amp; root architecture</span>
                 </h2>
-                <p className="text-xs text-[#4B5950] mt-1">
+                <p className="type-meta text-[#425048] mt-1">
                   Interactive React Three Fiber cutaway showing air-filled vs. water-filled pores,
                   perched water fringe (WSU/Spomer), and species root oxygenation.
                 </p>
@@ -1136,7 +1149,7 @@ export const BotanySoilLabView: React.FC = () => {
                     type="button"
                     disabled={capturingSnapshot}
                     onClick={captureAndDownload3DSnapshot}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55"
+                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] type-label cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55"
                   >
                     <Camera className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                     <span>{capturingSnapshot ? 'Capturing…' : 'Export HD Snapshot'}</span>
@@ -1145,13 +1158,13 @@ export const BotanySoilLabView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleExportLabReport}
-                  className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] type-label cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <FileDown className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                   <span>Export Report</span>
                 </button>
                 <span
-                  className={`px-2.5 py-1.5 rounded-[6px] border font-mono text-xs font-semibold tabular-nums shrink-0 ${
+                  className={`px-2.5 py-1.5 rounded-[6px] border type-meta font-semibold whitespace-nowrap shrink-0 ${
                     stratEval.breathingRating === 'Optimal'
                       ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
                       : stratEval.breathingRating === 'Acceptable'
@@ -1159,7 +1172,8 @@ export const BotanySoilLabView: React.FC = () => {
                         : 'bg-[#FBE4DF] border-[#E4B4AB] text-[#8F241E]'
                   }`}
                 >
-                  {stratEval.aerationScore}/100 · {stratEval.breathingRating}
+                  <span className="type-data text-[13px]">{stratEval.aerationScore}/100</span> ·{' '}
+                  {stratEval.breathingRating}
                 </span>
               </div>
             </div>
@@ -1167,10 +1181,10 @@ export const BotanySoilLabView: React.FC = () => {
               <div
                 role="status"
                 aria-live="polite"
-                className="px-3 py-1.5 rounded-lg bg-[#E3ECE0] border border-[#BFD3BA] text-xs font-mono font-semibold text-[#1E4332] flex flex-wrap items-center justify-between gap-2"
+                className="px-3 py-2 rounded-lg bg-[#E3ECE0] border border-[#BFD3BA] type-meta font-semibold text-[#1E4332] flex flex-wrap items-center justify-between gap-2"
               >
-                <span>{snapshotStatus}</span>
-                <span className="font-sans font-normal text-[#334138]">
+                <span className="type-data text-[13px]">{snapshotStatus}</span>
+                <span className="font-normal text-[#29362E]">
                   Branded with PeteyCare Lab emblem &amp; provenance metadata
                 </span>
               </div>
@@ -1178,15 +1192,15 @@ export const BotanySoilLabView: React.FC = () => {
 
             {/* Real-World Greenhouse Diagnostic Scenario Presets */}
             <div className="rounded-[10px] border border-[#D8DAD0] bg-[#FCFBF8] px-3.5 py-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#162019]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="type-label text-[#141E18]">
                   Real-world greenhouse scenarios
                 </span>
                 {hasAnySimulationOverride && (
                   <button
                     type="button"
                     onClick={resetAllSimulationOverrides}
-                    className="inline-flex items-center gap-1 font-semibold text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 type-label text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
                     <span>Reset all overrides</span>
@@ -1203,10 +1217,10 @@ export const BotanySoilLabView: React.FC = () => {
                       title={sc.summary}
                       aria-pressed={active}
                       onClick={() => applyRealWorldScenario(sc)}
-                      className={`px-2.5 py-1 rounded-[7px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-2.5 py-1.5 rounded-[7px] border type-label transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-[#1E4332] border-[#142C21] text-white'
-                          : 'bg-[#F4F3EE] border-[#D8DAD0] text-[#334138] hover:bg-[#E3ECE0] hover:border-[#BFD3BA] hover:text-[#162019]'
+                          : 'bg-[#F4F3EE] border-[#D8DAD0] text-[#29362E] hover:bg-[#E3ECE0] hover:border-[#BFD3BA] hover:text-[#141E18]'
                       }`}
                     >
                       {sc.label}
@@ -1219,14 +1233,12 @@ export const BotanySoilLabView: React.FC = () => {
             {/* Instant Soil Hydraulic Conductivity (K_sat) Toggle Control */}
             <div className="rounded-[10px] border border-[#D8DAD0] bg-[#F4F3EE] p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs">
-                  <span className="font-semibold text-[#162019]">
-                    Soil hydraulic conductivity simulator (K_sat):
-                  </span>{' '}
-                  <span className="font-mono text-[#1E4332] font-semibold">
+                <div className="type-label text-[#141E18]">
+                  <span>Soil hydraulic conductivity simulator (K_sat):</span>{' '}
+                  <span className="type-data text-[13px] text-[#1E4332] font-semibold">
                     {activeHydraulicSpec.kSatCmH} cm/h
                   </span>{' '}
-                  <span className="font-mono text-[#4B5950]">
+                  <span className="type-data text-[13px] text-[#425048]">
                     ({activeHydraulicSpec.kSatRangeLabel} · {activeHydraulicSpec.provenance})
                   </span>
                 </div>
@@ -1234,7 +1246,7 @@ export const BotanySoilLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setHydraulicPresetOverride(null)}
-                    className="text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                    className="type-label text-[#1E4332] hover:underline whitespace-nowrap cursor-pointer"
                   >
                     Reset to substrate default
                   </button>
@@ -1260,13 +1272,15 @@ export const BotanySoilLabView: React.FC = () => {
                       className={`px-2.5 py-2 rounded-[8px] border text-left transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[#1E4332] border-[#142C21] text-white'
-                          : 'bg-white border-[#C4C8BA] text-[#162019] hover:bg-[#FCFBF8]'
+                          : 'bg-white border-[#C4C8BA] text-[#141E18] hover:bg-[#FCFBF8]'
                       }`}
                     >
-                      <p className="text-xs font-semibold leading-tight">{preset.shortLabel}</p>
+                      <p className={`type-label leading-tight ${isActive ? 'text-white' : 'text-[#141E18]'}`}>
+                        {preset.shortLabel}
+                      </p>
                       <p
-                        className={`font-mono text-xs mt-0.5 tabular-nums ${
-                          isActive ? 'text-[#DCEBE1]' : 'text-[#4B5950]'
+                        className={`type-data text-[13px] mt-0.5 ${
+                          isActive ? 'text-[#DCEBE1]' : 'text-[#425048]'
                         }`}
                       >
                         K_sat {preset.kSatCmH} cm/h
@@ -1276,43 +1290,43 @@ export const BotanySoilLabView: React.FC = () => {
                 })}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
+              <div className="grid grid-cols-3 gap-2 pt-1">
                 <div className="px-2.5 py-1.5 rounded bg-[#FCFBF8] border border-[#D8DAD0]">
-                  <p className="text-[#4B5950]">Water percolation</p>
-                  <p className="font-mono font-semibold text-[#162019] tabular-nums">
+                  <p className="type-meta text-[#425048]">Water percolation</p>
+                  <p className="type-data text-[13px] font-semibold text-[#141E18]">
                     {Math.round(sensorArrayImmediate.infiltrationVelocity01 * 100)}% rate
                   </p>
                 </div>
                 <div className="px-2.5 py-1.5 rounded bg-[#FCFBF8] border border-[#D8DAD0]">
-                  <p className="text-[#4B5950]">Lateral spread</p>
-                  <p className="font-mono font-semibold text-[#162019] tabular-nums">
+                  <p className="type-meta text-[#425048]">Lateral spread</p>
+                  <p className="type-data text-[13px] font-semibold text-[#141E18]">
                     {Math.round(sensorArrayImmediate.lateralSpread01 * 100)}% width
                   </p>
                 </div>
                 <div className="px-2.5 py-1.5 rounded bg-[#FCFBF8] border border-[#D8DAD0]">
-                  <p className="text-[#4B5950]">Root xylem uptake</p>
-                  <p className="font-mono font-semibold text-[#1E4332] tabular-nums">
+                  <p className="type-meta text-[#425048]">Root xylem uptake</p>
+                  <p className="type-data text-[13px] font-semibold text-[#1E4332]">
                     {Math.round(sensorArrayImmediate.rootUptakeFlux01 * 100)}% flux
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-[#4B5950] leading-relaxed">
+              <p className="type-meta text-[#425048]">
                 {activeHydraulicSpec.referenceNote}
               </p>
 
               {/* Surface Moisture & GLSL Water Diffusion Shader Slider */}
               <div className="pt-2.5 border-t border-[#D8DAD0] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="surface-moisture-diffusion"
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#162019]"
+                    className="inline-flex items-center gap-1.5 type-label text-[#141E18]"
                   >
                     <Droplets className="w-3.5 h-3.5 text-[#1E6C8E]" aria-hidden="true" />
                     <span>Surface moisture &amp; diffusion wave:</span>
-                    <span className="font-mono text-[#1E6C8E] tabular-nums">
+                    <span className="type-data text-[13px] text-[#1E6C8E]">
                       {effectiveMoisturePct}%
                     </span>
-                    <span className="font-mono font-normal text-[#4B5950]">
+                    <span className="type-data text-[13px] font-normal text-[#425048]">
                       ({effectiveMoistureProvenance})
                     </span>
                   </label>
@@ -1325,7 +1339,7 @@ export const BotanySoilLabView: React.FC = () => {
                         setSimulatedMoisturePct(nextPct);
                         setMoistureDiffusionNonce((n) => n + 1);
                       }}
-                      className="px-2.5 py-1 rounded-md border border-[#BFD3BA] bg-[#E3ECE0] text-xs font-semibold text-[#1E4332] hover:bg-[#D5E4D0] transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1.5 rounded-md border border-[#BFD3BA] bg-[#E3ECE0] type-label text-[#1E4332] hover:bg-[#D5E4D0] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Pulse Watering
                     </button>
@@ -1337,7 +1351,7 @@ export const BotanySoilLabView: React.FC = () => {
                           setSimulatedMoisturePct(null);
                           setMoistureDiffusionNonce((n) => n + 1);
                         }}
-                        className="text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
+                        className="type-label text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
                       >
                         Reset to telemetry
                       </button>
@@ -1358,27 +1372,25 @@ export const BotanySoilLabView: React.FC = () => {
                   }}
                   className="w-full accent-[#1E6C8E] cursor-pointer"
                 />
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5950]">
+                <div className="flex flex-wrap items-center justify-between gap-2 type-meta text-[#425048]">
                   <span>
                     Drag slider to trigger the GLSL wetting front diffusing from the perimeter
                     watering rim down to the root zone ({activeHydraulicSpec.shortLabel},{' '}
-                    <span className="font-mono">K_sat {activeHydraulicSpec.kSatCmH} cm/h</span>).
+                    <span className="type-data text-[13px]">K_sat {activeHydraulicSpec.kSatCmH} cm/h</span>).
                   </span>
                 </div>
               </div>
 
               {/* Soil Nitrogen, Phosphorus & Potassium (NPK) Simulation Toggles */}
               <div className="pt-2.5 border-t border-[#D8DAD0] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="inline-flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1.5 type-label text-[#141E18]">
                     <Sprout className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
-                    <span className="font-semibold text-[#162019]">
-                      Soil NPK nutrient simulation:
-                    </span>
-                    <span className="font-mono font-semibold text-[#1E4332] tabular-nums">
+                    <span>Soil NPK nutrient simulation:</span>
+                    <span className="type-data text-[13px] font-semibold text-[#1E4332]">
                       {nutrientEvaluation.uptakeEfficiencyPct}% tip uptake
                     </span>
-                    <span className="font-mono text-[#4B5950]">
+                    <span className="type-data text-[13px] text-[#425048]">
                       ({nutrientEvaluation.limitingLabel} · {nutrientEvaluation.provenance})
                     </span>
                   </div>
@@ -1386,7 +1398,7 @@ export const BotanySoilLabView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setNpkProfile(DEFAULT_SOIL_NPK_PROFILE)}
-                      className="text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
+                      className="type-label text-[#1E4332] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Reset NPK
                     </button>
@@ -1425,15 +1437,15 @@ export const BotanySoilLabView: React.FC = () => {
                         key={item.key}
                         className="px-2.5 py-2 rounded-[8px] bg-[#FCFBF8] border border-[#D8DAD0] space-y-1.5"
                       >
-                        <div className="flex items-baseline justify-between gap-1 text-xs">
-                          <span className="font-semibold text-[#162019]">
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="type-label text-[#141E18]">
                             {item.name} ({item.symbol})
                           </span>
-                          <span className="font-mono text-[#1E4332] font-semibold tabular-nums">
+                          <span className="type-data text-[13px] text-[#1E4332] font-semibold">
                             {item.uptakePct}%
                           </span>
                         </div>
-                        <p className="text-xs text-[#4B5950] leading-tight">{item.role}</p>
+                        <p className="type-meta text-[#425048] leading-tight">{item.role}</p>
                         <div
                           className="grid grid-cols-3 gap-1"
                           role="group"
@@ -1460,10 +1472,10 @@ export const BotanySoilLabView: React.FC = () => {
                                     [item.key]: opt.value,
                                   }));
                                 }}
-                                className={`px-1.5 py-1 rounded-[6px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                className={`px-1.5 py-1 rounded-[6px] border type-label transition-colors cursor-pointer whitespace-nowrap ${
                                   active
                                     ? activeTone
-                                    : 'bg-white border-[#C4C8BA] text-[#334138] hover:bg-[#F4F3EE]'
+                                    : 'bg-white border-[#C4C8BA] text-[#29362E] hover:bg-[#F4F3EE]'
                                 }`}
                               >
                                 {opt.shortLabel}
@@ -1476,9 +1488,9 @@ export const BotanySoilLabView: React.FC = () => {
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[#4B5950]">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 type-meta text-[#425048]">
                   <span>{nutrientEvaluation.limitingDetail}</span>
-                  <div className="flex flex-wrap items-center gap-3 font-mono shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 font-semibold text-[#29362E] shrink-0">
                     <span className="inline-flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#18A974]" aria-hidden="true" />
                       <span>High</span>
@@ -1535,15 +1547,15 @@ export const BotanySoilLabView: React.FC = () => {
               </WorkspaceErrorBoundary>
             ) : (
               <div className="rounded-[12px] border border-[#D8DAD0] bg-[#E8EDE4] p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs text-[#334138]">
-                  <span className="font-semibold inline-flex items-center gap-1.5">
+                <div className="flex items-center justify-between type-label text-[#29362E]">
+                  <span className="inline-flex items-center gap-1.5">
                     <Box className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
                     <span>2D cross-section schematic</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setVisualMode('3d')}
-                    className="font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                    className="type-label text-[#1E4332] hover:underline whitespace-nowrap cursor-pointer"
                   >
                     Open interactive 3D cutaway
                   </button>
@@ -1558,10 +1570,25 @@ export const BotanySoilLabView: React.FC = () => {
                   <polygon points="73,39 83,39 78,48" fill="#1E4332" />
                   <line x1="202" y1="16" x2="202" y2="44" stroke="#1E4332" strokeWidth="2" />
                   <polygon points="197,39 207,39 202,48" fill="#1E4332" />
-                  <text x="140" y="22" textAnchor="middle" fill="#162019" fontSize="11" fontWeight="600">
+                  <text
+                    x="140"
+                    y="22"
+                    textAnchor="middle"
+                    fill="#141E18"
+                    fontSize="12"
+                    fontWeight="600"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
+                  >
                     Perimeter watering zone
                   </text>
-                  <text x="140" y="36" textAnchor="middle" fill="#8F241E" fontSize="10">
+                  <text
+                    x="140"
+                    y="36"
+                    textAnchor="middle"
+                    fill="#8F241E"
+                    fontSize="12"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
+                  >
                     Keep central stem crown dry
                   </text>
 
@@ -1659,24 +1686,53 @@ export const BotanySoilLabView: React.FC = () => {
                   {hasDrainageHole ? (
                     <g>
                       <rect x="128" y="249" width="24" height="6" fill="#E8EDE4" />
-                      <text x="140" y="271" textAnchor="middle" fill="#1E4332" fontSize="11" fontWeight="600">
+                      <text
+                        x="140"
+                        y="271"
+                        textAnchor="middle"
+                        fill="#1E4332"
+                        fontSize="12"
+                        fontWeight="600"
+                        fontFamily="'Plus Jakarta Sans', sans-serif"
+                      >
                         Open drainage hole · Free outflow
                       </text>
                     </g>
                   ) : (
-                    <text x="140" y="271" textAnchor="middle" fill="#8F241E" fontSize="11" fontWeight="600">
+                    <text
+                      x="140"
+                      y="271"
+                      textAnchor="middle"
+                      fill="#8F241E"
+                      fontSize="12"
+                      fontWeight="600"
+                      fontFamily="'Plus Jakarta Sans', sans-serif"
+                    >
                       Sealed pot bottom · Severe hypoxia risk
                     </text>
                   )}
 
                   <line x1="224" y1={soilTopY + 26} x2="244" y2={soilTopY + 26} stroke="#4B5950" strokeWidth="1" />
-                  <text x="248" y={soilTopY + 23} fill="#162019" fontSize="11" fontWeight="600">
+                  <text
+                    x="248"
+                    y={soilTopY + 23}
+                    fill="#141E18"
+                    fontSize="12"
+                    fontWeight="600"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
+                  >
                     Active Soil ({stratEval.activeSoilPct}%)
                   </text>
-                  <text x="248" y={soilTopY + 37} fill="#4B5950" fontSize="10">
+                  <text
+                    x="248"
+                    y={soilTopY + 37}
+                    fill="#425048"
+                    fontSize="12"
+                    fontFamily="'IBM Plex Mono', monospace"
+                  >
                     {rootDepthReading.depthCm !== null
-                      ? `Root depth: ${rootDepthReading.depthCm} cm (${rootDepthReading.provenance})`
-                      : 'Root depth: Unmeasured (RT-02)'}
+                      ? `Root: ${rootDepthReading.depthCm} cm (${rootDepthReading.provenance})`
+                      : 'Root: Unmeasured (RT-02)'}
                   </text>
 
                   <line
@@ -1691,16 +1747,18 @@ export const BotanySoilLabView: React.FC = () => {
                     x="248"
                     y={perchedFringeTopY + perchedFringeH / 2 - 2}
                     fill={stoneH > 0 || !hasDrainageHole ? '#8F241E' : '#1E4332'}
-                    fontSize="11"
+                    fontSize="12"
                     fontWeight="600"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
                   >
                     Perched Water Fringe
                   </text>
                   <text
                     x="248"
                     y={perchedFringeTopY + perchedFringeH / 2 + 12}
-                    fill="#4B5950"
-                    fontSize="10"
+                    fill="#425048"
+                    fontSize="12"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
                   >
                     {stoneH > 0
                       ? `Elevated +${stoneLayerCm.toFixed(1)} cm by stone`
@@ -1720,17 +1778,19 @@ export const BotanySoilLabView: React.FC = () => {
                   <text
                     x="248"
                     y={(stoneH > 0 ? stoneTopY + stoneH / 2 : 242) - 2}
-                    fill="#162019"
-                    fontSize="11"
+                    fill="#141E18"
+                    fontSize="12"
                     fontWeight="600"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
                   >
                     Bottom Stone ({stratEval.stoneLayerPct}%)
                   </text>
                   <text
                     x="248"
-                    y={(stoneH > 0 ? stoneTopY + stoneH / 2 : 242) + 11}
+                    y={(stoneH > 0 ? stoneTopY + stoneH / 2 : 242) + 12}
                     fill={stoneH > 0 ? '#8F241E' : '#1E4332'}
-                    fontSize="10"
+                    fontSize="12"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
                   >
                     {stoneH > 0 ? 'Discontinuity raises water table' : '0 cm (Recommended)'}
                   </text>
@@ -1740,26 +1800,28 @@ export const BotanySoilLabView: React.FC = () => {
 
             {/* Interactive Hydrology Controls (Editable in Manual Sandbox; read-only snapshot when bound to Registered Telemetry) */}
             {sourceMode === 'telemetry' && boundPlant && (
-              <div className="px-3.5 py-2.5 rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#334138]">
+              <div className="px-3.5 py-2.5 rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] flex flex-wrap items-center justify-between gap-2 type-meta text-[#29362E]">
                 <span>
                   Container geometry locked to registered specimen{' '}
-                  <strong className="font-mono text-[#162019]">{boundPlant.instanceCode}</strong>.
-                  Adjust compaction below or fork to sandbox to simulate counterfactual mixes.
+                  <strong className="type-data text-[13px] font-semibold text-[#141E18]">
+                    {boundPlant.instanceCode}
+                  </strong>
+                  . Adjust compaction below or fork to sandbox to simulate counterfactual mixes.
                 </span>
                 <button
                   type="button"
                   onClick={handleForkTelemetryToSandbox}
-                  className="font-semibold text-[#1E4332] hover:underline cursor-pointer shrink-0"
+                  className="type-label text-[#1E4332] hover:underline whitespace-nowrap cursor-pointer shrink-0"
                 >
                   Fork to Sandbox
                 </button>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[13px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="pot-h" className="block font-semibold text-[#162019] mb-1">
-                  Pot interior height: <span className="font-mono">{potHeightCm} cm</span>
+                <label htmlFor="pot-h" className="block type-label text-[#141E18] mb-1">
+                  Pot interior height: <span className="type-data text-[13px]">{potHeightCm} cm</span>
                 </label>
                 <input
                   id="pot-h"
@@ -1776,8 +1838,9 @@ export const BotanySoilLabView: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor="stone-h" className="block font-semibold text-[#162019] mb-1">
-                  Bottom stone layer: <span className="font-mono">{stoneLayerCm.toFixed(1)} cm</span>
+                <label htmlFor="stone-h" className="block type-label text-[#141E18] mb-1">
+                  Bottom stone layer:{' '}
+                  <span className="type-data text-[13px]">{stoneLayerCm.toFixed(1)} cm</span>
                 </label>
                 <input
                   id="stone-h"
@@ -1794,7 +1857,7 @@ export const BotanySoilLabView: React.FC = () => {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="carbon-mat" className="block font-semibold text-[#162019] mb-1">
+                <label htmlFor="carbon-mat" className="block type-label text-[#141E18] mb-1">
                   Carbon material classification
                 </label>
                 <select
@@ -1810,7 +1873,7 @@ export const BotanySoilLabView: React.FC = () => {
                         next === 'none' || next === 'biochar_amended' ? 0 : prev.carbonLayerCm,
                     }));
                   }}
-                  className="mac-input w-full px-3 py-2 text-[13px] disabled:opacity-55"
+                  className="mac-input w-full px-3 py-2 type-label font-normal disabled:opacity-55"
                 >
                   {CARBON_MATERIAL_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -1820,8 +1883,9 @@ export const BotanySoilLabView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label htmlFor="carbon-h" className="block font-semibold text-[#162019] mb-1">
-                  Layered carbon band: <span className="font-mono">{carbonLayerCm.toFixed(1)} cm</span>
+                <label htmlFor="carbon-h" className="block type-label text-[#141E18] mb-1">
+                  Layered carbon band:{' '}
+                  <span className="type-data text-[13px]">{carbonLayerCm.toFixed(1)} cm</span>
                 </label>
                 <input
                   id="carbon-h"
@@ -1842,7 +1906,7 @@ export const BotanySoilLabView: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor="strat-mix" className="block font-semibold text-[#162019] mb-1">
+                <label htmlFor="strat-mix" className="block type-label text-[#141E18] mb-1">
                   Primary soil mix
                 </label>
                 <select
@@ -1855,7 +1919,7 @@ export const BotanySoilLabView: React.FC = () => {
                       soilMixType: e.target.value as SubstrateEvaluationInput['soilMixType'],
                     }))
                   }
-                  className="mac-input w-full px-3 py-1.5 text-[13px] disabled:opacity-55"
+                  className="mac-input w-full px-3 py-2 type-label font-normal disabled:opacity-55"
                 >
                   <option value="chunky-aroid">Chunky Aroid Mix</option>
                   <option value="gritty-succulent">Gritty Mineral Succulent</option>
@@ -1864,7 +1928,7 @@ export const BotanySoilLabView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label htmlFor="strat-compact" className="block font-semibold text-[#162019] mb-1">
+                <label htmlFor="strat-compact" className="block type-label text-[#141E18] mb-1">
                   Soil compaction
                 </label>
                 <select
@@ -1877,7 +1941,7 @@ export const BotanySoilLabView: React.FC = () => {
                         .value as SubstrateEvaluationInput['compactionLevel'],
                     }))
                   }
-                  className="mac-input w-full px-3 py-1.5 text-[13px]"
+                  className="mac-input w-full px-3 py-2 type-label font-normal"
                 >
                   <option value="loose">Loose / Fresh</option>
                   <option value="moderate">Moderate</option>
@@ -1885,7 +1949,7 @@ export const BotanySoilLabView: React.FC = () => {
                 </select>
               </div>
               <div className="flex items-end pb-1">
-                <label className="inline-flex items-center gap-2 font-semibold text-[#162019] cursor-pointer">
+                <label className="inline-flex items-center gap-2 type-label text-[#141E18] cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={sourceMode === 'telemetry' && Boolean(boundPlant)}
@@ -1900,17 +1964,18 @@ export const BotanySoilLabView: React.FC = () => {
               </div>
               <div className="sm:col-span-2 pt-2 border-t border-[#E4E5DC]">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <label htmlFor="root-depth-cm" className="font-semibold text-[#162019]">
+                  <label htmlFor="root-depth-cm" className="type-label text-[#141E18]">
                     Experimental root-depth scale (RT-02):{' '}
-                    <span className="font-mono text-[#1E4332]">
+                    <span className="type-data text-[13px] text-[#1E4332]">
                       {rootDepthReading.depthCm !== null
                         ? `${rootDepthReading.depthCm.toFixed(1)} cm / ${potHeightCm} cm (${Math.round(rootDepthReading.depthRatioOfPot * 100)}%)`
                         : `Unmeasured · ${Math.round(rootDepthReading.depthRatioOfPot * 100)}% baseline`}
                     </span>
                   </label>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-mono text-[#4B5950]">
-                      Provenance: {rootDepthReading.provenance}
+                  <div className="flex items-center gap-2">
+                    <span className="type-meta text-[#425048]">
+                      Provenance:{' '}
+                      <span className="type-data text-[13px]">{rootDepthReading.provenance}</span>
                     </span>
                     {(rootDepthCounterfactualCm !== null || manual.rootDepthCm !== null) && (
                       <button
@@ -1919,7 +1984,7 @@ export const BotanySoilLabView: React.FC = () => {
                           setRootDepthCounterfactualCm(null);
                           setManual((prev) => ({ ...prev, rootDepthCm: null }));
                         }}
-                        className="font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                        className="type-label text-[#1E4332] hover:underline whitespace-nowrap cursor-pointer"
                       >
                         Reset to RT-02 telemetry
                       </button>
@@ -1946,7 +2011,7 @@ export const BotanySoilLabView: React.FC = () => {
                   }}
                   className="w-full accent-[#1E4332] cursor-pointer"
                 />
-                <p className="text-xs text-[#4B5950] mt-1">
+                <p className="type-meta text-[#425048] mt-1">
                   {rootDepthReading.kind === 'telemetry_measured' && boundPlant
                     ? `Scaled proportionally from registered ${rootDepthReading.source.replace('_', ' ')} for ${boundPlant.instanceCode}. Drag slider to simulate counterfactual root growth against the perched fringe.`
                     : rootDepthReading.kind === 'sandbox_override'
@@ -1959,7 +2024,7 @@ export const BotanySoilLabView: React.FC = () => {
             {/* Key Verdict Always Visible */}
             <div className="pt-3 border-t border-[#D8DAD0] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[#162019]">
+                <p className="type-card-title text-[#141E18]">
                   Perched water table risk:{' '}
                   <span
                     className={
@@ -1974,13 +2039,13 @@ export const BotanySoilLabView: React.FC = () => {
                   </span>
                 </p>
               </div>
-              <p className="text-sm text-[#334138] leading-relaxed">
+              <p className="type-body text-[#29362E]">
                 {stratEval.perchedWaterShiftNote}
               </p>
-              <div className="p-3.5 rounded-[9px] bg-[#E3ECE0] border border-[#BFD3BA] text-[#162019] text-sm space-y-1">
-                <p className="font-semibold text-[#1E4332]">Evidence-backed recommendation</p>
+              <div className="p-3.5 rounded-[9px] bg-[#E3ECE0] border border-[#BFD3BA] text-[#141E18] space-y-1.5">
+                <p className="type-label text-[#1E4332]">Evidence-backed recommendation</p>
                 {stratEval.recommendations.map((r, i) => (
-                  <p key={i} className="leading-relaxed text-[#334138]">
+                  <p key={i} className="type-body text-[#29362E]">
                     {r}
                   </p>
                 ))}
@@ -1990,12 +2055,12 @@ export const BotanySoilLabView: React.FC = () => {
                 title="Detailed hydrology findings & model caveats"
                 summary={`${stratEval.findings.length} notes`}
               >
-                <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#334138]">
+                <ul className="list-disc pl-5 space-y-1.5 type-body text-[#29362E]">
                   {stratEval.findings.map((f, i) => (
                     <li key={i}>{f}</li>
                   ))}
                 </ul>
-                <p className="mt-2.5 text-xs text-[#4B5950]">{stratEval.modelDisclaimer}</p>
+                <p className="mt-2.5 type-meta text-[#425048]">{stratEval.modelDisclaimer}</p>
               </DisclosureSection>
             </div>
           </section>
@@ -2005,15 +2070,15 @@ export const BotanySoilLabView: React.FC = () => {
             <section className="mac-panel p-6 space-y-5">
               <div className="pb-3.5 border-b border-[#D8DAD0] flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold text-[#4B5950]">
+                  <p className="type-meta font-semibold text-[#425048]">
                     Root anatomy &amp; uptake · Provenance:{' '}
-                    <span className="font-mono">{profile.evidenceSummary}</span>
+                    <span className="type-data text-[13px]">{profile.evidenceSummary}</span>
                   </p>
-                  <h2 className="mt-0.5 font-serif text-2xl font-medium text-[#162019]">
+                  <h2 className="mt-1 type-section-title text-[#141E18]">
                     {species.commonName}
                   </h2>
                 </div>
-                <span className="font-mono text-xs text-[#1E4332] font-semibold">
+                <span className="type-data text-[13px] text-[#1E4332] font-semibold">
                   O₂ Demand: {profile.rootArchitecture.oxygenDemand} · AFP:{' '}
                   {profile.waterAbsorptionAndPlacement.measuredAfpTargetPct
                     ? `${profile.waterAbsorptionAndPlacement.measuredAfpTargetPct[0]}–${profile.waterAbsorptionAndPlacement.measuredAfpTargetPct[1]}%`
@@ -2021,35 +2086,37 @@ export const BotanySoilLabView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <p className="font-semibold text-[#162019] inline-flex items-center gap-1.5">
+                  <p className="type-card-title text-[#141E18] inline-flex items-center gap-1.5">
                     <Sprout className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                     <span>Root structure</span>
                   </p>
-                  <p className="font-semibold text-[#1E4332]">
+                  <p className="type-label text-[#1E4332]">
                     {profile.rootArchitecture.classification}
                   </p>
-                  <p className="text-[#334138] leading-relaxed">
+                  <p className="type-body text-[#29362E]">
                     {profile.rootArchitecture.morphology}
                   </p>
-                  <p className="text-xs text-[#4B5950] font-mono">
+                  <p className="type-meta text-[#425048]">
                     Measured root depth:{' '}
-                    {profile.rootArchitecture.measuredRootDepthCm
-                      ? `${profile.rootArchitecture.measuredRootDepthCm[0]}–${profile.rootArchitecture.measuredRootDepthCm[1]} cm`
-                      : `null — pending ${profile.rootArchitecture.rootDepthResearchTaskId}`}
+                    <span className="type-data text-[13px]">
+                      {profile.rootArchitecture.measuredRootDepthCm
+                        ? `${profile.rootArchitecture.measuredRootDepthCm[0]}–${profile.rootArchitecture.measuredRootDepthCm[1]} cm`
+                        : `null — pending ${profile.rootArchitecture.rootDepthResearchTaskId}`}
+                    </span>
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <p className="font-semibold text-[#162019] inline-flex items-center gap-1.5">
+                  <p className="type-card-title text-[#141E18] inline-flex items-center gap-1.5">
                     <Droplets className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                     <span>Water absorption placement</span>
                   </p>
-                  <p className="font-semibold text-[#1E4332]">
+                  <p className="type-label text-[#1E4332]">
                     {profile.waterAbsorptionAndPlacement.optimalPlacement}
                   </p>
-                  <ol className="list-decimal pl-5 space-y-1 text-[#334138] leading-relaxed">
+                  <ol className="list-decimal pl-5 space-y-1.5 type-body text-[#29362E]">
                     {profile.waterAbsorptionAndPlacement.techniqueSteps.map((step, i) => (
                       <li key={i}>{step}</li>
                     ))}
@@ -2057,26 +2124,28 @@ export const BotanySoilLabView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-[#D8DAD0] text-[13px]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-[#D8DAD0]">
                 <div className="p-3.5 rounded-[9px] bg-[#FBE4DF] border border-[#E4B4AB] text-[#8F241E]">
-                  <p className="font-semibold inline-flex items-center gap-1.5">
+                  <p className="type-label text-[#8F241E] inline-flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Crown avoidance rule</span>
                   </p>
-                  <p className="mt-1 leading-relaxed">
+                  <p className="mt-1 type-body text-[#8F241E]">
                     {profile.waterAbsorptionAndPlacement.crownAvoidanceWarning}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] text-[#162019]">
-                  <p className="font-semibold">Water chemistry &amp; cadence</p>
-                  <p className="mt-1 text-[#334138] leading-relaxed">
+                <div className="p-3.5 rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] text-[#141E18]">
+                  <p className="type-label text-[#141E18]">Water chemistry &amp; cadence</p>
+                  <p className="mt-1 type-body text-[#29362E]">
                     {profile.waterAbsorptionAndPlacement.waterQualityNote}
                   </p>
                 </div>
               </div>
 
               <DisclosureSection title="Rhizosphere hypoxia sensitivity">
-                <p>{profile.rootArchitecture.rhizosphereSensitivity}</p>
+                <p className="type-body text-[#29362E]">
+                  {profile.rootArchitecture.rhizosphereSensitivity}
+                </p>
               </DisclosureSection>
             </section>
 
@@ -2084,12 +2153,12 @@ export const BotanySoilLabView: React.FC = () => {
             <section className="mac-panel p-6 space-y-4">
               <div className="pb-3 border-b border-[#D8DAD0] flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h3 className="font-serif text-xl font-medium text-[#162019]">
+                  <h3 className="type-card-title text-[#141E18]">
                     {profile.substratePractice.mixName}
                   </h3>
-                  <p className="text-xs text-[#4B5950] mt-0.5">
+                  <p className="type-meta text-[#425048] mt-1">
                     {profile.substratePractice.drainageClass} · pH tendency:{' '}
-                    <span className="font-semibold text-[#162019]">
+                    <span className="font-semibold text-[#141E18]">
                       {profile.substratePractice.phTendency}
                     </span>
                   </p>
@@ -2099,13 +2168,13 @@ export const BotanySoilLabView: React.FC = () => {
               <div className="divide-y divide-[#E4E5DC]">
                 {profile.substratePractice.components.map((comp) => (
                   <div key={comp.material} className="py-2.5 space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-semibold text-[#162019]">{comp.material}</span>
-                      <span className="font-mono text-xs text-[#1E4332] font-semibold">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="type-label text-[#141E18]">{comp.material}</span>
+                      <span className="type-data text-[13px] text-[#1E4332] font-semibold">
                         {comp.qualitativeProportion}
                       </span>
                     </div>
-                    <p className="text-[13px] text-[#4B5950] leading-relaxed">{comp.role}</p>
+                    <p className="type-body text-[#425048]">{comp.role}</p>
                   </div>
                 ))}
               </div>
@@ -2114,9 +2183,9 @@ export const BotanySoilLabView: React.FC = () => {
                 title="Container hydrology physics & carbon amendment safety"
                 summary="WSU / Spomer & BBQ charcoal prohibition"
               >
-                <div className="space-y-4">
+                <div className="space-y-4 type-body text-[#29362E]">
                   <div className="space-y-1.5">
-                    <p className="font-semibold text-[#162019]">
+                    <p className="type-label text-[#141E18]">
                       1. Container Drainage &amp; Perched Water Table
                     </p>
                     <p className="text-[#1E4332] font-medium">
@@ -2129,7 +2198,7 @@ export const BotanySoilLabView: React.FC = () => {
                   </div>
 
                   <div className="space-y-1.5 pt-3 border-t border-[#D8DAD0]">
-                    <p className="font-semibold text-[#162019]">
+                    <p className="type-label text-[#141E18]">
                       2. Carbon Materials (Charcoal vs. Activated Carbon vs. Biochar)
                     </p>
                     <p>
@@ -2215,20 +2284,20 @@ export const BotanySoilLabView: React.FC = () => {
           {/* Interactive Visual Symptom Differential Hypothesis Matcher */}
           <section className="mac-panel p-6 space-y-4">
             <div className="pb-3 border-b border-[#D8DAD0]">
-              <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
+              <h2 className="type-section-title text-[#141E18] inline-flex items-center gap-2">
                 <Microscope className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                 <span>Visual Symptom Differential Hypothesis Matcher</span>
               </h2>
-              <p className="text-sm text-[#334138] mt-1">
+              <p className="type-body text-[#29362E] mt-1">
                 Ranks candidate abiotic/biotic hypotheses from visible symptoms and uncalibrated
                 probe cues for {species.commonName}. Visible foliar lesions are{' '}
                 <strong>never</strong> confirmed laboratory pathogen diagnoses.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-[13px] items-end">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
               <div className="md:col-span-6">
-                <label htmlFor="tri-sym" className="block font-semibold text-[#162019] mb-1">
+                <label htmlFor="tri-sym" className="block type-label text-[#141E18] mb-1">
                   Observed visual symptoms (comma-separated)
                 </label>
                 <input
@@ -2236,12 +2305,13 @@ export const BotanySoilLabView: React.FC = () => {
                   value={triageSymptoms}
                   onChange={(e) => setTriageSymptoms(e.target.value)}
                   placeholder="e.g. yellow halo, brown spots, webbing, white powder, mushy roots"
-                  className="mac-input w-full px-3 py-2 text-sm"
+                  className="mac-input w-full px-3 py-2 type-label font-normal"
                 />
               </div>
               <div className="md:col-span-3">
-                <label htmlFor="tri-moist" className="block font-semibold text-[#162019] mb-1">
-                  Raw moisture index ({triageMoisture}% · uncalibrated)
+                <label htmlFor="tri-moist" className="block type-label text-[#141E18] mb-1">
+                  Raw moisture index (<span className="type-data text-[13px]">{triageMoisture}%</span>{' '}
+                  · uncalibrated)
                 </label>
                 <input
                   id="tri-moist"
@@ -2254,7 +2324,7 @@ export const BotanySoilLabView: React.FC = () => {
                 />
               </div>
               <div className="md:col-span-3 pb-1.5">
-                <label className="inline-flex items-center gap-2 font-semibold text-[#162019] cursor-pointer">
+                <label className="inline-flex items-center gap-2 type-label text-[#141E18] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={triageStanding}
@@ -2274,25 +2344,25 @@ export const BotanySoilLabView: React.FC = () => {
                     className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#162019]">
+                      <span className="type-card-title text-[#141E18]">
                         {m.disease.name}
                       </span>
-                      <span className="font-mono text-xs font-semibold text-[#8F241E] tabular-nums">
+                      <span className="type-data text-[13px] font-semibold text-[#8F241E] shrink-0">
                         Score {m.matchScore}
                       </span>
                     </div>
-                    <p className="font-mono text-xs font-semibold text-[#78490B]">
+                    <p className="type-meta font-semibold text-[#78490B]">
                       Inferred hypothesis · Unconfirmed
                     </p>
-                    <p className="text-[13px] text-[#334138] leading-relaxed">
+                    <p className="type-body text-[#29362E]">
                       <strong>Care override:</strong> {m.disease.careEngineOverride}
                     </p>
                     {m.requiredVerificationSteps.length > 0 && (
                       <div className="pt-2 border-t border-[#D8DAD0]">
-                        <p className="font-semibold text-[#162019] text-xs">
+                        <p className="type-label text-[#141E18]">
                           Verification required:
                         </p>
-                        <ul className="list-disc pl-4 text-xs text-[#4B5950] space-y-0.5 mt-1">
+                        <ul className="list-disc pl-4 type-meta text-[#425048] space-y-1 mt-1">
                           {m.requiredVerificationSteps.slice(0, 2).map((step, idx) => (
                             <li key={idx}>{step}</li>
                           ))}
@@ -2303,12 +2373,29 @@ export const BotanySoilLabView: React.FC = () => {
                 ))}
               </div>
             )}
+            <BotanySymptomDecisionScorer
+              speciesId={speciesId}
+              speciesCommonName={species.commonName}
+              speciesScientificName={species.latinName}
+              observedSymptoms={triageSymptoms}
+              rawMoistureIndexPct={triageMoisture}
+              standingSaucerWater={triageStanding}
+              hydrologyContext={{
+                potHeightCm,
+                hasDrainageHole,
+                stoneLayerCm,
+                soilMixType,
+                compactionLevel,
+                perchedWaterRisk: stratEval.perchedWaterRisk,
+                carbonMaterial,
+              }}
+            />
           </section>
 
           {/* Complete 10-Pathology Training & Remediation Catalog */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-serif text-xl font-medium text-[#162019]">
+              <h3 className="type-section-title text-[#141E18]">
                 Visual symptom annotation catalog &amp; verification protocols
               </h3>
               <div className="flex flex-wrap gap-1.5">
@@ -2326,10 +2413,11 @@ export const BotanySoilLabView: React.FC = () => {
                     key={cls}
                     type="button"
                     onClick={() => setPathogenFilter(cls)}
-                    className={`px-3 py-1.5 rounded-[7px] border text-xs font-semibold cursor-pointer ${
+                    aria-pressed={pathogenFilter === cls}
+                    className={`px-3.5 py-1.5 rounded-xl type-label whitespace-nowrap cursor-pointer ${
                       pathogenFilter === cls
-                        ? 'bg-[#1E4332] border-[#153124] text-white'
-                        : 'bg-white border-[#D8DAD0] text-[#334138] hover:bg-[#F4F3EE]'
+                        ? 'wf-cartoon-card mac-button-primary text-[#1E4332]'
+                        : 'mac-button-secondary text-[#29362E]'
                     }`}
                   >
                     {cls === 'all' ? 'All classes' : cls}
@@ -2343,29 +2431,29 @@ export const BotanySoilLabView: React.FC = () => {
                 <article key={d.id} className="mac-panel p-5 space-y-3.5">
                   <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#D8DAD0]">
                     <div>
-                      <h4 className="font-serif text-lg font-medium text-[#162019]">{d.name}</h4>
-                      <p className="font-mono text-xs text-[#4B5950] mt-0.5">
+                      <h4 className="type-card-title text-[#141E18]">{d.name}</h4>
+                      <p className="type-meta italic text-[#425048] mt-0.5">
                         {d.scientificAgent}
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded bg-[#F4F3EE] border border-[#D8DAD0] font-mono text-xs font-semibold text-[#334138] shrink-0">
+                    <span className="px-2.5 py-1 rounded bg-[#F4F3EE] border border-[#D8DAD0] type-data text-[13px] font-semibold text-[#29362E] shrink-0">
                       ROI: {d.targetBboxLabel}
                     </span>
                   </div>
 
-                  <div className="text-sm">
-                    <p className="font-semibold text-[#162019] mb-1">
+                  <div>
+                    <p className="type-label text-[#141E18] mb-1">
                       Visual symptom labeling cues (unconfirmed without inspection)
                     </p>
-                    <ul className="list-disc pl-5 space-y-1 text-[#334138] leading-relaxed">
+                    <ul className="list-disc pl-5 space-y-1 type-body text-[#29362E]">
                       {d.visualDiagnosticCues.map((cue, i) => (
                         <li key={i}>{cue}</li>
                       ))}
                     </ul>
                   </div>
 
-                  <p className="text-[13px] text-[#8F241E] inline-flex items-start gap-1.5">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="type-body text-[#8F241E] inline-flex items-start gap-1.5">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
                     <span>
                       <strong>Care engine override:</strong> {d.careEngineOverride}
                     </span>
@@ -2375,23 +2463,23 @@ export const BotanySoilLabView: React.FC = () => {
                     title="Horticultural remediation & substrate protocol"
                     summary={`${d.bestSolutionPractices.length} steps`}
                   >
-                    <div className="space-y-3">
+                    <div className="space-y-3 type-body text-[#29362E]">
                       <div>
-                        <p className="font-semibold text-[#1E4332] mb-1 inline-flex items-center gap-1.5">
+                        <p className="type-label text-[#1E4332] mb-1 inline-flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                           <span>Horticultural best practices</span>
                         </p>
-                        <ol className="list-decimal pl-5 space-y-1 text-[#334138]">
+                        <ol className="list-decimal pl-5 space-y-1">
                           {d.bestSolutionPractices.map((step, i) => (
                             <li key={i}>{step}</li>
                           ))}
                         </ol>
                       </div>
                       <div className="pt-2 border-t border-[#D8DAD0]">
-                        <p className="font-semibold text-[#162019]">
+                        <p className="type-label text-[#141E18]">
                           Container hydrology &amp; substrate remediation
                         </p>
-                        <p className="mt-1 text-[#334138]">{d.soilAndLayerRemediation}</p>
+                        <p className="mt-1">{d.soilAndLayerRemediation}</p>
                       </div>
                     </div>
                   </DisclosureSection>

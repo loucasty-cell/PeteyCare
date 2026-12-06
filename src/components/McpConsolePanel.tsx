@@ -237,16 +237,16 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
       <section className="mac-panel p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#DBDCD3]">
           <div>
-            <p className="text-xs font-semibold text-[#556258]">
+            <p className="type-meta font-semibold text-[#425048]">
               Model Context Protocol · JSON-RPC 2.0 (2024-11-05)
             </p>
-            <h2 className="mt-0.5 font-serif text-2xl font-medium text-[#1B261E]">
+            <h2 className="mt-0.5 type-section-title">
               Petey Plant Care Lab MCP Server
             </h2>
-            <p className="text-xs text-[#556258] mt-1 max-w-2xl leading-relaxed">
+            <p className="type-body mt-1 max-w-2xl">
               Every Lab capability — 31-rule care decisions, container hydrology &amp; carbon
               audits, visual symptom hypotheses, hybrid simulation, proposal-only task annotation
-              (human approval enforced via <span className="font-mono">HUMAN_APPROVAL_REQUIRED</span>),
+              (human approval enforced via <span className="type-data text-[13px]">HUMAN_APPROVAL_REQUIRED</span>),
               data quality audits, and PeteyPlant release-gate inspection — is exposed over MCP
               JSON-RPC 2.0.
             </p>
@@ -254,81 +254,81 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
           <button
             type="button"
             onClick={fetchHealth}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>Refresh status</span>
           </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-6 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3]">
-                <p className="text-[#556258]">Tools</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[#1B261E]">
+                <p className="type-meta font-semibold text-[#425048]">Tools</p>
+                <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
                   {health?.toolCount ?? MCP_TOOLS.length}
                 </p>
               </div>
               <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3]">
-                <p className="text-[#556258]">Resources</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[#1B261E]">
+                <p className="type-meta font-semibold text-[#425048]">Resources</p>
+                <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
                   {health?.resourceCount ?? MCP_RESOURCES.length}
                 </p>
               </div>
               <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3]">
-                <p className="text-[#556258]">Prompts</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[#1B261E]">
+                <p className="type-meta font-semibold text-[#425048]">Prompts</p>
+                <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
                   {health?.promptCount ?? MCP_PROMPTS.length}
                 </p>
               </div>
               <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3]">
-                <p className="text-[#556258]">Synced tasks</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[#224434] tabular-nums">
+                <p className="type-meta font-semibold text-[#425048]">Synced tasks</p>
+                <p className="mt-1 type-kpi text-[22px] text-[#1E4332]">
                   {health ? health.syncedTaskCount.toLocaleString() : '—'}
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs space-y-1">
-              <p className="font-semibold text-[#162019]">Endpoint URLs</p>
-              <p className="font-mono text-xs text-[#1E4332] break-all">
+            <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#DBDCD3] space-y-1">
+              <p className="type-label text-[#141E18]">Endpoint URLs</p>
+              <p className="type-data text-[13px] text-[#1E4332] break-all">
                 POST {mcpEndpoint}
               </p>
-              <p className="font-mono text-xs text-[#4B5950] break-all">
+              <p className="type-data text-[13px] text-[#425048] break-all">
                 GET {origin}/api/mcp/manifest · GET {origin}/api/mcp/health
               </p>
               {healthError && (
-                <p className="text-[#8F241E] font-medium pt-1">
+                <p className="type-meta text-[#8F241E] font-semibold pt-1">
                   Server check warning: {healthError}
                 </p>
               )}
-              <p className="text-xs text-[#4B5950] pt-1">
-                Security: Set <span className="font-mono">MCP_API_TOKEN</span> in environment
+              <p className="type-meta pt-1">
+                Security: Set <span className="type-data text-[13px]">MCP_API_TOKEN</span> in environment
                 secrets to enforce Bearer token auth before exposing externally.
               </p>
             </div>
           </div>
 
           <div className="lg:col-span-6 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#162019]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="type-label text-[#141E18]">
                 Agent client config (Cursor / Claude Desktop / MCP HTTP)
               </span>
               <button
                 type="button"
                 onClick={handleCopyConfig}
-                className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md type-meta font-semibold text-[#141E18] cursor-pointer whitespace-nowrap"
               >
                 {copiedConfig ? (
-                  <Check className="w-3 h-3 text-[#1E4332]" />
+                  <Check className="w-3.5 h-3.5 text-[#1E4332]" />
                 ) : (
-                  <Copy className="w-3 h-3" />
+                  <Copy className="w-3.5 h-3.5" />
                 )}
                 <span>{copiedConfig ? 'Copied' : 'Copy JSON'}</span>
               </button>
             </div>
-            <pre className="p-3.5 rounded-[10px] bg-[#162019] text-[#E8EDE4] font-mono text-xs overflow-x-auto leading-relaxed">
+            <pre className="p-3.5 rounded-[10px] bg-[#162019] text-[#E8EDE4] type-data text-[13px] overflow-x-auto leading-relaxed">
               {clientConfigSnippet}
             </pre>
           </div>
@@ -339,21 +339,21 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="mac-panel p-5 lg:col-span-5 space-y-4">
           <div className="pb-3 border-b border-[#DBDCD3]">
-            <h3 className="text-sm font-semibold text-[#1B261E] inline-flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-[#224434]" aria-hidden="true" />
+            <h3 className="type-card-title inline-flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
               <span>Execute live MCP tool ({MCP_TOOLS.length})</span>
             </h3>
           </div>
 
           <div>
-            <label htmlFor="mcp-tool-select" className="block text-xs font-semibold text-[#3F4E43] mb-1">
+            <label htmlFor="mcp-tool-select" className="block type-label mb-1.5">
               MCP Tool
             </label>
             <select
               id="mcp-tool-select"
               value={selectedTool}
               onChange={(e) => handleSelectTool(e.target.value)}
-              className="mac-input w-full px-3 py-2 text-xs font-mono"
+              className="mac-input w-full px-3 py-2 type-data text-[13px] font-normal"
             >
               {MCP_TOOLS.map((t) => (
                 <option key={t.name} value={t.name}>
@@ -362,14 +362,14 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
               ))}
             </select>
             {activeToolMeta && (
-              <p className="mt-1.5 text-xs text-[#556258] leading-relaxed">
+              <p className="mt-1.5 type-meta leading-relaxed">
                 {activeToolMeta.description}
               </p>
             )}
           </div>
 
           <div>
-            <label htmlFor="mcp-args-json" className="block text-xs font-semibold text-[#3F4E43] mb-1">
+            <label htmlFor="mcp-args-json" className="block type-label mb-1.5">
               Tool arguments (JSON)
             </label>
             <textarea
@@ -377,7 +377,7 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
               rows={8}
               value={argsJson}
               onChange={(e) => setArgsJson(e.target.value)}
-              className="mac-input w-full p-3 font-mono text-xs"
+              className="mac-input w-full p-3 type-data text-[13px] font-normal"
             />
           </div>
 
@@ -385,21 +385,21 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
             type="button"
             disabled={running}
             onClick={handleExecuteTool}
-            className="mac-button-primary w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="mac-button-primary w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg type-label cursor-pointer disabled:opacity-50"
           >
-            <Play className="w-3.5 h-3.5" aria-hidden="true" />
+            <Play className="w-4 h-4" aria-hidden="true" />
             <span>{running ? 'Running MCP JSON-RPC…' : `Call ${selectedTool}`}</span>
           </button>
 
           <div className="pt-3 border-t border-[#ECECE5] space-y-2">
-            <p className="text-xs font-semibold text-[#556258]">Quick-read MCP resources</p>
+            <p className="type-meta font-semibold text-[#425048]">Quick-read MCP resources</p>
             <div className="flex flex-wrap gap-1.5">
               {MCP_RESOURCES.map((res) => (
                 <button
                   key={res.uri}
                   type="button"
                   onClick={() => handleReadResource(res.uri)}
-                  className="mac-button-secondary px-2.5 py-1 rounded-md font-mono text-xs cursor-pointer"
+                  className="mac-button-secondary px-3 py-1.5 rounded-md type-data text-[13px] cursor-pointer"
                 >
                   {res.uri.replace('petey://', '')}
                 </button>
@@ -410,12 +410,12 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
 
         <section className="mac-panel p-5 lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between pb-3 border-b border-[#DBDCD3]">
-            <h3 className="text-sm font-semibold text-[#162019]">
+            <h3 className="type-card-title">
               Live JSON-RPC 2.0 response
             </h3>
-            <span className="font-mono text-xs text-[#4B5950]">POST /api/mcp</span>
+            <span className="type-data text-[13px] text-[#425048]">POST /api/mcp</span>
           </div>
-          <pre className="p-4 rounded-[10px] bg-[#162019] text-[#E8EDE4] font-mono text-xs leading-relaxed overflow-auto max-h-[520px] whitespace-pre-wrap break-words">
+          <pre className="p-4 rounded-[10px] bg-[#162019] text-[#E8EDE4] type-data text-[13px] leading-relaxed overflow-auto max-h-[520px] whitespace-pre-wrap break-words">
             {rpcOutput ||
               `// Select any of the ${MCP_TOOLS.length} PeteyCare Lab MCP tools or ${MCP_RESOURCES.length} resources on the left and click Call to inspect the live JSON-RPC 2.0 response.`}
           </pre>

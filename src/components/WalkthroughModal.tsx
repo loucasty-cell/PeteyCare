@@ -67,11 +67,11 @@ export const WalkthroughModal: React.FC = () => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="mac-panel bg-[#FCFBF8] w-full max-w-md overflow-hidden">
+      <div className="wf-cartoon-card w-full max-w-md rounded-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#DBDCD3] bg-[#F4F3EE]">
           <div className="flex items-center gap-2.5">
             <PeteyLogo size={26} />
-            <span className="font-mono text-xs font-medium text-[#556258] tabular-nums">
+            <span className="type-meta tabular-nums">
               PeteyCare Lab · Step {step + 1} of {STEPS.length}
             </span>
           </div>
@@ -79,17 +79,17 @@ export const WalkthroughModal: React.FC = () => {
             type="button"
             onClick={handleClose}
             aria-label="Close walkthrough"
-            className="p-1.5 rounded-md text-[#556258] hover:text-[#1B261E] hover:bg-black/5 cursor-pointer"
+            className="p-1.5 rounded-md text-[#425048] hover:text-[#141E18] hover:bg-black/5 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-6">
-          <h2 id="walkthrough-title" className="font-serif text-2xl font-medium text-[#1B261E]">
+          <h2 id="walkthrough-title" className="type-section-title">
             {current.title}
           </h2>
-          <p className="mt-3 text-sm text-[#556258] leading-relaxed">{current.body}</p>
+          <p className="mt-3 type-body">{current.body}</p>
 
           <div className="mt-6 flex items-center gap-1.5" aria-hidden="true">
             {STEPS.map((_, idx) => (
@@ -107,14 +107,14 @@ export const WalkthroughModal: React.FC = () => {
           <button
             type="button"
             onClick={handleClose}
-            className="mac-button-secondary px-3.5 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+            className="mac-button-secondary px-4 py-2 rounded-xl type-label cursor-pointer"
           >
             Close
           </button>
           <button
             type="button"
             onClick={handleNext}
-            className="mac-button-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+            className="wf-cartoon-card mac-button-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl type-label cursor-pointer"
           >
             <span>{current.actionLabel}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />

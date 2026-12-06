@@ -80,6 +80,14 @@ import {
   type NutritionRiskLabSummary,
 } from '../engine/nutritionRiskContract';
 import { NutritionWorkflowBranch } from './workflow/NutritionWorkflowBranch';
+import {
+  DatasetDecisionTriagePanel,
+  TRIAGE_LANE_LABELS,
+} from './DatasetDecisionTriagePanel';
+import type {
+  DatasetTriageDecisionResult,
+  DatasetTriageLane,
+} from '../types/decisions';
 
 const LazyWorkflowGraphView = lazy(() =>
   import('./workflow/WorkflowGraphView').then((m) => ({ default: m.WorkflowGraphView }))
@@ -144,6 +152,7 @@ function readDatasetQueryFromHash(): {
   bucket: DatasetBucket | null;
   blocker: ReviewBlockerBucket | 'all' | null;
   taskId: string | null;
+  demo: boolean;
   nodeId: WorkflowNodeId | null;
   releaseId: string | null;
   search: string | null;
@@ -158,6 +167,7 @@ function readDatasetQueryFromHash(): {
       bucket: null,
       blocker: null,
       taskId: null,
+      demo: false,
       nodeId: null,
       releaseId: null,
       search: null,
@@ -175,6 +185,7 @@ function readDatasetQueryFromHash(): {
     bucket: rawBucket && VALID_BUCKETS.includes(rawBucket) ? rawBucket : null,
     blocker: rawBlocker && VALID_BLOCKERS.includes(rawBlocker) ? rawBlocker : null,
     taskId: params.get('task'),
+    demo: params.get('demo') === '1',
     nodeId: rawNode && VALID_WORKFLOW_NODES.includes(rawNode) ? rawNode : null,
     releaseId: params.get('release'),
     search: params.get('q'),
@@ -188,6 +199,7 @@ function writeDatasetQueryToHash(state: {
   bucket: DatasetBucket;
   blocker: ReviewBlockerBucket | 'all';
   taskId: string | null;
+  demo: boolean;
   nodeId: WorkflowNodeId | null;
   releaseId: string | null;
   search: string;
@@ -199,6 +211,7 @@ function writeDatasetQueryToHash(state: {
   if (state.bucket !== 'all') params.set('bucket', state.bucket);
   if (state.blocker !== 'all') params.set('blocker', state.blocker);
   if (state.taskId) params.set('task', state.taskId);
+  if (state.tab === 'focus' && state.demo) params.set('demo', '1');
   if (state.tab === 'workflow' && state.nodeId) params.set('node', state.nodeId);
   if (state.releaseId) params.set('release', state.releaseId);
   if (state.search.trim()) params.set('q', state.search.trim());
@@ -266,7 +279,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const [focusTaskId, setFocusTaskId] = useState<string | null>(initialQuery.taskId);
-  const [focusIsDemo, setFocusIsDemo] = useState(false);
+  const [focusIsDemo, setFocusIsDemo] = useState<boolean>(initialQuery.demo);
   const [reviewTaskId, setReviewTaskId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(
     null
@@ -352,6 +365,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
       bucket,
       blocker: blockerFilter,
       taskId: activeTab === 'focus' ? focusTaskId : null,
+      demo: focusIsDemo,
       nodeId: activeTab === 'workflow' ? selectedWorkflowNodeId : null,
       releaseId: selectedWorkflowReleaseId,
       search,
@@ -363,6 +377,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
     bucket,
     blockerFilter,
     focusTaskId,
+    focusIsDemo,
     selectedWorkflowNodeId,
     selectedWorkflowReleaseId,
     search,
@@ -588,6 +603,46 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
     search,
     splitOverlaps,
   ]);
+
+  // Calibrated Gemini Decision 1 Triage state (proposal-only session cache)
+  const [decisionsBySampleId, setDecisionsBySampleId] = useState<
+    Record<string, DatasetTriageDecisionResult>
+  >({});
+  const [selectedTriageSampleId, setSelectedTriageSampleId] = useState<string | null>(null);
+  const [sortByReadiness, setSortByReadiness] = useState(false);
+  const [triageLaneFilter, setTriageLaneFilter] = useState<
+    DatasetTriageLane | 'human_review' | 'all'
+  >('all');
+
+  const handleRecordDecision = useCallback((result: DatasetTriageDecisionResult) => {
+    setDecisionsBySampleId((prev) => ({
+      ...prev,
+      [result.sampleId]: result,
+    }));
+  }, []);
+
+  const handleClearDecisions = useCallback(() => {
+    setDecisionsBySampleId({});
+    setTriageLaneFilter('all');
+    setSortByReadiness(false);
+  }, []);
+
+  const displayedRealTasks = useMemo(() => {
+    let list = filteredRealTasks;
+    if (triageLaneFilter !== 'all') {
+      list = list.filter(
+        (t) => decisionsBySampleId[t.sampleId]?.triageLane.effectiveChoice === triageLaneFilter
+      );
+    }
+    if (sortByReadiness) {
+      list = [...list].sort((a, b) => {
+        const scoreA = decisionsBySampleId[a.sampleId]?.readiness.score ?? -1;
+        const scoreB = decisionsBySampleId[b.sampleId]?.readiness.score ?? -1;
+        return scoreB - scoreA;
+      });
+    }
+    return list;
+  }, [filteredRealTasks, triageLaneFilter, sortByReadiness, decisionsBySampleId]);
 
   // Review queue tasks
   const reviewQueueTasks = useMemo(() => {
@@ -1331,18 +1386,24 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
 
   // Render distraction-free Focus Mode when active (strictly zero workflow graph or 3D code mounted!)
   if (activeTab === 'focus') {
-    const queue = focusIsDemo ? demoTasks : filteredRealTasks.length > 0 ? filteredRealTasks : realTasks;
+    const isDemoFocus =
+      focusIsDemo || Boolean(focusTaskId && demoTasks.some((t) => t.id === focusTaskId));
+    const queue = isDemoFocus
+      ? demoTasks
+      : filteredRealTasks.length > 0
+        ? filteredRealTasks
+        : realTasks;
     return (
       <FocusLabelingView
         tasks={queue}
         activeTaskId={focusTaskId}
         onSelectTask={setFocusTaskId}
-        onBack={() => setActiveTab(focusIsDemo ? 'demo' : 'tasks')}
+        onBack={() => setActiveTab(isDemoFocus ? 'demo' : 'tasks')}
         onCommitIntent={handleCommitIntent}
         onAttachImage={handleAttachImage}
         onRefreshTask={handleRefreshSingleTask}
         onOpenSpeciesReference={() => navigate('species')}
-        isDemoWorkspace={focusIsDemo}
+        isDemoWorkspace={isDemoFocus}
       />
     );
   }
@@ -1359,14 +1420,21 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
       {/* Dataset Header — calm, focused, single primary CTA */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#DCDFD5] pb-4">
         <div>
-          <p className="text-xs font-medium text-[#5A685E]">PeteyCare Lab · Datasets</p>
-          <h1 className="mt-0.5 font-serif text-2xl sm:text-3xl font-medium text-[#1A241D]">
+          <p className="type-meta font-semibold text-[#5A685E]">PeteyCare Lab · Datasets</p>
+          <h1 className="mt-1 type-page-title sm:text-[32px] text-[#1A241D]">
             Specimen Dataset
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#4F5D53] font-mono tabular-nums">
-            {realTasks.length === 0
-              ? '0 photos imported · import real specimen photos to begin labeling'
-              : `${realTasks.length} photos · ${bucketCounts['to-label']} to label · ${bucketCounts['needs-review']} needs review · ${bucketCounts.approved} approved`}
+          <p className="mt-1.5 type-body text-[#4F5D53] tabular-nums">
+            {realTasks.length === 0 ? (
+              '0 photos imported · import real specimen photos to begin labeling'
+            ) : (
+              <>
+                <span className="type-data text-[#1A241D]">{realTasks.length}</span> photos ·{' '}
+                <span className="type-data text-[#1A241D]">{bucketCounts['to-label']}</span> to label ·{' '}
+                <span className="type-data text-[#1A241D]">{bucketCounts['needs-review']}</span> needs review ·{' '}
+                <span className="type-data text-[#1A241D]">{bucketCounts.approved}</span> approved
+              </>
+            )}
           </p>
         </div>
 
@@ -1379,7 +1447,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 setImportSourceTab('photos');
                 setImportOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1E4332] text-white text-sm font-medium hover:bg-[#163426] cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-4 h-4" />
               Import photos
@@ -1392,7 +1460,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   setImportSourceTab('photos');
                   setImportOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] text-xs sm:text-sm font-medium text-[#1A241D] hover:bg-[#F0EFE9] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] type-label text-[#1A241D] hover:bg-[#F0EFE9] cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-4 h-4" />
                 Import
@@ -1401,7 +1469,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 type="button"
                 data-testid="label-next-primary-btn"
                 onClick={() => openFocusMode(null, false)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1E4332] text-white text-sm font-medium hover:bg-[#163426] cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4" />
                 Label next
@@ -1441,7 +1509,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 type="button"
                 data-testid={`dataset-tab-${item.id}`}
                 onClick={() => setActiveTab(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg type-label inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   active
                     ? 'bg-[#1E4332] text-white'
                     : 'text-[#334138] hover:bg-[#EAECE4]'
@@ -1450,8 +1518,8 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 <span>{item.label}</span>
                 {item.count !== null && item.count > 0 && (
                   <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-white/80' : 'text-[#5A685E]'
+                    className={`type-data text-[13px] ${
+                      active ? 'text-white/85' : 'text-[#5A685E]'
                     }`}
                   >
                     {item.count}
@@ -1466,16 +1534,16 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           type="button"
           data-testid="dataset-tab-demo"
           onClick={() => setActiveTab('demo')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label border transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'demo'
               ? 'border-[#78490B] bg-[#F7EBD7] text-[#5C3706]'
               : 'border-[#DCDFD5] bg-[#FCFBF8] text-[#4F5D53] hover:bg-[#F0EFE9]'
           }`}
         >
-          <FlaskConical className="w-3.5 h-3.5" />
+          <FlaskConical className="w-4 h-4" />
           <span>Demo workspace</span>
           {demoTasks.length > 0 && (
-            <span className="font-mono text-[11px] tabular-nums">{demoTasks.length}</span>
+            <span className="type-data text-[13px]">{demoTasks.length}</span>
           )}
         </button>
       </nav>
@@ -1484,7 +1552,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
       {notice && (
         <div
           role="status"
-          className={`px-3.5 py-2.5 rounded-lg border text-xs sm:text-sm flex items-center justify-between gap-3 ${
+          className={`px-4 py-3 rounded-lg border type-body flex items-center justify-between gap-3 ${
             notice.tone === 'warn'
               ? 'bg-[#FDF1F0] border-[#E7C2BE] text-[#7D1D18]'
               : notice.tone === 'ok'
@@ -1508,12 +1576,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
       {recoveredDrafts.length > 0 && (
         <div
           data-testid="recovered-drafts-banner"
-          className="rounded-lg border border-[#E2D9C5] bg-[#FAF6EC] px-3.5 py-2.5 text-xs text-[#5C3706] flex flex-wrap items-center justify-between gap-2"
+          className="rounded-lg border border-[#E2D9C5] bg-[#FAF6EC] px-4 py-3 type-body text-[#5C3706] flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 shrink-0 text-[#78490B]" />
             <span>
-              <strong>{recoveredDrafts.length}</strong> unsynced annotation draft
+              <strong className="type-data">{recoveredDrafts.length}</strong> unsynced annotation draft
               {recoveredDrafts.length === 1 ? '' : 's'} saved in this browser
               {recoveredDrafts.some((d) => d.syncStatus === 'sync_failed' || d.syncStatus === 'conflict')
                 ? ' (includes failed sync ready to retry)'
@@ -1536,14 +1604,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   openFocusMode(null, false);
                 }
               }}
-              className="px-2.5 py-1 rounded bg-[#78490B] text-white font-medium hover:bg-[#5E3808] cursor-pointer"
+              className="px-3 py-1.5 rounded bg-[#78490B] text-white type-meta font-semibold hover:bg-[#5E3808] cursor-pointer"
             >
               Resume draft
             </button>
             <button
               type="button"
               onClick={() => taskStore.clearAll()}
-              className="px-2 py-1 rounded border border-[#D8C9A9] bg-white text-[#5C3706] font-medium hover:bg-[#F5EFE2] cursor-pointer"
+              className="px-3 py-1.5 rounded border border-[#D8C9A9] bg-white text-[#5C3706] type-meta font-semibold hover:bg-[#F5EFE2] cursor-pointer"
             >
               Clear drafts
             </button>
@@ -1557,17 +1625,17 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           {/* Compact single-row pipeline summary — NO large graph above the task table */}
           <div
             data-testid="tasks-workflow-summary"
-            className="rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+            className="wf-cartoon-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-              <span className="font-semibold text-[#1A241D]">Next:</span>
-              <span className="text-[#334138]">{workflowGraph.nextAction.summary}</span>
+              <span className="type-label text-[#141E18]">Next:</span>
+              <span className="type-body text-[#29362E]">{workflowGraph.nextAction.summary}</span>
               <span aria-hidden="true" className="text-[#9AA89F]">
                 ·
               </span>
               <span
-                className={`font-mono text-[11px] tabular-nums ${
-                  workflowGraph.totalBlockerCount > 0 ? 'text-[#8F241E]' : 'text-[#1E4332]'
+                className={`type-meta font-semibold tabular-nums ${
+                  workflowGraph.totalBlockerCount > 0 ? 'text-[#8F241E]' : 'text-[#1D5A3D]'
                 }`}
               >
                 {workflowGraph.nextAction.blockerSummary}
@@ -1577,27 +1645,24 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               <button
                 type="button"
                 onClick={() => handleWorkflowAction(workflowGraph.nextAction.action)}
-                className="font-medium text-[#1E4332] hover:underline cursor-pointer"
+                className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
                 {workflowGraph.nextAction.action.label}
               </button>
-              <span aria-hidden="true" className="text-[#C5CCC3]">
-                |
-              </span>
               <button
                 type="button"
                 data-testid="open-workflow-btn"
                 onClick={() => setActiveTab('workflow')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#DCDFD5] bg-white text-[#1A241D] font-medium hover:bg-[#F4F3EE] cursor-pointer"
+                className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
                 <span>Open workflow</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           {loadingTasks ? (
-            <div className="mac-panel p-10 flex items-center justify-center gap-2 text-sm text-[#4F5D53]">
+            <div className="mac-panel p-10 flex items-center justify-center gap-2 type-body text-[#4F5D53]">
               <Loader2 className="w-4 h-4 animate-spin" />
               Loading dataset…
             </div>
@@ -1610,10 +1675,10 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               <div className="w-11 h-11 rounded-xl bg-[#EAF1EC] text-[#1E4332] mx-auto flex items-center justify-center">
                 <ImagePlus className="w-5 h-5" />
               </div>
-              <h2 className="mt-4 font-serif text-2xl font-medium text-[#1A241D]">
+              <h2 className="mt-4 type-section-title text-[#1A241D]">
                 Start with real specimen photos
               </h2>
-              <p className="mt-2 text-sm text-[#4F5D53] max-w-md mx-auto leading-relaxed">
+              <p className="mt-2 type-body text-[#4F5D53] max-w-md mx-auto">
                 Import a batch of original plant photos, CSV/JSONL records, or Detection Lens scans.
                 Once imported, click <strong className="text-[#1A241D]">Label next</strong> to label
                 photos one by one in distraction-free Focus mode.
@@ -1625,7 +1690,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                     setImportSourceTab('photos');
                     setImportOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1E4332] text-white text-sm font-medium hover:bg-[#163426] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] cursor-pointer whitespace-nowrap"
                 >
                   <Upload className="w-4 h-4" />
                   Import photos
@@ -1633,7 +1698,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('demo')}
-                  className="text-xs sm:text-sm font-medium text-[#4F5D53] hover:text-[#1E4332] hover:underline cursor-pointer"
+                  className="type-label text-[#4F5D53] hover:text-[#1E4332] hover:underline cursor-pointer"
                 >
                   Try synthetic fixtures in Demo workspace →
                 </button>
@@ -1660,14 +1725,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                         type="button"
                         data-testid={`bucket-tab-${b.id}`}
                         onClick={() => setBucket(b.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                        className={`px-3 py-1.5 rounded-lg type-label inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                           active
                             ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
                             : 'border-transparent bg-transparent text-[#4F5D53] hover:bg-[#EAECE4]'
                         }`}
                       >
                         <span>{b.label}</span>
-                        <span className="font-mono text-[11px] tabular-nums">
+                        <span className="type-data text-[13px]">
                           {bucketCounts[b.id]}
                         </span>
                       </button>
@@ -1677,56 +1742,79 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
 
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1 sm:w-64">
-                    <Search className="w-3.5 h-3.5 text-[#5A685E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-4 h-4 text-[#5A685E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search sample ID, plant, species…"
-                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] text-xs text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
+                      className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] type-label font-normal text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => setFilterDrawerOpen(true)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border type-label cursor-pointer shrink-0 whitespace-nowrap ${
                       activeFilterCount > 0
                         ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
                         : 'border-[#DCDFD5] bg-[#FCFBF8] text-[#334138] hover:bg-[#F0EFE9]'
                     }`}
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <SlidersHorizontal className="w-4 h-4" />
                     <span>Filters</span>
                     {activeFilterCount > 0 && (
-                      <span className="font-mono text-[11px] tabular-nums">{activeFilterCount}</span>
+                      <span className="type-data text-[13px]">{activeFilterCount}</span>
                     )}
                   </button>
                 </div>
               </div>
 
+              {/* Calibrated Gemini Decision 1 Triage Panel */}
+              <DatasetDecisionTriagePanel
+                visibleTasks={filteredRealTasks}
+                decisionsBySampleId={decisionsBySampleId}
+                onRecordDecision={handleRecordDecision}
+                onClearDecisions={handleClearDecisions}
+                selectedSampleId={selectedTriageSampleId}
+                onSelectSampleId={setSelectedTriageSampleId}
+                sortByReadiness={sortByReadiness}
+                onToggleSortByReadiness={setSortByReadiness}
+                laneFilter={triageLaneFilter}
+                onChangeLaneFilter={setTriageLaneFilter}
+                onOpenFocusTask={(taskId) => openFocusMode(taskId, false)}
+                computeBlockersForTask={(t) =>
+                  computeTaskBlockerReasons(
+                    t,
+                    splitOverlaps.overlappingPlantIds,
+                    splitOverlaps.overlappingClusterIds
+                  ).map((b) => BLOCKER_LABELS[b])
+                }
+              />
+
               {/* Clean scannable table */}
               <div className="mac-panel overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[#E5E6DF] bg-[#F7F6F1] text-[#4F5D53]">
-                        <th className="py-2.5 px-3 font-medium">Specimen</th>
-                        <th className="py-2.5 px-3 font-medium">Plant / Group</th>
-                        <th className="py-2.5 px-3 font-medium">Human label</th>
-                        <th className="py-2.5 px-3 font-medium">Status</th>
-                        <th className="py-2.5 px-3 font-medium">Blockers</th>
-                        <th className="py-2.5 px-3 font-medium text-right">Action</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Specimen</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Plant / Group</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Human label</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Status</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Blockers</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold">Calibrated Triage</th>
+                        <th className="py-2.5 px-3 type-meta font-semibold text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#ECECE5]">
-                      {filteredRealTasks.length === 0 ? (
+                      {displayedRealTasks.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-8 px-4 text-center text-[#5A685E]">
+                          <td colSpan={7} className="py-8 px-4 text-center type-body text-[#5A685E]">
                             No tasks match the current view and filters.
                           </td>
                         </tr>
                       ) : (
-                        filteredRealTasks.slice(0, 100).map((task) => {
+                        displayedRealTasks.slice(0, 100).map((task) => {
                           const blockers = computeTaskBlockerReasons(
                             task,
                             splitOverlaps.overlappingPlantIds,
@@ -1737,10 +1825,17 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                               ? 'Unsure'
                               : getSpeciesById(task.groundTruthSpeciesId).commonName
                             : 'Unlabeled';
+                          const decision = decisionsBySampleId[task.sampleId];
+                          const isSelectedTriage = selectedTriageSampleId === task.sampleId;
                           return (
                             <tr
                               key={task.id}
-                              className="hover:bg-[#F7F6F1]/80 transition-colors"
+                              onClick={() => setSelectedTriageSampleId(task.sampleId)}
+                              className={`transition-colors cursor-pointer ${
+                                isSelectedTriage
+                                  ? 'bg-[#EAEFE7]'
+                                  : 'hover:bg-[#F7F6F1]/80'
+                              }`}
                             >
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center gap-2.5">
@@ -1756,29 +1851,29 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                                     )}
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="font-mono font-semibold text-[#1A241D] truncate">
+                                    <p className="type-data text-[13px] font-semibold text-[#1A241D] truncate">
                                       {task.sampleId}
                                     </p>
-                                    <p className="text-[11px] text-[#5A685E] font-mono">
-                                      rev {task.revisionCount} · {task.split}
+                                    <p className="type-meta text-[#5A685E]">
+                                      <span className="type-data text-[13px]">rev {task.revisionCount}</span> · {task.split}
                                     </p>
                                   </div>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-[#334138]">
+                              <td className="py-2.5 px-3 type-data text-[13px] text-[#334138]">
                                 {task.plantInstanceId || '—'}
                               </td>
-                              <td className="py-2.5 px-3 font-medium text-[#1A241D]">
+                              <td className="py-2.5 px-3 type-label text-[#1A241D]">
                                 {speciesName}
                               </td>
                                 <td className="py-2.5 px-3">
-                                  <div className="flex flex-col gap-0.5">
+                                  <div className="flex flex-col gap-0.5 type-meta">
                                     {task.humanReviewed ? (
-                                      <span className="text-[#1E4332] font-medium">Approved</span>
+                                      <span className="text-[#1E4332] font-semibold">Approved</span>
                                     ) : task.status === 'review' ? (
-                                      <span className="text-[#8F241E] font-medium">Flagged</span>
+                                      <span className="text-[#8F241E] font-semibold">Flagged</span>
                                     ) : task.status === 'labeled' ? (
-                                      <span className="text-[#78490B] font-medium">
+                                      <span className="text-[#78490B] font-semibold">
                                         Saved · pending review
                                       </span>
                                     ) : (
@@ -1789,7 +1884,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                                       if (!draft) return null;
                                       return (
                                         <span
-                                          className={`text-[11px] font-medium ${
+                                          className={`type-meta font-semibold ${
                                             draft.syncStatus === 'sync_failed' ||
                                             draft.syncStatus === 'conflict'
                                               ? 'text-[#8F241E]'
@@ -1806,32 +1901,56 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                                     })()}
                                   </div>
                                 </td>
-                              <td className="py-2.5 px-3">
+                              <td className="py-2.5 px-3 type-meta">
                                 {blockers.length === 0 ? (
                                   <span className="text-[#1E4332]">None</span>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       setBlockerFilter(blockers[0]);
                                       setReviewTaskId(task.id);
                                       setActiveTab('review');
                                     }}
-                                    className="text-[#8F241E] hover:underline text-left cursor-pointer"
+                                    className="text-[#8F241E] font-semibold hover:underline text-left cursor-pointer"
                                   >
                                     {BLOCKER_LABELS[blockers[0]]}
                                     {blockers.length > 1 ? ` +${blockers.length - 1}` : ''}
                                   </button>
                                 )}
                               </td>
+                              <td className="py-2.5 px-3 type-meta">
+                                {decision ? (
+                                  <div className="space-y-0.5">
+                                    <p className="text-[#141E18] font-semibold">
+                                      <span className="type-data text-[13px] text-[#1E4332]">
+                                        {decision.readiness.score.toFixed(2)}/3
+                                      </span>{' '}
+                                      · {TRIAGE_LANE_LABELS[decision.triageLane.effectiveChoice]}
+                                    </p>
+                                    <p className="text-[#425048]">
+                                      predicted · conf{' '}
+                                      <span className="type-data text-[13px]">
+                                        {Math.round(decision.triageLane.confidence * 100)}%
+                                      </span>
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <span className="text-[#5A685E]">Not scored</span>
+                                )}
+                              </td>
                               <td className="py-2.5 px-3 text-right">
                                 <button
                                   type="button"
-                                  onClick={() => openFocusMode(task.id, false)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#DCDFD5] bg-white text-xs font-medium text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openFocusMode(task.id, false);
+                                  }}
+                                  className="mac-button-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-lg type-meta font-semibold text-[#1E4332] cursor-pointer whitespace-nowrap"
                                 >
                                   <span>{task.status === 'unlabeled' ? 'Label' : 'Open'}</span>
-                                  <ArrowRight className="w-3 h-3" />
+                                  <ArrowRight className="w-3.5 h-3.5" />
                                 </button>
                               </td>
                             </tr>
@@ -1856,13 +1975,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               <button
                 type="button"
                 onClick={() => setBlockerFilter('all')}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border type-label cursor-pointer whitespace-nowrap ${
                   blockerFilter === 'all'
                     ? 'border-[#1E4332] bg-[#1E4332] text-white'
                     : 'border-[#DCDFD5] bg-[#FCFBF8] text-[#334138] hover:bg-[#F0EFE9]'
                 }`}
               >
-                All review ({reviewQueueTasks.length})
+                All review (<span className="type-data text-[13px]">{reviewQueueTasks.length}</span>)
               </button>
               {(
                 [
@@ -1882,14 +2001,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                     type="button"
                     data-testid={`review-blocker-${bKey}`}
                     onClick={() => setBlockerFilter(active ? 'all' : bKey)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg border type-label cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                       active
                         ? 'border-[#8F241E] bg-[#FDF1F0] text-[#7D1D18]'
                         : 'border-[#DCDFD5] bg-[#FCFBF8] text-[#334138] hover:bg-[#F0EFE9]'
                     }`}
                   >
                     <span>{BLOCKER_LABELS[bKey]}</span>
-                    <span className="font-mono text-[11px] tabular-nums">{count}</span>
+                    <span className="type-data text-[13px]">{count}</span>
                   </button>
                 );
               })}
@@ -1899,15 +2018,15 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               type="button"
               disabled={realTasks.length === 0}
               onClick={handleAssignConnectedSplits}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] text-xs font-medium text-[#1A241D] hover:bg-[#F0EFE9] disabled:opacity-45 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] type-label text-[#1A241D] hover:bg-[#F0EFE9] disabled:opacity-45 cursor-pointer shrink-0 whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className="w-4 h-4" />
               Group &amp; split by plant/cluster
             </button>
           </div>
 
           {reviewQueueTasks.length === 0 || !activeReviewTask ? (
-            <div className="mac-panel p-8 text-center text-sm text-[#4F5D53]">
+            <div className="mac-panel p-8 text-center type-body text-[#4F5D53]">
               No items require review in this bucket.
             </div>
           ) : (
@@ -1926,17 +2045,17 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                       key={t.id}
                       type="button"
                       onClick={() => setReviewTaskId(t.id)}
-                      className={`w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3.5 py-3 transition-colors cursor-pointer ${
                         selected ? 'bg-[#E8F0EB]' : 'bg-[#FCFBF8] hover:bg-[#F5F5F0]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#1A241D] truncate">
+                        <span className="type-data text-[13px] font-semibold text-[#1A241D] truncate">
                           {t.sampleId}
                         </span>
-                        <span className="font-mono text-[11px] text-[#5A685E]">{t.split}</span>
+                        <span className="type-data text-[13px] text-[#5A685E]">{t.split}</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#334138]">
+                      <p className="mt-0.5 type-label text-[#334138]">
                         {t.groundTruthSpeciesId
                           ? t.groundTruthSpeciesId === UNKNOWN_SPECIES_ID
                             ? 'Unsure'
@@ -1945,7 +2064,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                         {t.flagReason ? ` · Flag: ${t.flagReason}` : ''}
                       </p>
                       {reasons.length > 0 && (
-                        <p className="mt-0.5 text-[11px] text-[#8F241E]">
+                        <p className="mt-0.5 type-meta text-[#8F241E]">
                           {reasons.map((r) => BLOCKER_LABELS[r]).join(' · ')}
                         </p>
                       )}
@@ -1955,13 +2074,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               </div>
 
               {/* Side-by-side Review Inspector */}
-              <div className="lg:col-span-8 mac-panel p-4 space-y-4">
+              <div className="lg:col-span-8 mac-panel p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECECE5] pb-3">
                   <div>
-                    <h3 className="font-mono text-sm font-semibold text-[#1A241D]">
+                    <h3 className="type-card-title type-data text-[#1A241D]">
                       {activeReviewTask.sampleId}
                     </h3>
-                    <p className="text-xs text-[#5A685E]">
+                    <p className="type-meta text-[#5A685E] mt-0.5">
                       Human label:{' '}
                       <strong className="text-[#1A241D]">
                         {activeReviewTask.groundTruthSpeciesId
@@ -1970,13 +2089,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                             : getSpeciesById(activeReviewTask.groundTruthSpeciesId).commonName
                           : 'Not labeled yet'}
                       </strong>{' '}
-                      · rev {activeReviewTask.revisionCount}
+                      · <span className="type-data text-[13px]">rev {activeReviewTask.revisionCount}</span>
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => openFocusMode(activeReviewTask.id, false)}
-                    className="px-3 py-1.5 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-white type-label text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer whitespace-nowrap"
                   >
                     Edit label in Focus mode
                   </button>
@@ -1992,21 +2111,21 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                         className="w-full h-full object-contain"
                       />
                     ) : (
-                      <p className="text-xs text-[#5A685E] px-4 text-center">
+                      <p className="type-meta text-[#5A685E] px-4 text-center">
                         No preview photo attached locally.
                       </p>
                     )}
                   </div>
 
                   {/* Rights, attribution & grouping controls */}
-                  <div className="space-y-2.5 text-xs">
-                    <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Rights review</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Rights review</span>
                         <select
                           value={reviewRights}
                           onChange={(e) => setReviewRights(e.target.value as RightsReviewStatus)}
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                         >
                           <option value="unreviewed">Unreviewed</option>
                           <option value="approved">Approved</option>
@@ -2015,11 +2134,11 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                       </label>
 
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Dataset split</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Dataset split</span>
                         <select
                           value={reviewSplit}
                           onChange={(e) => setReviewSplit(e.target.value as DatasetSplit)}
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                         >
                           <option value="unassigned">Unassigned</option>
                           <option value="train">Train</option>
@@ -2036,82 +2155,82 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                         onChange={(e) => setReviewOriginal(e.target.checked)}
                         className="accent-[#1E4332]"
                       />
-                      <span className="text-[#1A241D]">
+                      <span className="type-label font-normal text-[#1A241D]">
                         Original unmodified specimen photograph
                       </span>
                     </label>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Plant instance ID</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Plant instance ID</span>
                         <input
                           type="text"
                           value={reviewPlantId}
                           onChange={(e) => setReviewPlantId(e.target.value)}
                           placeholder="PLT-MON-001"
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 font-mono text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-data"
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Cluster ID</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Cluster ID</span>
                         <input
                           type="text"
                           value={reviewClusterId}
                           onChange={(e) => setReviewClusterId(e.target.value)}
                           placeholder="cluster-001"
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 font-mono text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-data"
                         />
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Household / site ID</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Household / site ID</span>
                         <input
                           type="text"
                           value={reviewHouseholdId}
                           onChange={(e) => setReviewHouseholdId(e.target.value)}
                           placeholder="optional"
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 font-mono text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-data"
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Creator</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Creator</span>
                         <input
                           type="text"
                           value={reviewCreator}
                           onChange={(e) => setReviewCreator(e.target.value)}
                           placeholder="Photographer name"
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                         />
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">License</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">License</span>
                         <input
                           type="text"
                           value={reviewLicense}
                           onChange={(e) => setReviewLicense(e.target.value)}
                           placeholder="CC-BY-4.0"
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[#4F5D53] font-medium">Source URL / URI</span>
+                        <span className="block type-meta font-semibold text-[#4F5D53]">Source URL / URI</span>
                         <input
                           type="text"
                           value={reviewSourceUrl}
                           onChange={(e) => setReviewSourceUrl(e.target.value)}
                           placeholder="internal://..."
-                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                         />
                       </label>
                     </div>
 
                     {activeReviewTask.preAnnotation && (
-                      <div className="pt-1 flex items-center justify-between text-[11px] text-[#5A685E]">
+                      <div className="pt-1 flex items-center justify-between type-meta text-[#5A685E]">
                         <span>
                           Model prediction:{' '}
                           {reviewRevealModel
@@ -2121,7 +2240,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                         <button
                           type="button"
                           onClick={() => setReviewRevealModel((v) => !v)}
-                          className="text-[#1E4332] hover:underline cursor-pointer"
+                          className="type-meta font-semibold text-[#1E4332] hover:underline cursor-pointer"
                         >
                           {reviewRevealModel ? 'Hide' : 'Reveal'}
                         </button>
@@ -2131,7 +2250,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 </div>
 
                 <div className="pt-3 border-t border-[#ECECE5] flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-[#5A685E]">
+                  <p className="type-meta text-[#5A685E]">
                     Approving records explicit human evaluation review — bulk model guesses are never
                     accepted as evaluation truth.
                   </p>
@@ -2140,12 +2259,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                     data-testid="approve-evaluation-btn"
                     disabled={reviewBusy || !activeReviewTask.groundTruthSpeciesId}
                     onClick={handleApproveReview}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E4332] text-white text-xs font-medium hover:bg-[#163426] disabled:opacity-45 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                   >
                     {reviewBusy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <ShieldCheck className="w-4 h-4" />
                     )}
                     Approve for evaluation
                   </button>
@@ -2159,19 +2278,19 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
       {/* ==================== TAB 2B: WORKFLOW (LENS & NUTRITION RESEARCH BRANCHES) ==================== */}
       {activeTab === 'workflow' && (
         <div className="space-y-4">
-          <div className="mac-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="wf-cartoon-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#556359]">
+              <p className="type-label text-[#425048]">
                 Research Pipeline Branch
               </p>
-              <p className="text-xs text-[#3C4B40]">
+              <p className="type-body text-[#29362E]">
                 Lens species vision and Nutrition Risk Research stay strictly separated with independent datasets, splits, and gates.
               </p>
             </div>
             <div
               role="tablist"
               aria-label="Workflow branch selector"
-              className="inline-flex rounded-lg border border-[#D4D8CE] bg-[#F2F3EE] p-1 text-xs"
+              className="inline-flex items-center gap-2.5"
             >
               <button
                 type="button"
@@ -2179,11 +2298,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 aria-selected={workflowBranch === 'lens'}
                 data-testid="workflow-branch-lens"
                 onClick={() => setWorkflowBranch('lens')}
-                className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors ${
-                  workflowBranch === 'lens'
-                    ? 'bg-[#224434] text-white'
-                    : 'text-[#3F4E43] hover:text-[#162019]'
-                }`}
+                className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
                 Lens Vision Pipeline
               </button>
@@ -2193,11 +2308,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 aria-selected={workflowBranch === 'nutrition'}
                 data-testid="workflow-branch-nutrition"
                 onClick={() => setWorkflowBranch('nutrition')}
-                className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer transition-colors ${
-                  workflowBranch === 'nutrition'
-                    ? 'bg-[#224434] text-white'
-                    : 'text-[#3F4E43] hover:text-[#162019]'
-                }`}
+                className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
                 Nutrition Research
               </button>
@@ -2212,7 +2323,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           ) : (
             <Suspense
               fallback={
-                <div className="mac-panel p-10 flex items-center justify-center gap-2 text-sm text-[#4F5D53]">
+                <div className="mac-panel p-10 flex items-center justify-center gap-2 type-body text-[#4F5D53]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Loading pipeline map…
                 </div>
@@ -2239,33 +2350,38 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           <div className="mac-panel p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-[#5A685E]">
-                  Immutable Server Release Contract · Taxonomy petey-lens-1
+                <p className="type-meta font-semibold text-[#5A685E]">
+                  Immutable Server Release Contract · Taxonomy{' '}
+                  <span className="type-data text-[13px]">petey-lens-1</span>
                 </p>
-                <h2 className="mt-0.5 font-serif text-xl font-medium text-[#1A241D]">
+                <h2 className="mt-0.5 type-section-title text-[#1A241D]">
                   Verified Dataset Releases
                 </h2>
-                <p className="mt-1 text-xs text-[#4F5D53] max-w-2xl">
+                <p className="mt-1 type-body text-[#4F5D53] max-w-2xl">
                   Freezing reads persisted PostgreSQL annotations, verifies original image bytes and
                   SHA-256 digests in private storage, checks plant/cluster/household split isolation,
                   and seals an immutable release record.
                 </p>
               </div>
-              <div className="text-xs font-mono text-[#4F5D53] shrink-0">
+              <div className="type-meta text-[#4F5D53] shrink-0">
                 Private storage:{' '}
-                <span className={storageConfigured ? 'text-[#1E4332] font-semibold' : 'text-[#8F241E] font-semibold'}>
+                <span
+                  className={`type-data text-[13px] font-semibold ${
+                    storageConfigured ? 'text-[#1E4332]' : 'text-[#8F241E]'
+                  }`}
+                >
                   {storageConfigured ? 'configured' : 'not configured'}
                 </span>
               </div>
             </div>
 
             {!user && (
-              <div className="rounded-lg border border-[#E2D9C5] bg-[#FAF6EC] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-[#5C3706]">
+              <div className="rounded-lg border border-[#E2D9C5] bg-[#FAF6EC] px-4 py-3 flex items-center justify-between gap-3 type-body text-[#5C3706]">
                 <span>Sign in with Google to freeze or download verified server releases.</span>
                 <button
                   type="button"
                   onClick={() => void signInWithGoogle()}
-                  className="px-3 py-1.5 rounded-lg bg-[#1E4332] text-white font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-[#1E4332] text-white type-label cursor-pointer whitespace-nowrap"
                 >
                   Sign in
                 </button>
@@ -2278,14 +2394,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 value={releaseTagInput}
                 onChange={(e) => setReleaseTagInput(e.target.value)}
                 placeholder="Optional release tag (e.g. petey-lens-1-2026-12-03)"
-                className="flex-1 rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 text-xs font-mono text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
+                className="flex-1 rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 type-data text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
               />
               <button
                 type="button"
                 data-testid="freeze-verified-release-btn"
                 disabled={!user || freezingRelease}
                 onClick={handleFreezeVerifiedRelease}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E4332] text-white text-xs sm:text-sm font-medium hover:bg-[#163426] disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 {freezingRelease ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -2298,9 +2414,9 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 type="button"
                 onClick={handleDownloadPreviewManifest}
                 data-testid="download-preview-manifest-btn"
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#334138] hover:bg-[#F4F3EE] cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-white type-label text-[#334138] hover:bg-[#F4F3EE] cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-4 h-4" />
                 Preview manifest (unverified)
               </button>
             </div>
@@ -2308,8 +2424,8 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
             {/* Clickable Blockers from server freeze or local preview */}
             {(freezeBlockers.length > 0 ||
               (previewAuditView?.status === 'blocked' && previewAuditView.blockers.length > 0)) && (
-              <div className="rounded-lg border border-[#E7C2BE] bg-[#FDF1F0] p-3.5 space-y-2">
-                <p className="text-xs font-semibold text-[#7D1D18] flex items-center gap-1.5">
+              <div className="rounded-lg border border-[#E7C2BE] bg-[#FDF1F0] p-4 space-y-2">
+                <p className="type-label text-[#7D1D18] flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4" />
                   Release blocked — click a blocker to fix affected rows in Review
                 </p>
@@ -2320,13 +2436,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                       ? previewAuditView.blockers
                       : []
                   ).map((b, idx) => (
-                    <li key={`${b.code}-${idx}`} className="flex items-start justify-between gap-2 text-xs">
+                    <li key={`${b.code}-${idx}`} className="flex items-start justify-between gap-2 type-body">
                       <span className="text-[#7D1D18]">{b.message}</span>
                       {b.bucket !== 'other' && b.bucket !== 'storage-integrity' && (
                         <button
                           type="button"
                           onClick={() => handleJumpToBlocker(b)}
-                          className="text-[#1E4332] font-medium hover:underline shrink-0 cursor-pointer"
+                          className="type-label text-[#1E4332] hover:underline shrink-0 cursor-pointer"
                         >
                           Fix in Review →
                         </button>
@@ -2341,21 +2457,21 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           {/* Frozen Releases Registry — Download Verified Release enabled ONLY when status === 'verified' */}
           <div className="mac-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E5E6DF] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#1A241D]">Frozen server releases</h3>
+              <h3 className="type-card-title text-[#1A241D]">Frozen server releases</h3>
               <button
                 type="button"
                 onClick={() => void loadServerReleases()}
-                className="inline-flex items-center gap-1 text-xs text-[#4F5D53] hover:text-[#1E4332] cursor-pointer"
+                className="inline-flex items-center gap-1.5 type-meta font-semibold text-[#4F5D53] hover:text-[#1E4332] cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-4 h-4" />
                 Refresh
               </button>
             </div>
 
             {frozenReleases.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#5A685E]">
+              <div className="p-8 text-center type-body text-[#5A685E]">
                 No verified server releases frozen yet. Only releases with{' '}
-                <code className="font-mono">status=&quot;verified&quot;</code> enable verified
+                <code className="type-data text-[13px]">status=&quot;verified&quot;</code> enable verified
                 bundle downloads.
               </div>
             ) : (
@@ -2367,30 +2483,30 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-semibold text-[#1A241D]">
+                        <span className="type-data font-semibold text-[#1A241D]">
                           {releaseTag}
                         </span>
-                        <span className="font-mono text-[11px] text-[#5A685E]">{id}</span>
+                        <span className="type-data text-[13px] text-[#5A685E]">{id}</span>
                         {view.status === 'verified' ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4332]">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span className="inline-flex items-center gap-1 type-meta font-semibold text-[#1E4332]">
+                            <CheckCircle2 className="w-4 h-4" />
                             Verified
                           </span>
                         ) : (
-                          <span className="text-xs font-medium text-[#8F241E]">
+                          <span className="type-meta font-semibold text-[#8F241E]">
                             {view.status === 'preview' ? 'Preview (unverified)' : 'Blocked'}
                           </span>
                         )}
                       </div>
 
                       {view.status === 'verified' ? (
-                        <p className="text-[11px] font-mono text-[#4F5D53] tabular-nums">
+                        <p className="type-data text-[13px] text-[#4F5D53]">
                           {view.assetCount} assets · {view.plantCount} plants · T:{view.splitCounts.train}{' '}
                           V:{view.splitCounts.val} Te:{view.splitCounts.test} · manifest{' '}
                           {view.manifestSha256.slice(0, 12)}… · audit {view.auditSha256.slice(0, 12)}…
                         </p>
                       ) : (
-                        <p className="text-[11px] text-[#5A685E]">
+                        <p className="type-meta text-[#5A685E]">
                           Not eligible for verified download.
                         </p>
                       )}
@@ -2417,9 +2533,9 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                                 opt.bundle
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1E4332] bg-[#FCFBF8] text-xs font-medium text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#1E4332] bg-[#FCFBF8] type-meta font-semibold text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer whitespace-nowrap"
                           >
-                            <Download className="w-3 h-3" />
+                            <Download className="w-3.5 h-3.5" />
                             {opt.label}
                           </button>
                         ))}
@@ -2452,13 +2568,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           <div className="rounded-xl border border-[#DFC79C] bg-[#FAF4E8] p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-[#78490B] uppercase tracking-wide">
+                <p className="type-meta font-semibold text-[#78490B] uppercase tracking-wide">
                   Isolated Synthetic Sandbox · Excluded from Releases
                 </p>
-                <h2 className="mt-0.5 font-serif text-xl font-medium text-[#1A241D]">
+                <h2 className="mt-0.5 type-section-title text-[#1A241D]">
                   Demo Workspace ({demoTasks.length} synthetic rows)
                 </h2>
-                <p className="mt-1 text-xs text-[#5C3706] max-w-2xl">
+                <p className="mt-1 type-body text-[#5C3706] max-w-2xl">
                   Synthetic fixtures live strictly inside this workspace so you can test Focus mode,
                   keyboard shortcuts, and virtualized queues without contaminating your real dataset
                   or verified releases.
@@ -2469,7 +2585,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   type="button"
                   data-testid="load-demo-batch-btn"
                   onClick={() => handleLoadDemoFixtures(15)}
-                  className="px-3.5 py-2 rounded-lg bg-[#78490B] text-white text-xs font-medium hover:bg-[#5C3706] cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-[#78490B] text-white type-label hover:bg-[#5C3706] cursor-pointer whitespace-nowrap"
                 >
                   Load 15 demo fixtures
                 </button>
@@ -2479,17 +2595,17 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                       type="button"
                       data-testid="label-demo-next-btn"
                       onClick={() => openFocusMode(null, true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E4332] text-white text-xs font-medium hover:bg-[#163426] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] cursor-pointer whitespace-nowrap"
                     >
-                      <Play className="w-3.5 h-3.5" />
+                      <Play className="w-4 h-4" />
                       Label demo batch
                     </button>
                     <button
                       type="button"
                       onClick={handleClearDemoFixtures}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#D8C299] bg-white text-xs font-medium text-[#5C3706] hover:bg-[#F7EFE0] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#D8C299] bg-white type-label text-[#5C3706] hover:bg-[#F7EFE0] cursor-pointer whitespace-nowrap"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                       Clear
                     </button>
                   </>
@@ -2504,11 +2620,11 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 {demoTasks.slice(0, 30).map((t) => (
                   <div
                     key={t.id}
-                    className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    className="px-4 py-2.5 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
-                      <span className="font-mono font-semibold text-[#1A241D]">{t.sampleId}</span>
-                      <span className="ml-2 text-[#78490B]">Synthetic</span>
+                    <div className="min-w-0 type-label font-normal">
+                      <span className="type-data font-semibold text-[#1A241D]">{t.sampleId}</span>
+                      <span className="ml-2 type-meta font-semibold text-[#78490B]">Synthetic</span>
                       <span className="ml-2 text-[#4F5D53]">
                         {t.groundTruthSpeciesId
                           ? getSpeciesById(t.groundTruthSpeciesId).commonName
@@ -2519,7 +2635,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                     <button
                       type="button"
                       onClick={() => openFocusMode(t.id, true)}
-                      className="px-2.5 py-1 rounded border border-[#DCDFD5] bg-white text-xs font-medium text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer"
+                      className="px-3 py-1.5 rounded border border-[#DCDFD5] bg-white type-meta font-semibold text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer whitespace-nowrap"
                     >
                       Open in Focus
                     </button>
@@ -2537,7 +2653,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           <div className="w-full max-w-sm bg-[#FCFBF8] h-full border-l border-[#DCDFD5] p-5 flex flex-col justify-between overflow-y-auto">
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-[#ECECE5] pb-3">
-                <h3 className="text-sm font-semibold text-[#1A241D] flex items-center gap-2">
+                <h3 className="type-card-title text-[#1A241D] flex items-center gap-2">
                   <Filter className="w-4 h-4" />
                   Advanced filters
                 </h3>
@@ -2550,12 +2666,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 </button>
               </div>
 
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-[#334138]">Species</span>
+              <label className="block space-y-1">
+                <span className="block type-label text-[#334138]">Species</span>
                 <select
                   value={speciesFilter}
                   onChange={(e) => setSpeciesFilter(e.target.value)}
-                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 type-label font-normal"
                 >
                   <option value="all">All species</option>
                   {SPECIES_REGISTRY.map((sp) => (
@@ -2567,12 +2683,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 </select>
               </label>
 
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-[#334138]">Split</span>
+              <label className="block space-y-1">
+                <span className="block type-label text-[#334138]">Split</span>
                 <select
                   value={splitFilter}
                   onChange={(e) => setSplitFilter(e.target.value)}
-                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 type-label font-normal"
                 >
                   <option value="all">All splits</option>
                   <option value="unassigned">Unassigned</option>
@@ -2582,14 +2698,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 </select>
               </label>
 
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-[#334138]">Blocker reason</span>
+              <label className="block space-y-1">
+                <span className="block type-label text-[#334138]">Blocker reason</span>
                 <select
                   value={blockerFilter}
                   onChange={(e) =>
                     setBlockerFilter(e.target.value as ReviewBlockerBucket | 'all')
                   }
-                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DCDFD5] bg-white px-3 py-2 type-label font-normal"
                 >
                   <option value="all">Any</option>
                   {(Object.keys(BLOCKER_LABELS) as ReviewBlockerBucket[]).map((k) => (
@@ -2600,8 +2716,8 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 </select>
               </label>
 
-              <div className="space-y-2 pt-2 border-t border-[#ECECE5] text-xs">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="space-y-2.5 pt-2 border-t border-[#ECECE5]">
+                <label className="flex items-center gap-2 type-label font-normal cursor-pointer">
                   <input
                     type="checkbox"
                     checked={disagreementOnly}
@@ -2610,7 +2726,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   />
                   <span>Model vs human disagreements only</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex items-center gap-2 type-label font-normal cursor-pointer">
                   <input
                     type="checkbox"
                     checked={lowConfOnly}
@@ -2632,14 +2748,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   setDisagreementOnly(false);
                   setLowConfOnly(false);
                 }}
-                className="text-xs text-[#4F5D53] hover:text-[#1A241D] cursor-pointer"
+                className="type-label text-[#4F5D53] hover:text-[#1A241D] cursor-pointer"
               >
                 Reset filters
               </button>
               <button
                 type="button"
                 onClick={() => setFilterDrawerOpen(false)}
-                className="px-4 py-2 rounded-lg bg-[#1E4332] text-white text-xs font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label cursor-pointer"
               >
                 Done
               </button>
@@ -2657,10 +2773,10 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           <div className="w-full max-w-xl rounded-xl border border-[#DCDFD5] bg-[#FCFBF8] shadow-xl overflow-hidden flex flex-col max-h-[90dvh]">
             <div className="px-5 py-3.5 border-b border-[#ECECE5] flex items-center justify-between">
               <div>
-                <h2 className="font-serif text-lg font-medium text-[#1A241D]">
+                <h2 className="type-section-title text-[#1A241D]">
                   Import specimen data
                 </h2>
-                <p className="text-xs text-[#5A685E]">
+                <p className="type-meta text-[#5A685E]">
                   Choose source, attach provenance/rights metadata, and import directly into Tasks.
                 </p>
               </div>
@@ -2673,7 +2789,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+            <div className="p-5 overflow-y-auto space-y-4">
               {/* Source tabs (all backed by real existing adapters) */}
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -2694,13 +2810,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setImportSourceTab(tab.id)}
-                      className={`px-3 py-2 rounded-lg border font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`px-3 py-2 rounded-lg border type-label flex items-center justify-center gap-1.5 cursor-pointer ${
                         active
                           ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
                           : 'border-[#DCDFD5] bg-white text-[#4F5D53] hover:bg-[#F5F5F0]'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
+                      <Icon className="w-4 h-4" />
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -2723,12 +2839,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   <button
                     type="button"
                     onClick={() => photoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1E4332] text-[#1E4332] font-medium hover:bg-[#E8F0EB] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1E4332] type-label text-[#1E4332] hover:bg-[#E8F0EB] cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5" />
+                    <Upload className="w-4 h-4" />
                     Choose image files
                   </button>
-                  <p className="text-[11px] text-[#5A685E]">
+                  <p className="type-meta text-[#5A685E]">
                     {pendingPhotoFiles.length > 0
                       ? `${pendingPhotoFiles.length} image file${pendingPhotoFiles.length === 1 ? '' : 's'} selected (${pendingPhotoFiles
                           .slice(0, 3)
@@ -2742,11 +2858,11 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               {importSourceTab === 'csv' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-[#334138]">Paste CSV or JSONL rows</span>
+                    <span className="type-label text-[#334138]">Paste CSV or JSONL rows</span>
                     <button
                       type="button"
                       onClick={() => csvFileInputRef.current?.click()}
-                      className="text-[#1E4332] hover:underline cursor-pointer"
+                      className="type-label text-[#1E4332] hover:underline cursor-pointer"
                     >
                       Load from file
                     </button>
@@ -2766,18 +2882,18 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
                     placeholder="sampleId,plantInstanceId,captureContext..."
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white p-2.5 font-mono text-xs"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white p-2.5 type-data"
                   />
                 </div>
               )}
 
               {importSourceTab === 'lens' && (
-                <div className="rounded-lg border border-[#DCDFD5] bg-white p-3.5 text-[#334138]">
+                <div className="rounded-lg border border-[#DCDFD5] bg-white p-3.5 type-body text-[#334138]">
                   {detections.length === 0 ? (
                     <p>No Detection Lens scans are recorded in this workspace yet.</p>
                   ) : (
                     <p>
-                      Ready to import up to <strong>{detections.length}</strong> Detection Lens
+                      Ready to import up to <strong className="type-data">{detections.length}</strong> Detection Lens
                       records (duplicates are automatically skipped; imported predictions remain
                       unapproved until human review).
                     </p>
@@ -2788,40 +2904,40 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               {/* Provenance, rights & plant grouping defaults */}
               <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#ECECE5]">
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">Plant ID prefix</span>
+                  <span className="block type-meta font-semibold text-[#334138]">Plant ID prefix</span>
                   <input
                     type="text"
                     value={importPlantPrefix}
                     onChange={(e) => setImportPlantPrefix(e.target.value)}
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 font-mono"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-data"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">Household / site ID (optional)</span>
+                  <span className="block type-meta font-semibold text-[#334138]">Household / site ID (optional)</span>
                   <input
                     type="text"
                     value={importHouseholdId}
                     onChange={(e) => setImportHouseholdId(e.target.value)}
                     placeholder="home-north-window"
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 font-mono"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-data"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">Creator / photographer</span>
+                  <span className="block type-meta font-semibold text-[#334138]">Creator / photographer</span>
                   <input
                     type="text"
                     value={importCreator}
                     onChange={(e) => setImportCreator(e.target.value)}
                     placeholder="Researcher name"
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">Rights review</span>
+                  <span className="block type-meta font-semibold text-[#334138]">Rights review</span>
                   <select
                     value={importRights}
                     onChange={(e) => setImportRights(e.target.value as RightsReviewStatus)}
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                   >
                     <option value="unreviewed">Unreviewed (review later)</option>
                     <option value="approved">Approved</option>
@@ -2829,21 +2945,21 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">License</span>
+                  <span className="block type-meta font-semibold text-[#334138]">License</span>
                   <input
                     type="text"
                     value={importLicense}
                     onChange={(e) => setImportLicense(e.target.value)}
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-[#334138]">Source URL / URI</span>
+                  <span className="block type-meta font-semibold text-[#334138]">Source URL / URI</span>
                   <input
                     type="text"
                     value={importSourceUrl}
                     onChange={(e) => setImportSourceUrl(e.target.value)}
-                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5"
+                    className="w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal"
                   />
                 </label>
               </div>
@@ -2855,7 +2971,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                   onChange={(e) => setImportOriginalPhoto(e.target.checked)}
                   className="accent-[#1E4332]"
                 />
-                <span className="text-[#1A241D]">
+                <span className="type-label font-normal text-[#1A241D]">
                   Mark imported images as original unmodified specimen photographs
                 </span>
               </label>
@@ -2865,7 +2981,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="px-3.5 py-1.5 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#334138] cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-[#DCDFD5] bg-white type-label text-[#334138] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2874,12 +2990,12 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
                 data-testid="confirm-import-btn"
                 disabled={importBusy}
                 onClick={() => void handleRunImport()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#1E4332] text-white text-xs font-medium hover:bg-[#163426] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] disabled:opacity-50 cursor-pointer"
               >
                 {importBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-4 h-4" />
                 )}
                 Import into Tasks
               </button>

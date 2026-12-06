@@ -37,17 +37,17 @@ const EvaluationComparisonTable: React.FC<{
 }> = ({ evaluation }) => {
   if (evaluation.comparability === 'not-measured' && !evaluation.baseline) {
     return (
-      <div className="rounded-lg border border-[#DCDFD5] bg-[#F7F6F1] p-3 text-xs text-[#4F5D53]">
-        <p className="font-semibold text-[#1A241D]">Held-out comparison: Not measured</p>
-        <p className="mt-1 leading-relaxed">{evaluation.reason}</p>
+      <div className="wf-cartoon-card rounded-xl p-3.5 type-body">
+        <p className="type-label text-[#141E18]">Held-out comparison: Not measured</p>
+        <p className="mt-1 type-meta text-[#35433B]">{evaluation.reason}</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-[#DCDFD5] bg-[#FCFBF8] p-3 space-y-2.5 text-xs">
+    <div className="wf-cartoon-card rounded-xl p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold text-[#1A241D]">
+        <p className="type-label text-[#141E18]">
           {evaluation.comparability === 'comparable'
             ? 'Matched holdout comparison'
             : evaluation.comparability === 'not-comparable'
@@ -55,90 +55,90 @@ const EvaluationComparisonTable: React.FC<{
               : 'Single run recorded'}
         </p>
         {evaluation.holdoutReleaseId && (
-          <span className="font-mono text-[11px] text-[#4F5D53] truncate">
+          <span className="type-data text-[#425048] truncate">
             {evaluation.holdoutReleaseId}
           </span>
         )}
       </div>
 
       <p
-        className={`text-[11px] leading-relaxed ${
-          evaluation.comparability === 'not-comparable' ? 'text-[#8F241E]' : 'text-[#4F5D53]'
+        className={`type-meta leading-relaxed ${
+          evaluation.comparability === 'not-comparable' ? 'text-[#8F241E]' : 'text-[#35433B]'
         }`}
       >
         {evaluation.reason}
       </p>
 
       {evaluation.tradeoffNote && (
-        <p className="text-[11px] font-medium text-[#78490B] bg-[#FAF4E4] border border-[#E6D3A3] rounded px-2.5 py-1.5">
+        <p className="type-meta font-medium text-[#78490B] bg-[#FAF4E4] border border-[#E6D3A3] rounded-lg px-3 py-2 leading-relaxed">
           {evaluation.tradeoffNote}
         </p>
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-[11px]">
+        <table className="w-full text-left border-collapse type-meta">
           <thead>
-            <tr className="border-b border-[#E5E6DF] text-[#5A685E]">
-              <th className="py-1.5 pr-2 font-medium">Metric</th>
-              <th className="py-1.5 px-2 font-medium">Baseline</th>
-              <th className="py-1.5 px-2 font-medium">Candidate</th>
-              <th className="py-1.5 pl-2 font-medium text-right">Delta</th>
+            <tr className="border-b border-[#E5E6DF] text-[#425048]">
+              <th className="py-2 pr-2 font-semibold">Metric</th>
+              <th className="py-2 px-2 font-semibold">Baseline</th>
+              <th className="py-2 px-2 font-semibold">Candidate</th>
+              <th className="py-2 pl-2 font-semibold text-right">Delta</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#ECECE5] font-mono tabular-nums text-[#1A241D]">
+          <tbody className="divide-y divide-[#ECECE5] type-data text-[#141E18]">
             <tr>
-              <td className="py-1.5 pr-2 font-sans text-[#334138]">Accepted precision</td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 pr-2 font-sans text-[#29362E]">Accepted precision</td>
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.baseline?.acceptedPrecisionPct ?? null)}
               </td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.candidate?.acceptedPrecisionPct ?? null)}
               </td>
-              <td className="py-1.5 pl-2 text-right">
+              <td className="py-2 pl-2 text-right">
                 {evaluation.comparability === 'comparable'
                   ? formatDeltaPct(evaluation.deltas?.acceptedPrecisionDeltaPct ?? null)
                   : 'Not comparable'}
               </td>
             </tr>
             <tr>
-              <td className="py-1.5 pr-2 font-sans text-[#334138]">Known coverage</td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 pr-2 font-sans text-[#29362E]">Known coverage</td>
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.baseline?.knownCoveragePct ?? null)}
               </td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.candidate?.knownCoveragePct ?? null)}
               </td>
-              <td className="py-1.5 pl-2 text-right">
+              <td className="py-2 pl-2 text-right">
                 {evaluation.comparability === 'comparable'
                   ? formatDeltaPct(evaluation.deltas?.knownCoverageDeltaPct ?? null)
                   : 'Not comparable'}
               </td>
             </tr>
             <tr>
-              <td className="py-1.5 pr-2 font-sans text-[#334138]">Unknown false accept</td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 pr-2 font-sans text-[#29362E]">Unknown false accept</td>
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.baseline?.unknownFalseAcceptancePct ?? null)}
               </td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 px-2">
                 {formatMetricPct(evaluation.candidate?.unknownFalseAcceptancePct ?? null)}
               </td>
-              <td className="py-1.5 pl-2 text-right">
+              <td className="py-2 pl-2 text-right">
                 {evaluation.comparability === 'comparable'
                   ? formatDeltaPct(evaluation.deltas?.unknownFalseAcceptanceDeltaPct ?? null)
                   : 'Not comparable'}
               </td>
             </tr>
             <tr>
-              <td className="py-1.5 pr-2 font-sans text-[#334138]">Support (rows / groups)</td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 pr-2 font-sans text-[#29362E]">Support (rows / groups)</td>
+              <td className="py-2 px-2">
                 {evaluation.baseline?.sampleSupport ?? '—'} /{' '}
                 {evaluation.baseline?.groupSupport ?? '—'}
               </td>
-              <td className="py-1.5 px-2">
+              <td className="py-2 px-2">
                 {evaluation.candidate?.sampleSupport ?? '—'} /{' '}
                 {evaluation.candidate?.groupSupport ?? '—'}
               </td>
-              <td className="py-1.5 pl-2 text-right font-sans text-[#5A685E]">
+              <td className="py-2 pl-2 text-right font-sans text-[#425048]">
                 {evaluation.candidate?.uncertaintyNote ??
                   evaluation.baseline?.uncertaintyNote ??
                   'CI not reported'}
@@ -169,33 +169,33 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
       key={node.id}
       aria-label={`Stage details for ${node.title}`}
       data-testid="workflow-inspector"
-      className={`rounded-xl border border-[#DCDFD5] bg-[#FCFBF8] p-4 sm:p-5 flex flex-col gap-4 ${
+      className={`wf-cartoon-card rounded-2xl p-5 flex flex-col gap-4 ${
         enhancedVisuals ? 'wf-inspector-enter' : ''
       }`}
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-[#ECECE5] pb-3">
+      <div className="flex items-start justify-between gap-3 border-b border-[#E3E1D8] pb-3.5">
         <div className="min-w-0">
-          <p className="text-xs text-[#5A685E] font-mono">
-            Stage {node.stepCode} · {laneCaption}
+          <p className="type-meta font-semibold text-[#4C5951]">
+            <span className="type-data">Stage {node.stepCode}</span> · {laneCaption}
           </p>
-          <h3 className="mt-1 font-serif text-xl font-medium text-[#1A241D] leading-snug">
+          <h3 className="mt-1 type-card-title text-[20px]">
             {node.title}
           </h3>
-          <p className="mt-1 font-mono text-xs text-[#1E4332] tabular-nums">
+          <p className="mt-1 type-data text-[#1D5A3D]">
             {node.primaryMetric}
           </p>
         </div>
 
         <span
-          className={`text-xs font-semibold shrink-0 ${
+          className={`type-meta font-semibold shrink-0 ${
             node.status === 'complete'
-              ? 'text-[#1E4332]'
+              ? 'text-[#1D5A3D]'
               : node.status === 'blocked'
                 ? 'text-[#8F241E]'
                 : node.status === 'unavailable'
-                  ? 'text-[#4F5D53]'
-                  : 'text-[#78490B]'
+                  ? 'text-[#425048]'
+                  : 'text-[#864B08]'
           }`}
         >
           {node.statusLabel}
@@ -204,7 +204,7 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
 
       {/* Explicit Blocker Callout */}
       {node.blockerMessage && (
-        <div className="rounded-lg border border-[#E6C7A8] bg-[#FAF4E4] px-3 py-2.5 text-xs text-[#5C3706] flex items-start gap-2">
+        <div className="rounded-xl border border-[#E6C7A8] bg-[#FAF4E4] px-3.5 py-3 type-meta text-[#5C3706] flex items-start gap-2.5 leading-relaxed">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#8A540E]" aria-hidden="true" />
           <span>{node.blockerMessage}</span>
         </div>
@@ -212,29 +212,29 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
 
       {/* Evaluation Join Status when inspecting Evaluate */}
       {node.id === 'evaluate' && (
-        <div className="rounded-lg border border-[#DCDFD5] bg-[#F7F6F1] px-3 py-2.5 text-xs space-y-1.5">
-          <div className="flex items-center gap-1.5 font-semibold text-[#1A241D]">
-            <GitMerge className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
+        <div className="wf-cartoon-card rounded-xl px-3.5 py-3 space-y-2">
+          <div className="flex items-center gap-1.5 type-label text-[#141E18]">
+            <GitMerge className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
             <span>Join prerequisites</span>
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px]">
-            <span className={graph.join.devReady ? 'text-[#1E4332]' : 'text-[#78490B]'}>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 type-meta font-semibold">
+            <span className={graph.join.devReady ? 'text-[#1D5A3D]' : 'text-[#864B08]'}>
               {graph.join.devReady ? '✓' : '○'} Development (train/val)
             </span>
-            <span className={graph.join.holdoutReady ? 'text-[#1E4332]' : 'text-[#8F241E]'}>
+            <span className={graph.join.holdoutReady ? 'text-[#1D5A3D]' : 'text-[#8F241E]'}>
               {graph.join.holdoutReady ? '✓' : '○'} Locked holdout
             </span>
           </div>
-          <p className="text-[11px] text-[#4F5D53] leading-relaxed">{graph.join.explanation}</p>
+          <p className="type-meta text-[#3B4940] leading-relaxed">{graph.join.explanation}</p>
         </div>
       )}
 
       {/* Holdout Isolation Reminder */}
       {node.id === 'locked-holdout' && (
-        <div className="rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] px-3 py-2.5 text-xs text-[#1E293B] flex items-start gap-2">
-          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#334155]" aria-hidden="true" />
+        <div className="rounded-xl border border-[#C6CEDE] bg-[#F2F4F9] px-3.5 py-3 type-meta text-[#1E293B] flex items-start gap-2.5 leading-relaxed">
+          <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#3B4C73]" aria-hidden="true" />
           <span>
-            Locked holdout labels never enter training bundles (`development.jsonl` is strictly
+            Locked holdout labels never enter training bundles (<span className="type-data">development.jsonl</span> is strictly
             train/val) and cannot be edited by Next-batch feedback loops.
           </span>
         </div>
@@ -242,37 +242,37 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
 
       {/* Plain-language explanation of what this step improves */}
       <div className="space-y-1">
-        <p className="text-xs font-semibold text-[#1A241D]">What this step improves</p>
-        <p className="text-xs text-[#334138] leading-relaxed">{node.whatItImproves}</p>
+        <p className="type-label text-[#141E18]">What this step improves</p>
+        <p className="type-body">{node.whatItImproves}</p>
       </div>
 
       {/* Inputs / Outputs / Gate */}
-      <dl className="grid grid-cols-1 gap-2.5 text-xs border-t border-[#ECECE5] pt-3">
+      <dl className="grid grid-cols-1 gap-3 border-t border-[#E3E1D8] pt-3.5">
         <div>
-          <dt className="font-semibold text-[#1A241D]">Inputs</dt>
-          <dd className="mt-0.5 text-[#4F5D53] leading-relaxed">{node.inputs.join(' · ')}</dd>
+          <dt className="type-label text-[#141E18]">Inputs</dt>
+          <dd className="mt-0.5 type-body">{node.inputs.join(' · ')}</dd>
         </div>
         <div>
-          <dt className="font-semibold text-[#1A241D]">Outputs</dt>
-          <dd className="mt-0.5 text-[#4F5D53] leading-relaxed">{node.outputs.join(' · ')}</dd>
+          <dt className="type-label text-[#141E18]">Outputs</dt>
+          <dd className="mt-0.5 type-body">{node.outputs.join(' · ')}</dd>
         </div>
         <div>
-          <dt className="font-semibold text-[#1A241D]">Gate</dt>
-          <dd className="mt-0.5 text-[#4F5D53] leading-relaxed">{node.gate}</dd>
+          <dt className="type-label text-[#141E18]">Gate</dt>
+          <dd className="mt-0.5 type-body">{node.gate}</dd>
         </div>
         <div>
-          <dt className="font-semibold text-[#1A241D]">Evidence</dt>
-          <dd className="mt-0.5 flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-[#334138] truncate">
+          <dt className="type-label text-[#141E18]">Evidence</dt>
+          <dd className="mt-1 flex items-center justify-between gap-2">
+            <span className="type-data text-[#29362E] truncate">
               {node.evidenceLabel}
             </span>
             <button
               type="button"
               onClick={() => onAction(node.evidenceTarget)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4332] hover:underline shrink-0 cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label shrink-0 cursor-pointer whitespace-nowrap"
             >
               <span>Inspect</span>
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
             </button>
           </dd>
         </div>
@@ -282,21 +282,21 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
       {node.id === 'evaluate' && <EvaluationComparisonTable evaluation={graph.evaluation} />}
 
       {/* Primary Action Button */}
-      <div className="pt-2 border-t border-[#ECECE5] flex flex-col gap-2.5">
+      <div className="pt-3 border-t border-[#E3E1D8] flex flex-col gap-3">
         <button
           type="button"
           data-testid="workflow-inspector-action"
           onClick={() => onAction(node.action)}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1E4332] text-white text-xs sm:text-sm font-medium hover:bg-[#163426] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4332]"
+          className="wf-cartoon-card mac-button-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl type-label cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4332]"
         >
           <span>{node.action.label}</span>
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
 
         {/* Secondary link to Care Trials — explicitly separate from Lens species accuracy */}
-        <div className="flex items-start justify-between gap-2 pt-1 text-[11px] text-[#5A685E]">
-          <span className="inline-flex items-start gap-1.5 leading-snug">
-            <Sprout className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#4F5D53]" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3 pt-1 type-meta text-[#425048]">
+          <span className="inline-flex items-start gap-2 leading-relaxed">
+            <Sprout className="w-4 h-4 shrink-0 mt-0.5 text-[#3B4940]" aria-hidden="true" />
             <span>
               Field watering follow-ups live in Care Trials for care-policy evaluation (separate
               from Lens species accuracy).
@@ -305,16 +305,16 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
           <button
             type="button"
             onClick={() => onAction({ label: 'Care Trials', destination: 'trials' })}
-            className="font-medium text-[#1E4332] hover:underline shrink-0 cursor-pointer"
+            className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3.5 py-2 rounded-xl type-label shrink-0 cursor-pointer whitespace-nowrap"
           >
             Care Trials
           </button>
         </div>
 
         {graph.feedbackQueueCount > 0 && (
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[#78490B] bg-[#FAF4E4] border border-[#E6D3A3] rounded-md px-2.5 py-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 type-meta text-[#6B4008] bg-[#FAF4E4] border border-[#E6D3A3] rounded-xl px-3 py-2.5">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               Next batch queue: {graph.feedbackQueueCount} flagged/failed item
               {graph.feedbackQueueCount === 1 ? '' : 's'}
             </span>
@@ -323,7 +323,7 @@ export const WorkflowInspector: React.FC<WorkflowInspectorProps> = ({
               onClick={() =>
                 onAction({ label: 'Next batch review', destination: 'review', blocker: 'pending-review' })
               }
-              className="font-semibold underline shrink-0 cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3.5 py-2 rounded-xl type-label shrink-0 cursor-pointer whitespace-nowrap"
             >
               Open queue
             </button>

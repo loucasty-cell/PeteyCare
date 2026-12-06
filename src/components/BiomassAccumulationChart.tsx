@@ -106,34 +106,36 @@ const BiomassTooltip: React.FC<CustomTooltipProps> = ({
   );
 
   return (
-    <div className="rounded-[9px] border border-[#C4C8BA] bg-[#FCFBF8] px-3.5 py-2.5 shadow-sm text-xs space-y-1.5 min-w-[220px]">
+    <div className="rounded-[9px] border border-[#C4C8BA] bg-[#FCFBF8] px-3.5 py-2.5 shadow-sm space-y-1.5 min-w-[235px]">
       <div className="flex items-center justify-between gap-3 pb-1 border-b border-[#E4E5DC]">
-        <span className="font-mono font-semibold text-[#162019] tabular-nums">
+        <span className="type-data text-[13px] font-semibold text-[#141E18]">
           Day {point.day} / 30
         </span>
-        <span className="font-mono text-[#4B5950]">Provenance: {point.provenance}</span>
+        <span className="type-meta text-[#425048]">
+          Provenance: <span className="type-data text-[13px]">{point.provenance}</span>
+        </span>
       </div>
-      <div className="space-y-1 font-mono tabular-nums">
+      <div className="space-y-1">
         {chartMode === 'combined' && (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-[#334138]">Cumulative biomass</span>
-            <span className="font-semibold text-[#1E4332]">
+            <span className="type-meta text-[#334138]">Cumulative biomass</span>
+            <span className="type-data text-[13px] font-semibold text-[#1E4332]">
               {point.cumulativeBiomassG.toFixed(2)} g (+{point.netGainG.toFixed(2)} g)
             </span>
           </div>
         )}
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#334138]">Predicted growth rate</span>
-          <span className="font-semibold text-[#1E6C8E]">
+          <span className="type-meta text-[#334138]">Predicted growth rate</span>
+          <span className="type-data text-[13px] font-semibold text-[#1E6C8E]">
             {point.dailyGrowthRateGPerDay.toFixed(3)} g/day
           </span>
         </div>
         {showOptimalBaseline && (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-[#4B5950]">
+            <span className="type-meta text-[#425048]">
               {chartMode === 'combined' ? 'Optimal baseline' : 'Optimal rate'}
             </span>
-            <span className="text-[#4B5950]">
+            <span className="type-data text-[13px] text-[#425048]">
               {chartMode === 'combined'
                 ? `${point.optimalBiomassG.toFixed(2)} g (${gapToOptimalG >= 0 ? '+' : ''}${gapToOptimalG.toFixed(2)} g)`
                 : `${point.optimalGrowthRateGPerDay.toFixed(3)} g/day`}
@@ -141,7 +143,7 @@ const BiomassTooltip: React.FC<CustomTooltipProps> = ({
           </div>
         )}
       </div>
-      <div className="pt-1 border-t border-[#E4E5DC] flex items-center justify-between gap-3 font-mono text-[#4B5950] tabular-nums">
+      <div className="pt-1 border-t border-[#E4E5DC] flex items-center justify-between gap-3 type-data text-[13px] text-[#425048]">
         <span>Water {point.waterAvailabilityPct}%</span>
         <span>O₂ {point.oxygenSufficiencyPct}%</span>
         <span>Eff {point.hydraulicEfficiencyPct}%</span>
@@ -225,28 +227,30 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-3.5 border-b border-[#D8DAD0]">
         <div className="min-w-0 space-y-1">
-          <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
+          <h2 className="type-section-title text-[#141E18] inline-flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
             <span>Biomass Accumulation · 30-Day Predicted Growth Trajectory</span>
           </h2>
-          <p className="text-xs text-[#4B5950]">
+          <p className="type-meta text-[#425048]">
             <span>{speciesName}</span>
             {telemetryLabel && (
               <>
                 <span aria-hidden="true"> · </span>
-                <span className="font-mono text-[#162019]">{telemetryLabel}</span>
+                <span className="type-data text-[13px] text-[#141E18]">{telemetryLabel}</span>
               </>
             )}
             <span aria-hidden="true"> · </span>
-            <span className="font-mono">
+            <span className="type-data text-[13px]">
               K_sat {hydraulicPreset.kSatCmH} cm/h ({hydraulicPreset.shortLabel})
             </span>
             <span aria-hidden="true"> · </span>
-            <span className="font-mono">
+            <span className="type-data text-[13px]">
               Moisture {Math.round(effectiveMoisturePct)}% ({moistureProvenance})
             </span>
             <span aria-hidden="true"> · </span>
-            <span className="font-mono text-[#1E4332]">Provenance: predicted</span>
+            <span className="type-meta font-semibold text-[#1E4332]">
+              Provenance: <span className="type-data text-[13px]">predicted</span>
+            </span>
           </p>
         </div>
 
@@ -264,10 +268,10 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
             type="button"
             aria-pressed={showOptimalBaseline}
             onClick={() => setShowOptimalBaseline((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-[8px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-2 rounded-[8px] border type-label transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               showOptimalBaseline
                 ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
-                : 'bg-white border-[#D8DAD0] text-[#4B5950] hover:bg-[#F4F3EE]'
+                : 'bg-white border-[#D8DAD0] text-[#425048] hover:bg-[#F4F3EE]'
             }`}
           >
             Optimal baseline
@@ -289,13 +293,13 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
               setCsvExported(true);
               window.setTimeout(() => setCsvExported(false), 2600);
             }}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] type-label cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
             <span>{csvExported ? 'Saved CSV' : 'Export CSV'}</span>
           </button>
           <span
-            className={`px-2.5 py-1.5 rounded-[6px] border font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${regimeMeta.toneClass}`}
+            className={`px-3 py-1.5 rounded-[6px] border type-meta font-semibold whitespace-nowrap shrink-0 ${regimeMeta.toneClass}`}
           >
             {regimeMeta.label}
           </span>
@@ -334,10 +338,10 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
 
       {/* Recharts 30-Day Scientific Chart Canvas */}
       <div className="rounded-[10px] border border-[#D8DAD0] bg-[#FCFBF8] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5950]">
-          <div className="flex flex-wrap items-center gap-4 font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[#425048]">
+          <div className="flex flex-wrap items-center gap-4 type-meta font-medium">
             {chartMode === 'combined' && (
-              <span className="inline-flex items-center gap-1.5 text-[#162019]">
+              <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                 <span
                   className="inline-block w-3.5 h-0.5 bg-[#1E4332]"
                   aria-hidden="true"
@@ -345,7 +349,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
                 <span>Cumulative biomass (g)</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5 text-[#162019]">
+            <span className="inline-flex items-center gap-1.5 text-[#141E18]">
               <span
                 className="inline-block w-3.5 h-0.5 bg-[#1E6C8E]"
                 aria-hidden="true"
@@ -353,7 +357,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
               <span>Predicted growth rate (g/day)</span>
             </span>
             {showOptimalBaseline && (
-              <span className="inline-flex items-center gap-1.5 text-[#4B5950]">
+              <span className="inline-flex items-center gap-1.5 text-[#425048]">
                 <span
                   className="inline-block w-3.5 h-0 border-t-2 border-dashed border-[#7F8A81]"
                   aria-hidden="true"
@@ -366,9 +370,11 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
               </span>
             )}
           </div>
-          <span className="font-mono tabular-nums">
-            Target moisture window: {projection.optimalMoistureBandPct[0]}–
-            {projection.optimalMoistureBandPct[1]}%
+          <span className="type-meta text-[#425048]">
+            Target moisture window:{' '}
+            <span className="type-data text-[13px]">
+              {projection.optimalMoistureBandPct[0]}–{projection.optimalMoistureBandPct[1]}%
+            </span>
           </span>
         </div>
 
@@ -394,7 +400,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
               <XAxis
                 dataKey="dayLabel"
                 interval={4}
-                tick={{ fill: '#4B5950', fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                tick={{ fill: '#425048', fontSize: 12, fontFamily: "'IBM Plex Mono', ui-monospace, monospace" }}
                 axisLine={{ stroke: '#C4C8BA' }}
                 tickLine={{ stroke: '#C4C8BA' }}
               />
@@ -406,7 +412,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
                     width={56}
                     domain={['auto', 'auto']}
                     tickFormatter={(v: number) => `${v.toFixed(0)}g`}
-                    tick={{ fill: '#1E4332', fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                    tick={{ fill: '#1E4332', fontSize: 12, fontFamily: "'IBM Plex Mono', ui-monospace, monospace" }}
                     axisLine={{ stroke: '#C4C8BA' }}
                     tickLine={{ stroke: '#C4C8BA' }}
                   />
@@ -416,7 +422,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
                     width={62}
                     domain={[0, 'auto']}
                     tickFormatter={(v: number) => `${v.toFixed(2)}`}
-                    tick={{ fill: '#1E6C8E', fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                    tick={{ fill: '#1E6C8E', fontSize: 12, fontFamily: "'IBM Plex Mono', ui-monospace, monospace" }}
                     axisLine={{ stroke: '#C4C8BA' }}
                     tickLine={{ stroke: '#C4C8BA' }}
                   />
@@ -427,7 +433,7 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
                   width={66}
                   domain={[0, 'auto']}
                   tickFormatter={(v: number) => `${v.toFixed(2)} g/d`}
-                  tick={{ fill: '#1E6C8E', fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                  tick={{ fill: '#1E6C8E', fontSize: 12, fontFamily: "'IBM Plex Mono', ui-monospace, monospace" }}
                   axisLine={{ stroke: '#C4C8BA' }}
                   tickLine={{ stroke: '#C4C8BA' }}
                 />
@@ -523,15 +529,15 @@ export const BiomassAccumulationChart: React.FC<BiomassAccumulationChartProps> =
       </div>
 
       {/* Limiting Factor Attribution & Epistemic Provenance Footer */}
-      <div className="rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-        <p className="text-[#162019] leading-relaxed">
+      <div className="rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p className="type-body text-[#141E18]">
           <strong className="font-semibold">Hydraulic driver:</strong> {projection.limitingSummary}
         </p>
-        <span className="font-mono text-[#4B5950] shrink-0">
-          Dry-mass model · predicted
+        <span className="type-meta font-semibold text-[#425048] shrink-0">
+          Dry-mass model · <span className="type-data text-[13px]">predicted</span>
         </span>
       </div>
-      <p className="text-xs text-[#4B5950] leading-relaxed">{projection.modelNote}</p>
+      <p className="type-meta text-[#425048]">{projection.modelNote}</p>
     </section>
   );
 };

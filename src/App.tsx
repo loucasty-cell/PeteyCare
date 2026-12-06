@@ -47,6 +47,7 @@ interface PrimarySectionConfig {
   label: string;
   subtitle: string;
   icon: React.FC<{ className?: string }>;
+  logoSrc?: string;
   defaultView: ViewId;
   defaultModelsTab?: LabTab;
   defaultMlSubMode?: MlOpsSubMode;
@@ -58,6 +59,7 @@ const PRIMARY_SECTIONS: PrimarySectionConfig[] = [
     label: 'Datasets',
     subtitle: 'Tasks, Focus labeling, Review & Releases',
     icon: Database,
+    logoSrc: '/assets/aistudio/image_8891e6f2.png',
     defaultView: 'datasets',
   },
   {
@@ -65,6 +67,7 @@ const PRIMARY_SECTIONS: PrimarySectionConfig[] = [
     label: 'Care Trials',
     subtitle: 'Follow-ups, trials, specimens & simulator',
     icon: Droplets,
+    logoSrc: '/assets/aistudio/image_3cf19094.png',
     defaultView: 'log',
   },
   {
@@ -80,6 +83,7 @@ const PRIMARY_SECTIONS: PrimarySectionConfig[] = [
     label: 'Reference & Settings',
     subtitle: 'Species, botany 3D, rules, memory & MCP',
     icon: BookOpen,
+    logoSrc: '/assets/aistudio/image_4bcf8e77.png',
     defaultView: 'species',
   },
 ];
@@ -366,248 +370,289 @@ const LabShell: React.FC = () => {
     }
   };
 
-  // Full-viewport distraction-free Focus Mode (zero sidebar, zero global workflow bar, zero page scroll)
-  if (isFocusMode && (view === 'datasets' || view === 'overview' || view === 'releases')) {
-    return (
-      <WorkspaceErrorBoundary sectionLabel="Focus Labeling Mode">
-        {renderActiveView()}
-      </WorkspaceErrorBoundary>
-    );
-  }
+  const isFocusFullscreen =
+    isFocusMode && (view === 'datasets' || view === 'overview' || view === 'releases');
 
   const activeSubTabLabel =
     subTabs.find((t) => t.key === activeSubTabKey)?.label ?? activeSection.label;
 
   return (
-    <div className="min-h-screen bg-[#F4F3EE] text-[#162019] flex flex-col md:flex-row">
-      {/* Desktop 4-Section Sidebar Rail */}
-      <aside className="hidden md:flex md:flex-col md:w-[244px] md:shrink-0 bg-[#EAECE5] border-r border-[#D4D7CC] sticky top-0 h-screen">
-        <div className="px-5 pt-5 pb-4 border-b border-[#D4D7CC]">
-          <button
-            type="button"
-            onClick={() => navigate('datasets')}
-            className="group flex items-center gap-3 text-left cursor-pointer w-full rounded-[10px] focus-visible:outline-2 focus-visible:outline-[#1E4332]"
-          >
-            <span className="w-10 h-10 rounded-[10px] bg-[#FCFBF8] border border-[#C6D1C0] shadow-[0_1px_2px_rgba(22,32,25,0.08)] grid place-items-center shrink-0">
-              <PeteyLogo size={32} interactive />
-            </span>
-            <span className="leading-tight min-w-0">
-              <span className="block font-serif text-[20px] font-medium tracking-[-0.02em] text-[#162019]">
-                peteycare
+    <div className="min-h-screen bg-[#F4F3EE] text-[#141E18] flex flex-col md:flex-row">
+      {/* Desktop 4-Section Sidebar Rail (hidden in full-viewport Focus Mode without unmounting main content) */}
+      {!isFocusFullscreen && (
+        <aside className="hidden md:flex md:flex-col md:w-[272px] md:shrink-0 bg-[#F2F0E7] border-r border-[#40543B]/20 sticky top-0 h-screen">
+          <div className="px-5 pt-5 pb-4 border-b border-[#40543B]/15">
+            <button
+              type="button"
+              onClick={() => navigate('datasets')}
+              className="group flex items-center gap-3 text-left cursor-pointer w-full rounded-xl focus-visible:outline-2 focus-visible:outline-[#263D2C]"
+            >
+              <span className="w-10 h-10 rounded-[13px] bg-[#FFFDF5] border-[1.5px] border-[#40543B] shadow-[1.5px_2px_0_#40543B] grid place-items-center shrink-0">
+                <PeteyLogo size={30} interactive />
               </span>
-              <span className="block text-xs font-semibold tracking-wide text-[#4B5950]">
-                Botanical ML Lab
-              </span>
-            </span>
-          </button>
-        </div>
-
-        <nav
-          aria-label="PeteyCare Lab workspace"
-          className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5"
-        >
-          {PRIMARY_SECTIONS.map((section) => {
-            const Icon = section.icon;
-            const active = activeSectionId === section.id;
-            const badge =
-              section.id === 'datasets'
-                ? pendingRealTasks
-                : section.id === 'care-trials'
-                  ? pendingTrials
-                  : 0;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => handleSelectSection(section)}
-                aria-current={active ? 'page' : undefined}
-                className={`w-full flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-[9px] text-left transition-colors cursor-pointer border ${
-                  active
-                    ? 'bg-[#D7E2D3] border-[#B4C8AE] text-[#162019]'
-                    : 'bg-transparent border-transparent text-[#334138] hover:bg-[#DFE5DA] hover:text-[#162019]'
-                }`}
-              >
-                <span className="flex items-start gap-2.5 min-w-0">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 mt-0.5 ${
-                      active ? 'text-[#1E4332]' : 'text-[#4B5950]'
-                    }`}
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold leading-snug truncate">
-                      {section.label}
-                    </span>
-                    <span className="block text-xs text-[#4B5950] leading-snug truncate mt-0.5">
-                      {section.subtitle}
-                    </span>
-                  </span>
+              <span className="leading-tight min-w-0">
+                <span className="block font-serif text-xl font-semibold tracking-[-0.02em] text-[#263D2C]">
+                  peteycare
                 </span>
-                {badge > 0 && (
-                  <span className="font-mono text-xs font-semibold text-[#1E4332] bg-[#FCFBF8] border border-[#BFD3BA] px-1.5 py-0.5 rounded tabular-nums shrink-0">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-[#D4D7CC]">
-          <button
-            type="button"
-            onClick={openTour}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-[13px] font-semibold text-[#334138] hover:bg-[#DFE5DA] hover:text-[#162019] transition-colors cursor-pointer"
-          >
-            <Compass className="w-4 h-4 text-[#1E4332] shrink-0" aria-hidden="true" />
-            <span>Quick walkthrough</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-[#F4F3EE] border-b border-[#D8DAD0]">
-          <div className="h-14 px-4 sm:px-7 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <button
-                type="button"
-                onClick={() => navigate('datasets')}
-                className="group md:hidden inline-flex items-center gap-2 font-serif text-lg font-medium text-[#162019] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <PeteyLogo size={26} interactive />
-                <span>peteycare</span>
-              </button>
-              <span className="hidden md:inline font-medium text-[#4B5950]">
-                {activeSection.label}
-              </span>
-              {activeSubTabLabel !== activeSection.label && (
-                <>
-                  <span className="hidden md:inline text-[#9FA695]" aria-hidden="true">
-                    /
-                  </span>
-                  <strong className="hidden md:inline font-semibold text-[#162019] truncate">
-                    {activeSubTabLabel}
-                  </strong>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setEngineSheetOpen(true)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  adapterStatus.available
-                    ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332] hover:bg-[#D8E5D4]'
-                    : 'bg-[#FBE4DF] border-[#E4B4AB] text-[#8F241E] hover:bg-[#F5D3CC]'
-                }`}
-              >
-                <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {adapterStatus.available
-                    ? `Simulation · ${ruleVersion}`
-                    : 'Live service unavailable'}
+                <span className="block type-meta text-[#40543B]">
+                  Botanical ML Lab
                 </span>
-              </button>
-
-              {!authLoading &&
-                (user ? (
-                  <button
-                    type="button"
-                    onClick={signOut}
-                    title={`Signed in as ${user.email ?? user.displayName ?? 'Researcher'}`}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer"
-                  >
-                    <span className="hidden sm:inline max-w-[140px] truncate text-[#162019]">
-                      {user.displayName || user.email}
-                    </span>
-                    <LogOut className="w-3.5 h-3.5 text-[#4B5950]" aria-hidden="true" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={signInWithGoogle}
-                    className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer"
-                  >
-                    <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Sign in</span>
-                  </button>
-                ))}
-            </div>
+              </span>
+            </button>
           </div>
 
-          {authError && (
-            <div className="px-4 sm:px-7 py-2 bg-[#FBE4DF] border-t border-[#E4B4AB] text-xs font-medium text-[#8F241E]">
-              {authError}
-            </div>
-          )}
-
-          {/* Mobile 4-section selector strip */}
           <nav
-            aria-label="Mobile workspace sections"
-            className="md:hidden flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto"
+            aria-label="PeteyCare Lab workspace"
+            className="flex-1 overflow-y-auto px-3.5 py-4 space-y-2.5"
           >
             {PRIMARY_SECTIONS.map((section) => {
+              const Icon = section.icon;
               const active = activeSectionId === section.id;
+              const badge =
+                section.id === 'datasets'
+                  ? pendingRealTasks
+                  : section.id === 'care-trials'
+                    ? pendingTrials
+                    : 0;
               return (
                 <button
                   key={section.id}
                   type="button"
+                  data-active={active ? 'true' : 'false'}
                   onClick={() => handleSelectSection(section)}
                   aria-current={active ? 'page' : undefined}
-                  className={`px-3 py-1.5 rounded-[7px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'bg-[#1E4332] text-white' : 'bg-[#EAECE5] text-[#334138]'
-                  }`}
+                  className="petey-sidebar-sticker group w-full flex items-center justify-between gap-2.5 px-3 py-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#263D2C]"
                 >
-                  {section.label}
+                  <span className="flex items-center gap-3 min-w-0">
+                    {section.logoSrc ? (
+                      <span className="petey-sidebar-sticker-icon w-10 h-10 overflow-hidden shrink-0">
+                        <img
+                          src={section.logoSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="w-full h-full object-cover"
+                        />
+                      </span>
+                    ) : (
+                      <span className="petey-sidebar-sticker-icon w-10 h-10 shrink-0 grid place-items-center text-[#263D2C]">
+                        <Icon className="w-4.5 h-4.5" aria-hidden="true" />
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span
+                        className={`block type-label leading-snug truncate text-[#263D2C] ${
+                          active ? 'font-semibold tracking-[-0.01em]' : 'font-semibold'
+                        }`}
+                      >
+                        {section.label}
+                      </span>
+                      <span
+                        className={`block type-meta leading-snug truncate mt-0.5 ${
+                          active ? 'text-[#263D2C]/85 font-medium' : 'text-[#40543B]/85'
+                        }`}
+                      >
+                        {section.subtitle}
+                      </span>
+                    </span>
+                  </span>
+
+                  {badge > 0 && (
+                    <span
+                      className={`type-data text-[13px] font-semibold px-1.5 py-0.5 rounded-md border shrink-0 ml-1 ${
+                        active
+                          ? 'bg-[#FFFDF5] border-[#40543B] text-[#263D2C] shadow-[1px_1.5px_0_#40543B]'
+                          : 'bg-[#FFFDF5]/80 border-[#40543B]/30 text-[#263D2C]'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Secondary Section Sub-Tabs (only shown when section has sub-tabs) */}
-          {subTabs.length > 0 && (
-            <nav
-              aria-label={`${activeSection.label} views`}
-              className="px-4 sm:px-7 py-2 bg-[#FCFBF8] border-t border-[#D8DAD0] flex items-center gap-1.5 overflow-x-auto"
+          <div className="p-3.5 border-t border-[#40543B]/15">
+            <button
+              type="button"
+              onClick={openTour}
+              className="mac-button-secondary w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl type-label text-[#141E18] whitespace-nowrap cursor-pointer"
             >
-              {subTabs.map((tab) => {
-                const active = tab.key === activeSubTabKey;
+              <Compass className="w-4 h-4 text-[#1E4332] shrink-0" aria-hidden="true" />
+              <span>Quick walkthrough</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {!isFocusFullscreen && (
+          <header className="sticky top-0 z-30 bg-[#F4F3EE]/95 backdrop-blur-sm border-b border-[#D4D1C7]">
+            <div className="min-h-14 py-2 px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-2 type-label min-w-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('datasets')}
+                  className="group md:hidden inline-flex items-center gap-1.5 font-serif text-base font-semibold text-[#141E18] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <PeteyLogo size={24} interactive />
+                  <span>peteycare</span>
+                </button>
+                <span className="hidden md:inline font-medium text-[#425048]">
+                  {activeSection.label}
+                </span>
+                {activeSubTabLabel !== activeSection.label && (
+                  <>
+                    <span className="hidden md:inline text-[#9FA695]" aria-hidden="true">
+                      /
+                    </span>
+                    <strong className="hidden md:inline font-semibold text-[#141E18] truncate">
+                      {activeSubTabLabel}
+                    </strong>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEngineSheetOpen(true)}
+                  className={`mac-button-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl type-label whitespace-nowrap shrink-0 cursor-pointer ${
+                    adapterStatus.available ? 'text-[#1E4332]' : 'text-[#8F241E] border-[#DFB0A7]'
+                  }`}
+                >
+                  <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">
+                    {adapterStatus.available ? 'Sim' : 'Offline'}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {adapterStatus.available
+                      ? `Simulation · ${ruleVersion}`
+                      : 'Live service unavailable'}
+                  </span>
+                </button>
+
+                {!authLoading &&
+                  (user ? (
+                    <button
+                      type="button"
+                      onClick={signOut}
+                      title={`Signed in as ${user.email ?? user.displayName ?? 'Researcher'}`}
+                      className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl type-label whitespace-nowrap cursor-pointer"
+                    >
+                      <span className="hidden sm:inline max-w-[140px] truncate text-[#141E18]">
+                        {user.displayName || user.email}
+                      </span>
+                      <LogOut className="w-4 h-4 text-[#425048]" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={signInWithGoogle}
+                      className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl type-label whitespace-nowrap cursor-pointer"
+                    >
+                      <LogIn className="w-4 h-4" aria-hidden="true" />
+                      <span>Sign in</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+
+            {authError && (
+              <div className="px-4 sm:px-8 py-2.5 bg-[#FBE4DF] border-t border-[#E4B4AB] type-label text-[#8F241E]">
+                {authError}
+              </div>
+            )}
+
+            {/* Mobile 4-section selector strip */}
+            <nav
+              aria-label="Mobile workspace sections"
+              className="md:hidden flex items-center gap-2 px-3 pb-2.5 overflow-x-auto"
+            >
+              {PRIMARY_SECTIONS.map((section) => {
+                const Icon = section.icon;
+                const active = activeSectionId === section.id;
                 return (
                   <button
-                    key={tab.key}
+                    key={section.id}
                     type="button"
-                    onClick={() => handleSelectSubTab(tab)}
+                    onClick={() => handleSelectSection(section)}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] border text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl type-label whitespace-nowrap shrink-0 cursor-pointer ${
                       active
-                        ? 'bg-[#1E4332] border-[#153124] text-white'
-                        : 'bg-white border-[#D8DAD0] text-[#334138] hover:bg-[#F4F3EE] hover:text-[#162019]'
+                        ? 'wf-cartoon-card mac-button-primary'
+                        : 'mac-button-secondary text-[#29362E]'
                     }`}
                   >
-                    <span>{tab.label}</span>
-                    {tab.badge !== undefined && tab.badge > 0 && (
-                      <span
-                        className={`font-mono text-xs tabular-nums ${
-                          active ? 'text-[#CFE0D4]' : 'text-[#4B5950]'
-                        }`}
-                      >
-                        {tab.badge}
-                      </span>
+                    {section.logoSrc ? (
+                      <img
+                        src={section.logoSrc}
+                        alt=""
+                        aria-hidden="true"
+                        className="w-5 h-5 rounded object-cover shrink-0 bg-[#FAF6F1]"
+                      />
+                    ) : (
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     )}
+                    <span>{section.label}</span>
                   </button>
                 );
               })}
             </nav>
-          )}
-        </header>
 
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-7 py-6">
-          <StorageNoticesBar
-            notices={notices}
-            onDismiss={dismissNotice}
-            onExportBackup={exportTrialsJson}
-          />
+            {/* Secondary Section Sub-Tabs (only shown when section has sub-tabs) */}
+            {subTabs.length > 0 && (
+              <nav
+                aria-label={`${activeSection.label} views`}
+                className="px-4 sm:px-8 py-2.5 bg-[#FAF9F4] border-t border-[#DCDAD1] flex items-center gap-2 overflow-x-auto"
+              >
+                {subTabs.map((tab) => {
+                  const active = tab.key === activeSubTabKey;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => handleSelectSubTab(tab)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`petey-nav-item inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border type-label whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F1EFE7] border-[#4A6B57] border-b-[3px] border-b-[#1E4332] text-[#141E18] shadow-[0_2px_6px_rgba(24,46,35,0.1)]'
+                          : 'bg-transparent border-transparent text-[#425048] hover:bg-[#EFECE3]/80 hover:border-[#D4D1C7] hover:text-[#141E18]'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {tab.badge !== undefined && tab.badge > 0 && (
+                        <span
+                          className={`type-data text-[13px] ${
+                            active ? 'text-[#1E4332] font-semibold' : 'text-[#425048]'
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </header>
+        )}
+
+        <main
+          className={
+            isFocusFullscreen
+              ? 'flex-1 w-full'
+              : 'flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-7 py-6'
+          }
+        >
+          {!isFocusFullscreen && (
+            <StorageNoticesBar
+              notices={notices}
+              onDismiss={dismissNotice}
+              onExportBackup={exportTrialsJson}
+            />
+          )}
           <WorkspaceErrorBoundary
             key={`${activeSectionId}-${activeSubTabKey}`}
             sectionLabel={`${activeSection.label} — ${activeSubTabLabel}`}
@@ -615,29 +660,31 @@ const LabShell: React.FC = () => {
             {renderActiveView()}
           </WorkspaceErrorBoundary>
 
-          <footer className="mt-10 pt-5 border-t border-[#D8DAD0] flex flex-wrap items-center justify-between gap-3 text-xs text-[#4B5950]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <PeteyLogo size={22} />
-              <span className="font-serif text-sm font-medium text-[#162019]">peteycare</span>
-              <span aria-hidden="true" className="text-[#9FA695]">
-                ·
-              </span>
-              <span>Botanical Data Engineering &amp; Container Hydrology Workbench</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-              <span className="hidden md:inline">Alt+1–4 switch sections</span>
-              <span aria-hidden="true" className="hidden md:inline text-[#9FA695]">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={openTour}
-                className="font-sans font-semibold text-[#1E4332] hover:underline cursor-pointer"
-              >
-                Quick walkthrough
-              </button>
-            </div>
-          </footer>
+          {!isFocusFullscreen && (
+            <footer className="mt-10 pt-5 border-t border-[#D8DAD0] flex flex-wrap items-center justify-between gap-3 type-meta">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <PeteyLogo size={22} />
+                <span className="font-serif text-base font-semibold text-[#141E18]">peteycare</span>
+                <span aria-hidden="true" className="text-[#9FA695]">
+                  ·
+                </span>
+                <span>Botanical Data Engineering &amp; Container Hydrology Workbench</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden md:inline">Alt+1–4 switch sections</span>
+                <span aria-hidden="true" className="hidden md:inline text-[#9FA695]">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={openTour}
+                  className="font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                >
+                  Quick walkthrough
+                </button>
+              </div>
+            </footer>
+          )}
         </main>
       </div>
 

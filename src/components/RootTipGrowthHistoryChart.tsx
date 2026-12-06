@@ -71,40 +71,44 @@ const RootTipHistoryTooltip: React.FC<RootTipTooltipProps> = ({
   const pt = payload[0].payload;
 
   return (
-    <div className="rounded-[9px] border border-[#C4C8BA] bg-[#FCFBF8] px-3.5 py-2.5 shadow-sm text-xs space-y-1.5 min-w-[235px]">
+    <div className="rounded-[9px] border border-[#C4C8BA] bg-[#FCFBF8] px-3.5 py-2.5 shadow-sm space-y-1.5 min-w-[245px]">
       <div className="flex items-center justify-between gap-3 pb-1 border-b border-[#E4E5DC]">
-        <span className="font-mono font-semibold text-[#162019]">
+        <span className="type-data text-[13px] font-semibold text-[#141E18]">
           {pt.fullTimestampLabel}
         </span>
-        <span className="font-mono text-[#4B5950]">Provenance: {pt.provenance}</span>
+        <span className="type-meta text-[#425048]">
+          Provenance: <span className="type-data text-[13px]">{pt.provenance}</span>
+        </span>
       </div>
-      <div className="space-y-1 font-mono tabular-nums">
+      <div className="space-y-1">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#334138]">Root-tip elongation</span>
-          <span className="font-semibold text-[#1E4332]">
+          <span className="type-meta text-[#334138]">Root-tip elongation</span>
+          <span className="type-data text-[13px] font-semibold text-[#1E4332]">
             {pt.rootTipGrowthRateMmDay.toFixed(2)} mm/day
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#334138]">NPK uptake efficiency</span>
-          <span className="font-semibold text-[#1E6C8E]">
+          <span className="type-meta text-[#334138]">NPK uptake efficiency</span>
+          <span className="type-data text-[13px] font-semibold text-[#1E6C8E]">
             {pt.npkUptakeEfficiencyPct}%
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#334138]">Structural dev index</span>
-          <span className="font-semibold text-[#8C5B16]">
+          <span className="type-meta text-[#334138]">Structural dev index</span>
+          <span className="type-data text-[13px] font-semibold text-[#8C5B16]">
             {pt.structuralDevelopmentIndex.toFixed(1)} / 100
           </span>
         </div>
       </div>
-      <div className="pt-1 border-t border-[#E4E5DC] flex items-center justify-between gap-3 font-mono text-[#4B5950] tabular-nums">
+      <div className="pt-1 border-t border-[#E4E5DC] flex items-center justify-between gap-3 type-data text-[13px] text-[#425048]">
         <span>~{pt.activeTipCountEstimate} active tips</span>
         <span>
           {pt.moisturePct !== null ? `Moisture ${pt.moisturePct}%` : 'Moisture —'}
         </span>
       </div>
-      <div className="font-mono text-[#4B5950]">Active profile: {npkSummaryCode}</div>
+      <div className="type-meta text-[#425048]">
+        Active profile: <span className="type-data text-[13px]">{npkSummaryCode}</span>
+      </div>
     </div>
   );
 };
@@ -191,23 +195,23 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-3.5 border-b border-[#D8DAD0]">
         <div className="min-w-0 space-y-1">
-          <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
+          <h2 className="type-section-title text-[#141E18] inline-flex items-center gap-2">
             <GitBranch className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
             <span>Historical Root-Tip Growth &amp; NPK Structural Correlation</span>
           </h2>
-          <p className="text-xs text-[#4B5950]">
+          <p className="type-meta text-[#425048]">
             <span>{speciesName}</span>
             {telemetryLabel && (
               <>
                 <span aria-hidden="true"> · </span>
-                <span className="font-mono text-[#162019]">{telemetryLabel}</span>
+                <span className="type-data text-[13px] text-[#141E18]">{telemetryLabel}</span>
               </>
             )}
             <span aria-hidden="true"> · </span>
             <span>{history.basisLabel}</span>
             <span aria-hidden="true"> · </span>
-            <span className="font-mono text-[#1E4332]">
-              Provenance: {history.provenance}
+            <span className="type-meta font-semibold text-[#1E4332]">
+              Provenance: <span className="type-data text-[13px]">{history.provenance}</span>
             </span>
           </p>
         </div>
@@ -237,13 +241,13 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
               setCsvExported(true);
               window.setTimeout(() => setCsvExported(false), 2600);
             }}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] type-label cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5 text-[#1E4332]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
             <span>{csvExported ? 'Saved CSV' : 'Export CSV'}</span>
           </button>
           <span
-            className={`px-2.5 py-1.5 rounded-[6px] border font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 rounded-[6px] border type-data text-[13px] font-semibold whitespace-nowrap shrink-0 ${
               nutrientEvaluation.regime === 'high_efficiency'
                 ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
                 : nutrientEvaluation.regime === 'moderate_efficiency'
@@ -288,44 +292,44 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
 
       {/* Secondary Recharts Chart Canvas with Hover Overlay */}
       <div className="rounded-[10px] border border-[#D8DAD0] bg-[#FCFBF8] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5950]">
-          <div className="flex flex-wrap items-center gap-4 font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[#425048]">
+          <div className="flex flex-wrap items-center gap-4 type-meta font-medium">
             {viewMode === 'timeline' ? (
               <>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span className="inline-block w-3.5 h-0.5 bg-[#1E4332]" aria-hidden="true" />
                   <span>Root-tip growth rate (mm/day)</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span
                     className="inline-block w-3.5 h-0 border-t-2 border-dashed border-[#1E6C8E]"
                     aria-hidden="true"
                   />
                   <span>NPK uptake efficiency (%)</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span className="inline-block w-3.5 h-0.5 bg-[#9C6B21]" aria-hidden="true" />
                   <span>Structural dev (0–100)</span>
                 </span>
               </>
             ) : (
               <>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span className="inline-block w-3 h-2.5 rounded-xs bg-[#C8DEC5] border border-[#1E4332]" aria-hidden="true" />
                   <span>Structural dev index (0–100)</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span className="inline-block w-3.5 h-0.5 bg-[#1E6C8E]" aria-hidden="true" />
                   <span>NPK uptake efficiency (%)</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#162019]">
+                <span className="inline-flex items-center gap-1.5 text-[#141E18]">
                   <span className="inline-block w-3.5 h-0.5 bg-[#1E4332]" aria-hidden="true" />
                   <span>Tip elongation (mm/day)</span>
                 </span>
               </>
             )}
           </div>
-          <span className="font-mono tabular-nums">
+          <span className="type-meta text-[#425048]">
             Hover chart for checkpoint breakdown
           </span>
         </div>
@@ -351,9 +355,9 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
               <XAxis
                 dataKey="dateLabel"
                 tick={{
-                  fill: '#4B5950',
+                  fill: '#425048',
                   fontSize: 12,
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
                 }}
                 axisLine={{ stroke: '#C4C8BA' }}
                 tickLine={{ stroke: '#C4C8BA' }}
@@ -367,7 +371,7 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
                 tick={{
                   fill: '#1E4332',
                   fontSize: 12,
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
                 }}
                 axisLine={{ stroke: '#C4C8BA' }}
                 tickLine={{ stroke: '#C4C8BA' }}
@@ -382,7 +386,7 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
                 tick={{
                   fill: '#1E6C8E',
                   fontSize: 12,
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
                 }}
                 axisLine={{ stroke: '#C4C8BA' }}
                 tickLine={{ stroke: '#C4C8BA' }}
@@ -485,16 +489,16 @@ export const RootTipGrowthHistoryChart: React.FC<RootTipGrowthHistoryChartProps>
       </div>
 
       {/* Structural Attribution & Epistemic Note */}
-      <div className="rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-        <p className="text-[#162019] leading-relaxed">
+      <div className="rounded-[9px] bg-[#F4F3EE] border border-[#D8DAD0] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p className="type-body text-[#141E18]">
           <strong className="font-semibold">Structural coupling:</strong>{' '}
           {history.structuralDriverSummary}
         </p>
-        <span className="font-mono text-[#4B5950] shrink-0">
-          RT-02 correlation · inferred
+        <span className="type-meta font-semibold text-[#425048] shrink-0">
+          RT-02 correlation · <span className="type-data text-[13px]">inferred</span>
         </span>
       </div>
-      <p className="text-xs text-[#4B5950] leading-relaxed">{history.modelNote}</p>
+      <p className="type-meta text-[#425048]">{history.modelNote}</p>
     </section>
   );
 };

@@ -87,16 +87,16 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
     >
       <defs>
         <linearGradient id={mintTealId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#34D399" />
-          <stop offset="100%" stopColor="#14B8A6" />
+          <stop offset="0%" stopColor="#2D6A4F" />
+          <stop offset="100%" stopColor="#4F9376" />
         </linearGradient>
         <linearGradient id={iceVioletId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#8B5CF6" />
+          <stop offset="0%" stopColor="#566894" />
+          <stop offset="100%" stopColor="#7C8EB8" />
         </linearGradient>
         <linearGradient id={amberId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#FBBF24" />
+          <stop offset="0%" stopColor="#C4781D" />
+          <stop offset="100%" stopColor="#DF9C41" />
         </linearGradient>
       </defs>
 
@@ -123,22 +123,22 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
                 : isLit;
 
           const strokePaint = isFeedback
-            ? '#F59E0B'
+            ? '#C4781D'
             : isBlocked
               ? `url(#${amberId})`
               : isHoldout
                 ? joinLegLit || isLit
                   ? `url(#${iceVioletId})`
-                  : '#3B4C73'
+                  : '#A7B1C6'
                 : joinLegLit || isLit
                   ? `url(#${mintTealId})`
-                  : '#344A3F';
+                  : '#BEBDB3';
 
-          const strokeWidth = isConnectedToSelection ? 2.5 : joinLegLit || isLit ? 2 : 1.5;
+          const strokeWidth = isConnectedToSelection ? 3 : joinLegLit || isLit ? 2.5 : 2;
           const strokeDasharray = isFeedback
-            ? '5 5'
+            ? '6 5'
             : !joinLegLit && !isLit && !isBlocked
-              ? '4 4'
+              ? '5 5'
               : undefined;
 
           const shouldPulse =
@@ -147,6 +147,16 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
 
           return (
             <g key={edge.id} data-edge-id={edge.id} data-edge-state={edge.state}>
+              {/* Subtle porcelain outline under-stroke for crisp 2D cartoon wire separation */}
+              <path
+                d={geom.pathD}
+                fill="none"
+                stroke="#FCFBF8"
+                strokeWidth={strokeWidth + 2.5}
+                strokeLinecap="round"
+                opacity={0.75}
+              />
+
               {/* Base static routed path */}
               <path
                 d={geom.pathD}
@@ -155,7 +165,7 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
                 strokeWidth={strokeWidth}
                 strokeDasharray={strokeDasharray}
                 strokeLinecap="round"
-                opacity={isConnectedToSelection ? 1 : joinLegLit || isLit || isBlocked ? 0.9 : 0.55}
+                opacity={isConnectedToSelection ? 1 : joinLegLit || isLit || isBlocked ? 0.92 : 0.78}
               />
 
               {/* One-shot directional light pulse on real state transition or evaluation join */}
@@ -163,8 +173,8 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
                 <path
                   d={geom.pathD}
                   fill="none"
-                  stroke={isHoldout ? '#93C5FD' : '#A7F3D0'}
-                  strokeWidth={3}
+                  stroke={isHoldout ? '#697EB0' : '#2D6A4F'}
+                  strokeWidth={3.5}
                   strokeLinecap="round"
                   pathLength={100}
                   className="wf-edge-pulse"
@@ -175,17 +185,17 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
               <circle
                 cx={geom.x2}
                 cy={geom.y2}
-                r={isConnectedToSelection ? 3.5 : 2.5}
+                r={isConnectedToSelection ? 4 : 3}
                 fill={
                   isBlocked
-                    ? '#FBBF24'
+                    ? '#C4781D'
                     : isHoldout
                       ? joinLegLit || isLit
-                        ? '#A78BFA'
-                        : '#4B618F'
+                        ? '#566894'
+                        : '#9CA8BF'
                       : joinLegLit || isLit
-                        ? '#34D399'
-                        : '#466154'
+                        ? '#2D6A4F'
+                        : '#ACA99E'
                 }
               />
 
@@ -195,7 +205,10 @@ export const WorkflowEdgeLayer: React.FC<WorkflowEdgeLayerProps> = ({
                   x={geom.labelX}
                   y={geom.labelY}
                   textAnchor="middle"
-                  className="fill-[#B7C9BE] font-mono text-[10px]"
+                  stroke="#FCFBF8"
+                  strokeWidth={3.5}
+                  paintOrder="stroke"
+                  className="fill-[#35433B] font-sans text-[12px] font-semibold"
                 >
                   {edge.label}
                 </text>

@@ -672,17 +672,17 @@ export const DetectionLensView: React.FC = () => {
         <form onSubmit={handleSubmit} className="mac-panel p-6 lg:col-span-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DBDCD3]">
             <div>
-              <h2 className="font-serif text-2xl font-medium text-[#1B261E]">
+              <h2 className="type-section-title text-[#141E18]">
                 Record detection
               </h2>
-              <p className="text-xs text-[#556258] mt-0.5">
+              <p className="type-meta text-[#425048] mt-1">
                 No inference model is bundled in Preview—log manual or exported model predictions here.
               </p>
             </div>
           </div>
 
           <div>
-            <p className="block text-xs font-semibold text-[#3F4E43] mb-1.5">
+            <p className="block type-label text-[#141E18] mb-1.5">
               Result source
             </p>
             <SegmentedControl
@@ -706,7 +706,7 @@ export const DetectionLensView: React.FC = () => {
           <div>
             <label
               htmlFor="lens-plant"
-              className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+              className="block type-label text-[#141E18] mb-1.5"
             >
               Attach to plant
             </label>
@@ -714,7 +714,7 @@ export const DetectionLensView: React.FC = () => {
               id="lens-plant"
               value={targetPlantId}
               onChange={(e) => setChosenPlantId(e.target.value)}
-              className="mac-input w-full px-3 py-2 text-sm"
+              className="mac-input w-full px-3 py-2 type-label font-normal"
             >
               {plants.map((pl) => (
                 <option key={pl.id} value={pl.id}>
@@ -728,7 +728,7 @@ export const DetectionLensView: React.FC = () => {
             <div className="sm:col-span-2">
               <label
                 htmlFor="lens-species-1"
-                className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                className="block type-label text-[#141E18] mb-1.5"
               >
                 Top candidate species
               </label>
@@ -736,7 +736,7 @@ export const DetectionLensView: React.FC = () => {
                 id="lens-species-1"
                 value={primarySpeciesId}
                 onChange={(e) => setPrimarySpeciesId(e.target.value)}
-                className="mac-input w-full px-3 py-2 text-sm"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 {SPECIES_REGISTRY.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -748,7 +748,7 @@ export const DetectionLensView: React.FC = () => {
             <div>
               <label
                 htmlFor="lens-conf-1"
-                className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                className="block type-label text-[#141E18] mb-1.5"
               >
                 Score (%)
               </label>
@@ -761,12 +761,12 @@ export const DetectionLensView: React.FC = () => {
                 step={0.1}
                 value={primaryConfidence}
                 onChange={(e) => setPrimaryConfidence(e.target.value)}
-                className="mac-input w-full px-3 py-2 text-sm font-mono tabular-nums"
+                className="mac-input w-full px-3 py-2 type-data font-normal"
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-[#3F4E43] cursor-pointer">
+          <label className="flex items-center gap-2 type-label font-normal text-[#29362E] cursor-pointer">
             <input
               type="checkbox"
               checked={includeSecond}
@@ -781,7 +781,7 @@ export const DetectionLensView: React.FC = () => {
               <div className="sm:col-span-2">
                 <label
                   htmlFor="lens-species-2"
-                  className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                  className="block type-label text-[#141E18] mb-1.5"
                 >
                   Runner-up species
                 </label>
@@ -789,7 +789,7 @@ export const DetectionLensView: React.FC = () => {
                   id="lens-species-2"
                   value={secondSpeciesId}
                   onChange={(e) => setSecondSpeciesId(e.target.value)}
-                  className="mac-input w-full px-3 py-2 text-sm"
+                  className="mac-input w-full px-3 py-2 type-label font-normal"
                 >
                   {SPECIES_REGISTRY.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -801,7 +801,7 @@ export const DetectionLensView: React.FC = () => {
               <div>
                 <label
                   htmlFor="lens-conf-2"
-                  className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                  className="block type-label text-[#141E18] mb-1.5"
                 >
                   Score (%)
                 </label>
@@ -813,7 +813,7 @@ export const DetectionLensView: React.FC = () => {
                   step={0.1}
                   value={secondConfidence}
                   onChange={(e) => setSecondConfidence(e.target.value)}
-                  className="mac-input w-full px-3 py-2 text-sm font-mono tabular-nums"
+                  className="mac-input w-full px-3 py-2 type-data font-normal"
                 />
               </div>
             </div>
@@ -823,7 +823,7 @@ export const DetectionLensView: React.FC = () => {
             <div>
               <label
                 htmlFor="lens-version"
-                className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                className="block type-label text-[#141E18] mb-1.5"
               >
                 Model / source version
               </label>
@@ -833,14 +833,14 @@ export const DetectionLensView: React.FC = () => {
                 maxLength={100}
                 value={modelVersion}
                 onChange={(e) => setModelVersion(e.target.value)}
-                className="mac-input w-full px-3 py-2 text-sm font-mono"
+                className="mac-input w-full px-3 py-2 type-data font-normal"
               />
             </div>
 
             <div>
               <label
                 htmlFor="lens-sample"
-                className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+                className="block type-label text-[#141E18] mb-1.5"
               >
                 Image or sample ID
               </label>
@@ -851,7 +851,7 @@ export const DetectionLensView: React.FC = () => {
                 placeholder="e.g. img-monstera-04"
                 value={sampleId}
                 onChange={(e) => setSampleId(e.target.value)}
-                className="mac-input w-full px-3 py-2 text-sm font-mono"
+                className="mac-input w-full px-3 py-2 type-data font-normal"
               />
             </div>
           </div>
@@ -859,7 +859,7 @@ export const DetectionLensView: React.FC = () => {
           <div>
             <label
               htmlFor="lens-context"
-              className="block text-xs font-semibold text-[#3F4E43] mb-1.5"
+              className="block type-label text-[#141E18] mb-1.5"
             >
               Capture context (lighting, angle, distance)
             </label>
@@ -869,17 +869,17 @@ export const DetectionLensView: React.FC = () => {
               placeholder="e.g. North window overcast, top-down foliage frame"
               value={captureContext}
               onChange={(e) => setCaptureContext(e.target.value)}
-              className="mac-input w-full px-3 py-2 text-sm"
+              className="mac-input w-full px-3 py-2 type-label font-normal"
             />
           </div>
 
           {formError && (
-            <p className="text-xs text-[#8A2B24] font-medium">{formError}</p>
+            <p className="type-meta text-[#8F241E] font-semibold">{formError}</p>
           )}
 
           <button
             type="submit"
-            className="mac-button-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
+            className="mac-button-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Save as unresolved candidate</span>
@@ -890,14 +890,14 @@ export const DetectionLensView: React.FC = () => {
         <section className="mac-panel p-6 lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#DBDCD3]">
             <div>
-              <h2 className="font-serif text-2xl font-medium text-[#1B261E]">
+              <h2 className="type-section-title text-[#141E18]">
                 Detection history
               </h2>
-              <p className="text-xs text-[#556258] mt-0.5">
+              <p className="type-meta text-[#425048] mt-1">
                 Confirm, correct, or leave unresolved individually or in batch. Original predictions remain preserved for ML evaluation.
               </p>
             </div>
-            <div className="text-xs text-[#556258] font-mono tabular-nums whitespace-nowrap">
+            <div className="type-data text-[13px] text-[#425048] whitespace-nowrap">
               <span>{detections.length} total</span>
               <span className="mx-1.5" aria-hidden="true">·</span>
               <span>{queueCounts.unresolved} unresolved</span>
@@ -931,7 +931,7 @@ export const DetectionLensView: React.FC = () => {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter plant, sample, species..."
                     aria-label="Filter plant observations"
-                    className="mac-input w-full pl-8 pr-7 py-1.5 text-xs"
+                    className="mac-input w-full pl-8 pr-7 py-1.5 type-label font-normal"
                   />
                   {searchQuery && (
                     <button
@@ -959,7 +959,7 @@ export const DetectionLensView: React.FC = () => {
                 {/* Row 1: Selection controls & quick presets */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B261E] cursor-pointer select-none whitespace-nowrap">
+                    <label className="inline-flex items-center gap-2 type-label text-[#141E18] cursor-pointer select-none whitespace-nowrap">
                       <input
                         ref={selectAllRef}
                         type="checkbox"
@@ -979,14 +979,14 @@ export const DetectionLensView: React.FC = () => {
                           ? `Estimated export size — CSV: ${selectionByteEstimate.csvBytes.toLocaleString()} bytes · JSONL: ${selectionByteEstimate.jsonlBytes.toLocaleString()} bytes`
                           : 'No observations selected (0 bytes)'
                       }
-                      className="text-xs font-mono tabular-nums text-[#334138] whitespace-nowrap"
+                      className="type-data text-[13px] text-[#29362E] whitespace-nowrap"
                     >
                       {selectedList.length > 0 ? (
                         <>
-                          <strong className="text-[#162019]">
+                          <strong className="text-[#141E18]">
                             {selectedList.length} selected
                           </strong>
-                          <span className="mx-1.5 text-[#4B5950]" aria-hidden="true">·</span>
+                          <span className="mx-1.5 text-[#425048]" aria-hidden="true">·</span>
                           <span className="text-[#1E4332] font-semibold">
                             {formatEstimatedBytes(activeFormatBytes)} {exportFormat.toUpperCase()}
                           </span>
@@ -1002,7 +1002,7 @@ export const DetectionLensView: React.FC = () => {
                       type="button"
                       disabled={unresolvedVisibleIds.length === 0}
                       onClick={() => setSelectedIds(new Set(unresolvedVisibleIds))}
-                      className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary px-2.5 py-1.5 rounded-md type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select unresolved ({unresolvedVisibleIds.length})
                     </button>
@@ -1012,7 +1012,7 @@ export const DetectionLensView: React.FC = () => {
                       onClick={() =>
                         setSelectedIds(new Set(highConfUnresolvedVisibleIds))
                       }
-                      className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary px-2.5 py-1.5 rounded-md type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select ≥70% ({highConfUnresolvedVisibleIds.length})
                     </button>
@@ -1020,7 +1020,7 @@ export const DetectionLensView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedIds(new Set())}
-                        className="px-2 py-1 rounded-md text-xs font-semibold text-[#4B5950] hover:text-[#162019] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-2 py-1.5 rounded-md type-label text-[#425048] hover:text-[#141E18] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Clear
                       </button>
@@ -1034,7 +1034,7 @@ export const DetectionLensView: React.FC = () => {
                     type="button"
                     disabled={selectedList.length === 0}
                     onClick={handleBatchConfirm}
-                    className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
@@ -1048,7 +1048,7 @@ export const DetectionLensView: React.FC = () => {
                       value={batchSpeciesId}
                       onChange={(e) => setBatchSpeciesId(e.target.value)}
                       disabled={selectedList.length === 0}
-                      className="mac-input px-2.5 py-1.5 text-xs font-medium min-w-[145px] disabled:opacity-50"
+                      className="mac-input px-2.5 py-1.5 type-label font-normal min-w-[145px] disabled:opacity-50"
                     >
                       {SPECIES_REGISTRY.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -1060,7 +1060,7 @@ export const DetectionLensView: React.FC = () => {
                       type="button"
                       disabled={selectedList.length === 0}
                       onClick={handleBatchCorrect}
-                      className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Apply correction</span>
@@ -1071,7 +1071,7 @@ export const DetectionLensView: React.FC = () => {
                     type="button"
                     disabled={selectedList.length === 0}
                     onClick={handleBatchMarkUnresolved}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Mark unresolved</span>
@@ -1081,7 +1081,7 @@ export const DetectionLensView: React.FC = () => {
                     type="button"
                     disabled={selectedList.length === 0}
                     onClick={handleBatchLinkToModelLab}
-                    className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <FlaskConical className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
                     <span>
@@ -1095,7 +1095,7 @@ export const DetectionLensView: React.FC = () => {
                       value={exportFormat}
                       onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
                       disabled={selectedList.length === 0}
-                      className="mac-input px-2 py-1.5 text-xs font-mono font-medium disabled:opacity-50"
+                      className="mac-input px-2 py-1.5 type-data font-normal disabled:opacity-50"
                     >
                       <option value="csv">CSV (.csv)</option>
                       <option value="jsonl">JSONL (.jsonl)</option>
@@ -1104,7 +1104,7 @@ export const DetectionLensView: React.FC = () => {
                       type="button"
                       disabled={selectedList.length === 0}
                       onClick={handleExportSelection}
-                      className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="mac-button-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg type-label whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Download className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
                       <span>
@@ -1117,14 +1117,14 @@ export const DetectionLensView: React.FC = () => {
 
               {/* Last Batch Action Confirmation Strip */}
               {batchFeedback && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-[9px] bg-[#FCFBF8] border border-[#C6D7C2] text-xs text-[#224434]">
-                  <p className="font-medium">{batchFeedback.message}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[9px] bg-[#FCFBF8] border border-[#C6D7C2] type-meta text-[#1E4332]">
+                  <p className="font-semibold text-[#1E4332]">{batchFeedback.message}</p>
                   <div className="flex items-center gap-3 shrink-0">
                     {batchFeedback.showModelLabLink && (
                       <button
                         type="button"
                         onClick={() => navigate('models')}
-                        className="inline-flex items-center gap-1 font-semibold underline cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 type-label text-[#1E4332] underline cursor-pointer whitespace-nowrap"
                       >
                         <span>Open Model Lab</span>
                         <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -1147,16 +1147,16 @@ export const DetectionLensView: React.FC = () => {
           {detections.length === 0 ? (
             <div className="py-12 text-center space-y-2">
               <ScanSearch className="w-7 h-7 text-[#556258] mx-auto" aria-hidden="true" />
-              <p className="text-sm font-semibold text-[#1B261E]">
+              <p className="type-card-title text-[#141E18]">
                 No detections recorded yet
               </p>
-              <p className="text-xs text-[#556258] max-w-sm mx-auto leading-relaxed">
+              <p className="type-body text-[#425048] max-w-sm mx-auto">
                 Record a candidate result on the left. It will stay unresolved until you explicitly confirm or correct it.
               </p>
             </div>
           ) : filteredDetections.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#1B261E]">
+              <p className="type-card-title text-[#141E18]">
                 No observations match this filter
               </p>
               <button
@@ -1165,7 +1165,7 @@ export const DetectionLensView: React.FC = () => {
                   setQueueFilter('all');
                   setSearchQuery('');
                 }}
-                className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
               >
                 Reset filters
               </button>
@@ -1210,28 +1210,28 @@ export const DetectionLensView: React.FC = () => {
                       <div className="flex-1 min-w-0 space-y-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs text-[#556258]">
+                            <p className="type-meta text-[#425048]">
                               <span>{scan.source === 'manual' ? 'Manual entry' : 'Model output'}</span>
                               <span className="mx-1.5" aria-hidden="true">·</span>
-                              <span className="font-mono">{scan.modelVersion}</span>
+                              <span className="type-data text-[13px]">{scan.modelVersion}</span>
                               <span className="mx-1.5" aria-hidden="true">·</span>
-                              <span className="font-mono">{scan.sampleId}</span>
+                              <span className="type-data text-[13px]">{scan.sampleId}</span>
                             </p>
-                            <h3 className="mt-1 text-base font-semibold text-[#1B261E]">
+                            <h3 className="mt-1 type-card-title text-[#141E18]">
                               {linkedPlant?.name ?? scan.plantNameAtCapture}
-                              <span className="mx-2 font-normal text-[#556258]">—</span>
+                              <span className="mx-2 font-normal text-[#425048]">—</span>
                               <span>
                                 Top candidate: {topSpecies.commonName} (
-                                <span className="font-mono tabular-nums">{top?.confidence ?? 0}%</span>)
+                                <span className="type-data">{top?.confidence ?? 0}%</span>)
                               </span>
                             </h3>
                           </div>
 
                           <span
-                            className={`text-xs font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${
+                            className={`type-meta font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${
                               scan.resolution === 'unresolved'
                                 ? 'bg-[#F5E9CE] text-[#6B4A14] border-[#E2CCA0]'
-                                : 'bg-[#E3ECE0] text-[#224434] border-[#C6D7C2]'
+                                : 'bg-[#E3ECE0] text-[#1E4332] border-[#C6D7C2]'
                             }`}
                           >
                             {scan.resolution === 'unresolved'
@@ -1243,9 +1243,9 @@ export const DetectionLensView: React.FC = () => {
                         </div>
 
                         {/* Ranked candidates */}
-                        <div className="text-xs text-[#3F4E43] space-y-1">
+                        <div className="type-meta text-[#29362E] space-y-1">
                           <p>
-                            <span className="font-semibold text-[#1B261E]">Ranked candidates: </span>
+                            <span className="font-semibold text-[#141E18]">Ranked candidates: </span>
                             {scan.candidates
                               .map(
                                 (c, i) =>
@@ -1254,10 +1254,10 @@ export const DetectionLensView: React.FC = () => {
                               .join(' · ')}
                           </p>
                           {scan.captureContext && (
-                            <p className="text-[#556258]">Capture context: {scan.captureContext}</p>
+                            <p className="text-[#425048]">Capture context: {scan.captureContext}</p>
                           )}
                           {lowConfidence && scan.resolution === 'unresolved' && (
-                            <p className="text-[#6B4A14] font-medium">
+                            <p className="text-[#6B4A14] font-semibold">
                               Below 70% confirmation threshold — human verification required before applying.
                             </p>
                           )}
@@ -1265,8 +1265,8 @@ export const DetectionLensView: React.FC = () => {
 
                         {/* Impact explanation after resolution */}
                         {scan.impactSummary && scan.impactSummary.length > 0 && (
-                          <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] text-xs text-[#3F4E43] space-y-1">
-                            <p className="font-semibold text-[#1B261E]">
+                          <div className="p-3 rounded-[9px] bg-[#F4F3EE] border border-[#DBDCD3] type-meta text-[#29362E] space-y-1">
+                            <p className="font-semibold text-[#141E18]">
                               {scan.resolution === 'unresolved'
                                 ? 'Resolution status'
                                 : 'What changed after confirmation'}
@@ -1285,7 +1285,7 @@ export const DetectionLensView: React.FC = () => {
                             <div className="flex-1 min-w-[180px]">
                               <label
                                 htmlFor={`correct-select-${scan.id}`}
-                                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                                className="block type-label text-[#141E18] mb-1"
                               >
                                 Select true species (original prediction is preserved)
                               </label>
@@ -1293,7 +1293,7 @@ export const DetectionLensView: React.FC = () => {
                                 id={`correct-select-${scan.id}`}
                                 value={correctionSpeciesId}
                                 onChange={(e) => setCorrectionSpeciesId(e.target.value)}
-                                className="mac-input w-full px-3 py-1.5 text-sm"
+                                className="mac-input w-full px-3 py-1.5 type-label font-normal"
                               >
                                 {SPECIES_REGISTRY.map((s) => (
                                   <option key={s.id} value={s.id}>
@@ -1308,14 +1308,14 @@ export const DetectionLensView: React.FC = () => {
                                 resolveDetection(scan.id, 'corrected', correctionSpeciesId);
                                 setCorrectingId(null);
                               }}
-                              className="mac-button-primary px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                              className="mac-button-primary px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                             >
                               Save correction & update plant
                             </button>
                             <button
                               type="button"
                               onClick={() => setCorrectingId(null)}
-                              className="mac-button-secondary px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                              className="mac-button-secondary px-3 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                             >
                               Cancel
                             </button>
@@ -1327,7 +1327,7 @@ export const DetectionLensView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => resolveDetection(scan.id, 'confirmed')}
-                            className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                            className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Confirm {topSpecies.commonName}</span>
@@ -1342,7 +1342,7 @@ export const DetectionLensView: React.FC = () => {
                                   SPECIES_REGISTRY[0].id
                               );
                             }}
-                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Correct species</span>
@@ -1352,7 +1352,7 @@ export const DetectionLensView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => resolveDetection(scan.id, 'unresolved')}
-                              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                             >
                               <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Mark unresolved</span>
@@ -1362,7 +1362,7 @@ export const DetectionLensView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => linkDetectionToEvaluation(scan.id)}
-                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <FlaskConical className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
                             <span>
@@ -1379,7 +1379,7 @@ export const DetectionLensView: React.FC = () => {
                                 setActivePlantId(linkedPlant.id);
                                 navigate('lab');
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#224434] underline ml-auto cursor-pointer whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 type-label text-[#1E4332] underline ml-auto cursor-pointer whitespace-nowrap shrink-0"
                             >
                               <span>Open {linkedPlant.name} in Simulator</span>
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1393,8 +1393,8 @@ export const DetectionLensView: React.FC = () => {
               })}
 
               {filteredDetections.length > visibleLimit && (
-                <div className="pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#4B5950]">
-                  <span className="font-mono tabular-nums">
+                <div className="pt-4 flex flex-wrap items-center justify-between gap-3 type-meta text-[#425048]">
+                  <span className="type-data text-[13px]">
                     Showing {paginatedDetections.length.toLocaleString()} of{' '}
                     {filteredDetections.length.toLocaleString()} observations
                   </span>
@@ -1402,14 +1402,14 @@ export const DetectionLensView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
-                      className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      className="mac-button-secondary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
                     >
                       Load {Math.min(PAGE_SIZE, filteredDetections.length - visibleLimit)} more
                     </button>
                     <button
                       type="button"
                       onClick={() => setVisibleLimit(filteredDetections.length)}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg type-label text-[#1E4332] hover:underline whitespace-nowrap cursor-pointer"
                     >
                       Show all
                     </button>

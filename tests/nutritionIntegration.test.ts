@@ -31,8 +31,9 @@ let unauthBase = '';
 let ownerBase = '';
 let otherBase = '';
 
-before(async () => {
-  if (!hasSqlEnvConfig()) return;
+before(
+  async () => {
+    if (!hasSqlEnvConfig()) return;
 
   // Seed two researchers + one physical plant specimen owned by OWNER_UID
   await db
@@ -93,10 +94,13 @@ before(async () => {
   otherServer = otherApp.listen(0, '127.0.0.1');
   await new Promise<void>((r) => otherServer!.once('listening', r));
   otherBase = `http://127.0.0.1:${(otherServer.address() as AddressInfo).port}`;
-});
+  },
+  { timeout: 30_000 }
+);
 
-after(async () => {
-  await Promise.all([
+after(
+  async () => {
+    await Promise.all([
     unauthServer ? new Promise<void>((r) => unauthServer!.close(() => r())) : Promise.resolve(),
     ownerServer ? new Promise<void>((r) => ownerServer!.close(() => r())) : Promise.resolve(),
     otherServer ? new Promise<void>((r) => otherServer!.close(() => r())) : Promise.resolve(),
@@ -124,18 +128,27 @@ after(async () => {
   } catch (err) {
     console.error('Nutrition integration cleanup warning:', err);
   }
-});
+  },
+  { timeout: 30_000 }
+);
 
-test('Unauthenticated nutrition requests are rejected with 401', async (t) => {
-  if (!hasSqlEnvConfig()) {
-    t.skip('DATABASE_URL not configured');
-    return;
+test(
+  'Unauthenticated nutrition requests are rejected with 401',
+  { timeout: 30_000 },
+  async (t) => {
+    if (!hasSqlEnvConfig()) {
+      t.skip('DATABASE_URL not configured');
+      return;
+    }
+    const res = await fetch(`${unauthBase}/api/nutrition/specimens/${SPECIMEN_ID}/cases`);
+    assert.equal(res.status, 401);
   }
-  const res = await fetch(`${unauthBase}/api/nutrition/specimens/${SPECIMEN_ID}/cases`);
-  assert.equal(res.status, 401);
-});
+);
 
-test('End-to-end Postgres flow: save checkup (idempotent), isolate unrelated user (403), reject bad units/dates, log intervention + follow-up, append-only replay, and privacy export', async (t) => {
+test(
+  'End-to-end Postgres flow: save checkup (idempotent), isolate unrelated user (403), reject bad units/dates, log intervention + follow-up, append-only replay, and privacy export',
+  { timeout: 30_000 },
+  async (t) => {
   if (!hasSqlEnvConfig()) {
     t.skip('DATABASE_URL not configured');
     return;

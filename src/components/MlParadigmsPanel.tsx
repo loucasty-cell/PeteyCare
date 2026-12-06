@@ -225,18 +225,18 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
           <button
             type="button"
             onClick={() => navigate('experiments')}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Log telemetry</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => navigate('ml-ops')}
-            className="mac-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Register ML run</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -280,11 +280,11 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
         <section className="mac-panel p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#D8DAD0]">
             <div>
-              <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
-                <TrendingDown className="w-4.5 h-4.5 text-[#1E4332]" aria-hidden="true" />
+              <h2 className="type-section-title inline-flex items-center gap-2">
+                <TrendingDown className="w-5 h-5 text-[#1E4332]" aria-hidden="true" />
                 <span>Longitudinal dry-down &amp; VPD time-series</span>
               </h2>
-              <p className="text-sm text-[#334138] mt-1">
+              <p className="type-body mt-1">
                 Plots real sensor timestamps for temporal forecasting models (TCN / GRU / Temporal Fusion).
                 Raw probe indices are never relabeled as calibrated volumetric water content (VWC).
               </p>
@@ -293,7 +293,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
             <div className="flex items-center gap-2 shrink-0">
               <label
                 htmlFor="ts-plant-select"
-                className="text-xs font-semibold text-[#4B5950] whitespace-nowrap"
+                className="type-label text-[#425048] whitespace-nowrap"
               >
                 Plant instance
               </label>
@@ -301,7 +301,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                 id="ts-plant-select"
                 value={selectedPlantId}
                 onChange={(e) => setSelectedPlantId(e.target.value)}
-                className="mac-input px-3 py-1.5 text-[13px] font-medium"
+                className="mac-input px-3 py-2 type-label font-normal"
               >
                 <option value="all">All instances ({plants.length})</option>
                 {plants.map((pl) => (
@@ -315,18 +315,18 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
 
           {filteredSeries.filter((p) => p.metricValue !== null).length < 2 ? (
             <div className="py-10 px-6 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] text-center space-y-3">
-              <Activity className="w-7 h-7 text-[#4B5950] mx-auto" aria-hidden="true" />
-              <p className="text-base font-semibold text-[#162019]">
+              <Activity className="w-7 h-7 text-[#425048] mx-auto" aria-hidden="true" />
+              <p className="type-card-title">
                 At least 2 timestamped moisture readings are needed to fit a dry-down curve
               </p>
-              <p className="text-sm text-[#334138] max-w-lg mx-auto">
+              <p className="type-body max-w-lg mx-auto">
                 Log repeated readings under protocol RT-01 or RT-02 in Operations → Experiments &amp; Telemetry
                 to visualize real dry-down slope (dθ/dt), watering spikes, and VPD coupling.
               </p>
               <button
                 type="button"
                 onClick={() => navigate('experiments')}
-                className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg type-label cursor-pointer"
               >
                 <span>Open Experiments &amp; Telemetry</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -379,8 +379,8 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                               x={padL - 8}
                               y={y + 4}
                               textAnchor="end"
-                              fill="#4B5950"
-                              fontSize="11"
+                              fill="#425048"
+                              fontSize="12"
                               fontFamily="IBM Plex Mono, monospace"
                             >
                               {tick}%
@@ -409,7 +409,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                                 x={x + 4}
                                 y={padT + 12}
                                 fill="#1E6C8E"
-                                fontSize="10"
+                                fontSize="12"
                                 fontFamily="IBM Plex Mono, monospace"
                               >
                                 +{p.waterAppliedMl} mL
@@ -441,8 +441,8 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                       <text
                         x={padL}
                         y={h - 8}
-                        fill="#4B5950"
-                        fontSize="11"
+                        fill="#425048"
+                        fontSize="12"
                         fontFamily="IBM Plex Mono, monospace"
                       >
                         {new Date(tMin).toLocaleDateString()}
@@ -451,8 +451,8 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                         x={w - padR}
                         y={h - 8}
                         textAnchor="end"
-                        fill="#4B5950"
-                        fontSize="11"
+                        fill="#425048"
+                        fontSize="12"
                         fontFamily="IBM Plex Mono, monospace"
                       >
                         {new Date(tMax).toLocaleDateString()}
@@ -463,24 +463,24 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                   {dryDownStats && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                       <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0]">
-                        <p className="text-xs font-semibold text-[#4B5950]">Observed dry-down slope</p>
-                        <p className="mt-1 font-mono text-xl font-semibold text-[#162019] tabular-nums">
+                        <p className="type-meta font-semibold text-[#425048]">Observed dry-down slope</p>
+                        <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
                           {dryDownStats.slopePerHr === null
                             ? '—'
                             : `${dryDownStats.slopePerHr >= 0 ? '+' : ''}${dryDownStats.slopePerHr.toFixed(3)}`}
-                          <span className="ml-1 text-xs text-[#4B5950]">%/hr</span>
+                          <span className="ml-1.5 type-meta text-[#425048]">%/hr</span>
                         </p>
                       </div>
                       <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0]">
-                        <p className="text-xs font-semibold text-[#4B5950]">Mean ambient VPD</p>
-                        <p className="mt-1 font-mono text-xl font-semibold text-[#162019] tabular-nums">
+                        <p className="type-meta font-semibold text-[#425048]">Mean ambient VPD</p>
+                        <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
                           {dryDownStats.avgVpd === null ? '—' : dryDownStats.avgVpd.toFixed(2)}
-                          <span className="ml-1 text-xs text-[#4B5950]">kPa</span>
+                          <span className="ml-1.5 type-meta text-[#425048]">kPa</span>
                         </p>
                       </div>
                       <div className="p-3.5 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0]">
-                        <p className="text-xs font-semibold text-[#4B5950]">Signal provenance</p>
-                        <p className="mt-1 text-[13px] font-semibold text-[#162019]">
+                        <p className="type-meta font-semibold text-[#425048]">Signal provenance</p>
+                        <p className="mt-1 type-label text-[#141E18]">
                           {dryDownStats.usesCalibrated && dryDownStats.usesRaw
                             ? 'Mixed (Calibrated VWC + Raw probe)'
                             : dryDownStats.usesCalibrated
@@ -501,29 +501,29 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
       {subTab === 'regression' && (
         <section className="mac-panel p-6 space-y-5">
           <div className="pb-4 border-b border-[#D8DAD0]">
-            <h2 className="font-serif text-xl font-medium text-[#162019]">
+            <h2 className="type-section-title">
               Sensor calibration &amp; continuous agronomic regression
             </h2>
-            <p className="text-sm text-[#334138] mt-1">
+            <p className="type-body mt-1">
               Fits ordinary least-squares regression mapping raw capacitive probe output (
-              <span className="font-mono text-xs">rawMoistureIndexPct</span>) to gravimetric volumetric water content (
-              <span className="font-mono text-xs">calibratedVwcPct</span>) for substrate-specific PeteyPlant models.
+              <span className="type-data text-[13px]">rawMoistureIndexPct</span>) to gravimetric volumetric water content (
+              <span className="type-data text-[13px]">calibratedVwcPct</span>) for substrate-specific PeteyPlant models.
             </p>
           </div>
 
           {calibrationPairs.length < 2 || !calibrationFit ? (
             <div className="py-10 px-6 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] text-center space-y-3">
-              <p className="text-base font-semibold text-[#162019]">
+              <p className="type-card-title">
                 Need at least 2 paired probe + gravimetric VWC measurements
               </p>
-              <p className="text-sm text-[#334138] max-w-lg mx-auto">
+              <p className="type-body max-w-lg mx-auto">
                 Currently {calibrationPairs.length} paired measurement{calibrationPairs.length === 1 ? '' : 's'} logged.
                 Record both raw moisture probe index and gravimetric calibrated VWC in protocol RT-01 to compute real R², RMSE, and residual plots.
               </p>
               <button
                 type="button"
                 onClick={() => navigate('experiments')}
-                className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer"
+                className="mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg type-label cursor-pointer"
               >
                 <span>Log RT-01 calibration reading</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -545,10 +545,10 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                       <g key={v}>
                         <line x1={52} y1={y} x2={532} y2={y} stroke="#ECEEE7" />
                         <line x1={x} y1={30} x2={x} y2={240} stroke="#ECEEE7" />
-                        <text x={44} y={y + 4} textAnchor="end" fill="#4B5950" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+                        <text x={44} y={y + 4} textAnchor="end" fill="#425048" fontSize="12" fontFamily="IBM Plex Mono, monospace">
                           {v}%
                         </text>
-                        <text x={x} y={258} textAnchor="middle" fill="#4B5950" fontSize="11" fontFamily="IBM Plex Mono, monospace">
+                        <text x={x} y={258} textAnchor="middle" fill="#425048" fontSize="12" fontFamily="IBM Plex Mono, monospace">
                           {v}%
                         </text>
                       </g>
@@ -579,7 +579,15 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                     </circle>
                   ))}
 
-                  <text x={292} y={275} textAnchor="middle" fill="#334138" fontSize="11" fontWeight="600">
+                  <text
+                    x={292}
+                    y={275}
+                    textAnchor="middle"
+                    fill="#29362E"
+                    fontSize="12"
+                    fontWeight="600"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
+                  >
                     Raw Probe Index (%)
                   </text>
                 </svg>
@@ -587,25 +595,25 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
 
               <div className="lg:col-span-4 space-y-3">
                 <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0]">
-                  <p className="text-xs font-semibold text-[#4B5950]">Coefficient of determination</p>
-                  <p className="mt-1 font-mono text-2xl font-semibold text-[#1E4332] tabular-nums">
+                  <p className="type-meta font-semibold text-[#425048]">Coefficient of determination</p>
+                  <p className="mt-1 type-kpi text-[#1E4332]">
                     R² = {calibrationFit.r2.toFixed(3)}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-[#4B5950] tabular-nums">
+                  <p className="mt-1.5 type-data text-[13px] text-[#425048]">
                     VWC = {calibrationFit.slope.toFixed(2)}·probe {calibrationFit.intercept >= 0 ? '+' : ''}
                     {calibrationFit.intercept.toFixed(2)}
                   </p>
                 </div>
                 <div className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] grid grid-cols-2 gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-[#4B5950]">RMSE</p>
-                    <p className="mt-1 font-mono text-lg font-semibold text-[#162019] tabular-nums">
+                    <p className="type-meta font-semibold text-[#425048]">RMSE</p>
+                    <p className="mt-1 type-kpi text-[20px] text-[#141E18]">
                       {calibrationFit.rmse.toFixed(2)}%
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#4B5950]">MAE</p>
-                    <p className="mt-1 font-mono text-lg font-semibold text-[#162019] tabular-nums">
+                    <p className="type-meta font-semibold text-[#425048]">MAE</p>
+                    <p className="mt-1 type-kpi text-[20px] text-[#141E18]">
                       {calibrationFit.mae.toFixed(2)}%
                     </p>
                   </div>
@@ -621,11 +629,11 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
         <section className="mac-panel p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#D8DAD0]">
             <div>
-              <h2 className="font-serif text-xl font-medium text-[#162019] inline-flex items-center gap-2">
-                <Brain className="w-4.5 h-4.5 text-[#1E4332]" aria-hidden="true" />
+              <h2 className="type-section-title inline-flex items-center gap-2">
+                <Brain className="w-5 h-5 text-[#1E4332]" aria-hidden="true" />
                 <span>Supervised vision, deep neural &amp; multimodal runs</span>
               </h2>
-              <p className="text-sm text-[#334138] mt-1">
+              <p className="type-body mt-1">
                 Compare BioCLIP, ViT/ConvNeXt vision fine-tunes, TCN/GRU temporal models, and multimodal fusion checkpoints under zero-leakage split governance.
               </p>
             </div>
@@ -655,16 +663,17 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
             >
               <div className="flex items-start gap-2.5 min-w-0">
                 {latestRelease.releaseBlocked ? (
-                  <ShieldAlert className="w-4.5 h-4.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                 )}
-                <div className="text-sm">
-                  <p className="font-semibold">
-                    Latest release audit: <span className="font-mono">{latestRelease.releaseTag}</span> —{' '}
+                <div>
+                  <p className="type-label text-current">
+                    Latest release audit:{' '}
+                    <span className="type-data">{latestRelease.releaseTag}</span> —{' '}
                     {latestRelease.releaseBlocked ? 'Blocked from Gold promotion' : 'Gold gate passed'}
                   </p>
-                  <p className="text-xs mt-0.5 opacity-90 font-mono tabular-nums">
+                  <p className="type-data text-[13px] mt-0.5 opacity-90">
                     {latestRelease.eligibleCount} eligible · {latestRelease.blockedCount} blocked
                     {latestRelease.splitCountsJson
                       ? ` · train ${latestRelease.splitCountsJson.train} / val ${latestRelease.splitCountsJson.val} / test ${latestRelease.splitCountsJson.test}`
@@ -675,7 +684,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => navigate('releases')}
-                className="mac-button-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="mac-button-secondary px-3.5 py-2 rounded-lg type-label cursor-pointer whitespace-nowrap shrink-0"
               >
                 Inspect Gold Release Gate
               </button>
@@ -684,11 +693,11 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
 
           {filteredRuns.length === 0 ? (
             <div className="py-10 px-6 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] text-center space-y-3">
-              <Cpu className="w-7 h-7 text-[#4B5950] mx-auto" aria-hidden="true" />
-              <p className="text-base font-semibold text-[#162019]">
+              <Cpu className="w-7 h-7 text-[#425048] mx-auto" aria-hidden="true" />
+              <p className="type-card-title">
                 No registered runs match this architecture filter
               </p>
-              <p className="text-sm text-[#334138] max-w-md mx-auto">
+              <p className="type-body max-w-md mx-auto">
                 Register BioCLIP, ConvNeXt, TCN/GRU, or multimodal runs in ML Registry to track validation metrics and grouped-split leakage checks.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -696,7 +705,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                   <button
                     type="button"
                     onClick={onOpenRegistry}
-                    className="mac-button-primary px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-primary px-4 py-2 rounded-lg type-label cursor-pointer"
                   >
                     Open ML Registry
                   </button>
@@ -705,7 +714,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                   <button
                     type="button"
                     onClick={onOpenReleases}
-                    className="mac-button-secondary px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="mac-button-secondary px-4 py-2 rounded-lg type-label cursor-pointer"
                   >
                     View Gold Releases
                   </button>
@@ -720,21 +729,21 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                   <article key={run.id} className="py-4 space-y-2">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-xs font-mono text-[#4B5950]">
+                        <p className="type-data text-[13px] text-[#425048]">
                           <span>{family.toUpperCase()}</span>
                           <span className="mx-1.5" aria-hidden="true">·</span>
                           <span>{run.backbone}</span>
                           <span className="mx-1.5" aria-hidden="true">·</span>
                           <span>{run.taskType}</span>
                         </p>
-                        <h3 className="mt-1 text-base font-semibold text-[#162019]">
+                        <h3 className="mt-1 type-card-title">
                           {run.runName}
                         </h3>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0 text-xs font-semibold">
+                      <div className="flex items-center gap-2 shrink-0">
                         <span
-                          className={`px-2.5 py-1 rounded-md border whitespace-nowrap ${
+                          className={`px-2.5 py-1 rounded-md border type-meta font-semibold whitespace-nowrap ${
                             run.leakageAuditPassed
                               ? 'bg-[#E3ECE0] border-[#BFD3BA] text-[#1E4332]'
                               : 'bg-[#FBE4DF] border-[#E4B4AB] text-[#8F241E]'
@@ -742,7 +751,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                         >
                           {run.leakageAuditPassed ? 'Zero-leakage passed' : 'Leakage audit pending'}
                         </span>
-                        <span className="font-mono text-[#4B5950]">{run.status}</span>
+                        <span className="type-data text-[13px] text-[#425048]">{run.status}</span>
                       </div>
                     </div>
 
@@ -751,7 +760,7 @@ export const MlParadigmsPanel: React.FC<MlParadigmsPanelProps> = ({
                         title="Model card & evaluation provenance"
                         summary={new Date(run.createdAt).toLocaleDateString()}
                       >
-                        <pre className="p-3 rounded-lg bg-[#F4F3EE] border border-[#D8DAD0] font-mono text-xs text-[#334138] overflow-x-auto">
+                        <pre className="p-3 rounded-lg bg-[#F4F3EE] border border-[#D8DAD0] type-data text-[13px] text-[#29362E] overflow-x-auto">
                           {JSON.stringify(run.modelCardJson, null, 2)}
                         </pre>
                       </DisclosureSection>

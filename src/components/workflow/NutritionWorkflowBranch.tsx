@@ -3,10 +3,18 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Circle,
+  ClipboardCheck,
+  Cpu,
   FlaskConical,
+  Gauge,
   GitBranch,
+  HelpCircle,
   Lock,
+  Scale,
   ShieldAlert,
+  SlidersHorizontal,
+  UserCheck,
 } from 'lucide-react';
 import type {
   NutritionActionTarget,
@@ -32,62 +40,121 @@ const NAV_ORDER: NutritionResearchNodeId[] = [
   'reviewer-decision',
 ];
 
-function nodeStatusStyles(status: NutritionNodeStatus): {
-  border: string;
-  badgeBg: string;
-  badgeText: string;
-  dot: string;
+const NODE_ICONS: Record<NutritionResearchNodeId, React.FC<{ className?: string }>> = {
+  'reviewed-followups': ClipboardCheck,
+  'eligibility-splits': GitBranch,
+  'train-val': SlidersHorizontal,
+  'baseline-mlp': Cpu,
+  calibration: Gauge,
+  'locked-test': Lock,
+  evaluate: FlaskConical,
+  'reviewer-decision': UserCheck,
+};
+
+function renderStatusGlyph(status: NutritionNodeStatus) {
+  switch (status) {
+    case 'done':
+      return <CheckCircle2 className="w-3.5 h-3.5 text-[#1F6A47] shrink-0" aria-hidden="true" />;
+    case 'active':
+      return <Circle className="w-3.5 h-3.5 text-[#226A59] shrink-0" aria-hidden="true" />;
+    case 'blocked':
+      return <ShieldAlert className="w-3.5 h-3.5 text-[#A5362B] shrink-0" aria-hidden="true" />;
+    case 'keep-baseline':
+      return <Scale className="w-3.5 h-3.5 text-[#A55D10] shrink-0" aria-hidden="true" />;
+    case 'not-enough-evidence':
+      return <HelpCircle className="w-3.5 h-3.5 text-[#51607A] shrink-0" aria-hidden="true" />;
+    default:
+      return <Circle className="w-3.5 h-3.5 text-[#838C86] shrink-0" aria-hidden="true" />;
+  }
+}
+
+function nodeCartoonStyles(
+  status: NutritionNodeStatus,
+  isHoldout: boolean,
+  isSelected: boolean,
+): {
+  surfaceAndRim: string;
+  statusText: string;
+  iconTile: string;
 } {
+  if (isHoldout) {
+    return {
+      surfaceAndRim: isSelected
+        ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F7F8FC] to-[#EAEFF8] border-[#4B5E8B] border-b-[#324269] ring-2 ring-[#586A94]/25 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(45,58,88,0.12)]'
+        : 'bg-gradient-to-b from-[#FFFFFF] via-[#F9FAFC] to-[#EEF1F7] border-[#9AA6BF] border-b-[#7885A3] hover:border-[#68799E] hover:border-b-[#4F5F85] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(52,64,92,0.07)]',
+      statusText:
+        status === 'done'
+          ? 'text-[#1D5A3D]'
+          : status === 'blocked'
+            ? 'text-[#963128]'
+            : 'text-[#41527A]',
+      iconTile:
+        'bg-gradient-to-b from-[#F4F7FC] to-[#E2E8F4] border-2 border-[#9CA9C4] border-b-[3px] border-b-[#7A89A8] text-[#35466B]',
+    };
+  }
+
   switch (status) {
     case 'done':
       return {
-        border: 'border-emerald-500/60',
-        badgeBg: 'bg-emerald-500/15',
-        badgeText: 'text-emerald-300',
-        dot: 'bg-emerald-400',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F9FBF8] to-[#ECF3EE] border-[#24533E] border-b-[#173A2A] ring-2 ring-[#2D6A4F]/22 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(23,58,42,0.13)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#FAFDFB] to-[#EDF5F0] border-[#78A98E] border-b-[#4F8367] hover:border-[#4E8869] hover:border-b-[#36654C] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(32,74,54,0.08)]',
+        statusText: 'text-[#1D5A3D]',
+        iconTile:
+          'bg-gradient-to-b from-[#F2FAF5] to-[#DDF0E5] border-2 border-[#8EC0A5] border-b-[3px] border-b-[#5F9679] text-[#1B5137]',
       };
     case 'active':
       return {
-        border: 'border-cyan-400/70',
-        badgeBg: 'bg-cyan-500/15',
-        badgeText: 'text-cyan-200',
-        dot: 'bg-cyan-400',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F8FBF9] to-[#EAF3EE] border-[#24533E] border-b-[#173A2A] ring-2 ring-[#2D6A4F]/22 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(23,58,42,0.13)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#FAFBF9] to-[#EFF4F1] border-[#8AB0A0] border-b-[#628C7B] hover:border-[#5D8C79] hover:border-b-[#416C5B] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(38,70,58,0.07)]',
+        statusText: 'text-[#215D4D]',
+        iconTile:
+          'bg-gradient-to-b from-[#F2FAF7] to-[#DCEFE7] border-2 border-[#88B8A7] border-b-[3px] border-b-[#5C917F] text-[#1D5647]',
       };
     case 'blocked':
       return {
-        border: 'border-rose-400/70',
-        badgeBg: 'bg-rose-500/15',
-        badgeText: 'text-rose-200',
-        dot: 'bg-rose-400',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#FFF9F8] to-[#F8EAE7] border-[#B2473D] border-b-[#8A2F26] ring-2 ring-[#C55B51]/22 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(138,47,38,0.12)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFFBF9] to-[#F8ECE9] border-[#D69289] border-b-[#B3665C] hover:border-[#BE6C62] hover:border-b-[#984A40] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(148,58,48,0.08)]',
+        statusText: 'text-[#963128]',
+        iconTile:
+          'bg-gradient-to-b from-[#FFF6F4] to-[#F7DFDC] border-2 border-[#DDA098] border-b-[3px] border-b-[#BC7167] text-[#8E2D24]',
       };
     case 'keep-baseline':
       return {
-        border: 'border-amber-400/75',
-        badgeBg: 'bg-amber-500/15',
-        badgeText: 'text-amber-200',
-        dot: 'bg-amber-400',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#FFFBF4] to-[#F8EEE0] border-[#BD7922] border-b-[#945B12] ring-2 ring-[#D4913B]/25 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(148,91,18,0.12)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFFCF7] to-[#F8F0E3] border-[#D8A45B] border-b-[#BA8030] hover:border-[#C28430] hover:border-b-[#9E671D] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(148,91,18,0.08)]',
+        statusText: 'text-[#9A530A]',
+        iconTile:
+          'bg-gradient-to-b from-[#FFF9ED] to-[#F9E7C6] border-2 border-[#DFB06B] border-b-[3px] border-b-[#C08635] text-[#8E4F0A]',
       };
     case 'not-enough-evidence':
       return {
-        border: 'border-slate-400/65',
-        badgeBg: 'bg-slate-400/15',
-        badgeText: 'text-slate-200',
-        dot: 'bg-slate-300',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F7F8FB] to-[#E9EDF5] border-[#596882] border-b-[#3E4C63] ring-2 ring-[#6C7C99]/22 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(62,76,99,0.12)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#F9FAFC] to-[#ECEFF5] border-[#A7B1C2] border-b-[#8390A6] hover:border-[#7E8BA3] hover:border-b-[#606E87] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(62,76,99,0.07)]',
+        statusText: 'text-[#45536B]',
+        iconTile:
+          'bg-gradient-to-b from-[#F5F7FA] to-[#E4E8F0] border-2 border-[#B3BCCB] border-b-[3px] border-b-[#8E99AD] text-[#45536B]',
       };
     default:
       return {
-        border: 'border-[#2B3D34]',
-        badgeBg: 'bg-[#1A2821]',
-        badgeText: 'text-[#9BB0A3]',
-        dot: 'bg-[#566C60]',
+        surfaceAndRim: isSelected
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#FAF9F5] to-[#EAE8E0] border-[#4F5D55] border-b-[#36423B] ring-2 ring-[#5E6D64]/20 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_6px_14px_rgba(48,46,40,0.10)]'
+          : 'bg-gradient-to-b from-[#FFFFFF] via-[#FAF9F5] to-[#EFEEE8] border-[#CECBBF] border-b-[#B4B1A6] hover:border-[#AAA699] hover:border-b-[#8E8B80] shadow-[inset_0_2px_0_rgba(255,255,255,0.92),0_3px_8px_rgba(48,46,40,0.06)]',
+        statusText: 'text-[#626C66]',
+        iconTile:
+          'bg-gradient-to-b from-[#FAF9F6] to-[#E9E7DF] border-2 border-[#CDCBC1] border-b-[3px] border-b-[#B0AEA3] text-[#4C5650]',
       };
   }
 }
 
 /**
  * Nutrition Research split/join workflow DAG (strictly separate from Lens Vision).
- * Uses opaque instrument cards + crisp SVG connectors (zero WebGL), full keyboard navigation,
- * true join enforcement on Evaluate, and direct deep-link actions on blocked nodes.
+ * Uses tactile porcelain 2D illustrated cards + crisp SVG connectors (zero WebGL),
+ * full keyboard navigation, true join enforcement on Evaluate, and direct deep-link actions.
  */
 export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = ({
   model,
@@ -143,8 +210,10 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
   const renderNodeCard = (id: NutritionResearchNodeId) => {
     const node = nodeById.get(id);
     if (!node) return null;
-    const styles = nodeStatusStyles(node.status);
+    const isHoldout = id === 'locked-test';
     const isSelected = selectedId === id;
+    const styles = nodeCartoonStyles(node.status, isHoldout, isSelected);
+    const Icon = NODE_ICONS[id];
 
     return (
       <button
@@ -159,28 +228,38 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
         data-node-status={node.status}
         onClick={() => setSelectedId(id)}
         onKeyDown={(e) => handleKeyDown(e, id)}
-        className={`w-full text-left rounded-xl border bg-[#111C17] px-3.5 py-3 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
-          styles.border
-        } ${isSelected ? 'ring-2 ring-emerald-400/90 bg-[#16251E]' : 'hover:bg-[#15221C]'}`}
+        className={`wf-cartoon-card w-full text-left rounded-2xl border-2 px-3.5 py-3 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24533E] ${styles.surfaceAndRim}`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-semibold text-[#8CA697]">{node.code}</span>
-          <span
-            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${styles.badgeBg} ${styles.badgeText}`}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full ${styles.dot}`} />
-            {node.statusLabel}
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${styles.iconTile}`}
+            >
+              <Icon className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" />
+            </span>
+            <span className="type-data font-semibold text-[#55615A] shrink-0">
+              {node.code}
+            </span>
+          </div>
+          <span className={`inline-flex items-center gap-1 type-meta font-semibold shrink-0 ${styles.statusText}`}>
+            {renderStatusGlyph(node.status)}
+            <span>{node.statusLabel}</span>
           </span>
         </div>
-        <p className="mt-1.5 text-sm font-semibold text-[#F1F6F2] leading-snug">{node.title}</p>
-        <p className="mt-1 font-mono text-[11px] text-[#A9BEB1] truncate">{node.shortMetric}</p>
+        <p className="mt-2 type-label font-semibold text-[#141E18] leading-snug">
+          {node.title}
+        </p>
+        <p className="mt-1 type-meta font-semibold text-[#2A3730] tabular-nums truncate">
+          {node.shortMetric}
+        </p>
       </button>
     );
   };
 
-  const devEdgeColor = model.hasDevArtifact ? '#34D399' : '#4C6458';
-  const holdoutEdgeColor = model.hasLockedHoldoutReport ? '#38BDF8' : '#4C6458';
-  const joinEdgeColor = model.joinReady ? '#34D399' : '#F43F5E';
+  const trunkEdgeColor = nodeById.get('reviewed-followups')?.status === 'done' ? '#2D6A4F' : '#AEACA3';
+  const devEdgeColor = model.hasDevArtifact ? '#2D6A4F' : '#AEACA3';
+  const holdoutEdgeColor = model.hasLockedHoldoutReport ? '#4B5E8B' : '#9AA6BF';
+  const joinEdgeColor = model.joinReady ? '#2D6A4F' : '#B84B41';
 
   return (
     <div
@@ -189,31 +268,37 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
     >
       {/* Top Status Strip */}
-      <div className="rounded-xl border border-[#24362D] bg-[#0B1410] px-4 py-3 text-[#EAF2EC] flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <FlaskConical className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-            <h3 className="font-serif text-base font-medium text-[#F4F8F5]">{model.branchTitle}</h3>
-            <span className="rounded bg-[#192A22] border border-[#2D473B] px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-              Separate from Lens Vision
-            </span>
+      <div className="wf-cartoon-card rounded-2xl px-5 py-4 text-[#141E18] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#F2FAF5] to-[#DDF0E5] border-2 border-[#8EC0A5] border-b-[3px] border-b-[#5F9679] text-[#1B5137] flex items-center justify-center shrink-0 mt-0.5">
+            <FlaskConical className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
+          </span>
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h3 className="type-card-title text-[#141E18]">
+                {model.branchTitle}
+              </h3>
+              <span className="type-meta font-medium text-[#46534C]">
+                · Separate from Lens Vision
+              </span>
+            </div>
+            <p className="type-body text-[15px] text-[#35433B]">
+              {model.overallBlocker ?? 'Development and locked holdout reports joined for human reviewer decision.'}
+            </p>
           </div>
-          <p className="text-xs text-[#A9BEB1]">
-            {model.overallBlocker ?? 'Development and locked holdout reports joined for human reviewer decision.'}
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span
             data-testid="nutrition-wf-verdict"
-            className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold border ${
+            className={`rounded-xl px-3.5 py-1.5 type-meta font-semibold border-2 border-b-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] ${
               model.comparisonVerdict === 'keep_baseline'
-                ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
+                ? 'bg-gradient-to-b from-[#FFFDF7] to-[#F8EBCE] border-[#D6A052] border-b-[#B57B28] text-[#864B08]'
                 : model.comparisonVerdict === 'not_enough_evidence'
-                  ? 'border-slate-400/60 bg-slate-500/15 text-slate-200'
+                  ? 'bg-gradient-to-b from-[#FFFFFF] to-[#ECEFF5] border-[#AAB4C5] border-b-[#8390A6] text-[#414D63]'
                   : model.joinReady
-                    ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                    : 'border-rose-400/60 bg-rose-500/15 text-rose-200'
+                    ? 'bg-gradient-to-b from-[#F6FCF8] to-[#E2F2E8] border-[#78A98E] border-b-[#4F8367] text-[#1A5438]'
+                    : 'bg-gradient-to-b from-[#FFFBF9] to-[#F8E7E4] border-[#D69289] border-b-[#B3665C] text-[#8B2B22]'
             }`}
           >
             {model.verdictBadge}
@@ -226,11 +311,11 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
         <div
           role="listbox"
           aria-label="Nutrition Research pipeline nodes"
-          className="xl:col-span-8 rounded-xl border border-[#24362D] bg-[#0B1410] p-4 sm:p-5 space-y-5 overflow-x-auto"
+          className="xl:col-span-8 wf-cartoon-card wf-instrument-grid rounded-2xl p-4 sm:p-5 space-y-5 overflow-x-auto"
         >
           {/* Trunk Row: Reviewed follow-ups → Eligibility + group splits */}
-          <div className="space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#7C9688]">
+          <div className="space-y-2.5">
+            <p className="type-meta font-semibold tracking-wide text-[#3C4941]">
               1. Cohort &amp; Leak-Free Split Gate
             </p>
             <div className="grid grid-cols-1 md:grid-cols-[1fr_40px_1fr] gap-2 items-center">
@@ -240,14 +325,24 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
                   <line
                     x1="2"
                     y1="12"
-                    x2="34"
+                    x2="33"
                     y2="12"
-                    stroke={nodeById.get('reviewed-followups')?.status === 'done' ? '#34D399' : '#4C6458'}
-                    strokeWidth="2"
+                    stroke="#FAF8F3"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="2"
+                    y1="12"
+                    x2="33"
+                    y2="12"
+                    stroke={trunkEdgeColor}
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
                   />
                   <polygon
-                    points="38,12 31,8 31,16"
-                    fill={nodeById.get('reviewed-followups')?.status === 'done' ? '#34D399' : '#4C6458'}
+                    points="38,12 30,7.5 30,16.5"
+                    fill={trunkEdgeColor}
                   />
                 </svg>
               </div>
@@ -256,31 +351,33 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
           </div>
 
           {/* Split Indicator */}
-          <div className="flex items-center gap-2 text-[11px] font-mono text-[#8CA697]">
-            <GitBranch className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+          <div className="flex items-center gap-2 type-meta font-semibold text-[#35433B]">
+            <GitBranch className="w-4 h-4 text-[#2D6A4F] shrink-0" aria-hidden="true" />
             <span>True Split: Development branch vs. Sealed Locked Test holdout (zero group overlap)</span>
           </div>
 
           {/* Parallel Branches */}
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {/* Branch A: Development (Train/val → Baseline + MLP → Calibration) */}
-            <div className="rounded-lg border border-[#1E3128] bg-[#0F1B15] p-3 space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300/80">
+            <div className="wf-cartoon-card rounded-2xl border-2 border-[#C7D6CC] bg-gradient-to-b from-[#FAFDFB]/95 via-[#F4F8F5]/95 to-[#EBF2ED]/95 p-4 space-y-2.5">
+              <p className="type-meta font-semibold tracking-wide text-[#1D4E38]">
                 2A. Development Branch (Train / Validation Only)
               </p>
               <div className="grid grid-cols-1 md:grid-cols-[1fr_28px_1fr_28px_1fr] gap-2 items-center">
                 {renderNodeCard('train-val')}
                 <div className="hidden md:flex justify-center" aria-hidden="true">
                   <svg width="28" height="24" viewBox="0 0 28 24">
-                    <line x1="2" y1="12" x2="22" y2="12" stroke={devEdgeColor} strokeWidth="2" />
-                    <polygon points="26,12 20,8 20,16" fill={devEdgeColor} />
+                    <line x1="2" y1="12" x2="21" y2="12" stroke="#F4F8F5" strokeWidth="5" strokeLinecap="round" />
+                    <line x1="2" y1="12" x2="21" y2="12" stroke={devEdgeColor} strokeWidth="2.4" strokeLinecap="round" />
+                    <polygon points="26,12 19,7.5 19,16.5" fill={devEdgeColor} />
                   </svg>
                 </div>
                 {renderNodeCard('baseline-mlp')}
                 <div className="hidden md:flex justify-center" aria-hidden="true">
                   <svg width="28" height="24" viewBox="0 0 28 24">
-                    <line x1="2" y1="12" x2="22" y2="12" stroke={devEdgeColor} strokeWidth="2" />
-                    <polygon points="26,12 20,8 20,16" fill={devEdgeColor} />
+                    <line x1="2" y1="12" x2="21" y2="12" stroke="#F4F8F5" strokeWidth="5" strokeLinecap="round" />
+                    <line x1="2" y1="12" x2="21" y2="12" stroke={devEdgeColor} strokeWidth="2.4" strokeLinecap="round" />
+                    <polygon points="26,12 19,7.5 19,16.5" fill={devEdgeColor} />
                   </svg>
                 </div>
                 {renderNodeCard('calibration')}
@@ -288,13 +385,13 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
             </div>
 
             {/* Branch B: Locked Test Holdout */}
-            <div className="rounded-lg border border-[#1D303A] bg-[#0E191E] p-3 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300/85 inline-flex items-center gap-1.5">
-                  <Lock className="w-3 h-3" aria-hidden="true" />
+            <div className="wf-cartoon-card rounded-2xl border-2 border-[#C6CEDE] bg-gradient-to-b from-[#FAFBFE]/95 via-[#F3F5FA]/95 to-[#E9EDF6]/95 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="type-meta font-semibold tracking-wide text-[#35466B] inline-flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                   2B. Locked Test Holdout Branch (Never Seen During Fit or Calibration)
                 </p>
-                <span className="font-mono text-[10px] text-sky-200/75">
+                <span className="type-meta font-semibold text-[#42527A]">
                   {model.hasLockedHoldoutReport ? 'Holdout report present' : 'Sealed'}
                 </span>
               </div>
@@ -303,35 +400,52 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
           </div>
 
           {/* True Join Connector SVG */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-              <span className={model.joinReady ? 'text-emerald-300' : 'text-rose-300'}>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 type-meta font-semibold">
+              <span className={model.joinReady ? 'text-[#1D5A3D]' : 'text-[#8F2D24]'}>
                 3. True Join Gate — requires BOTH Calibrated Dev Artifact ({model.hasDevArtifact ? '✓' : 'missing'}) AND Locked Test Report ({model.hasLockedHoldoutReport ? '✓' : 'missing'})
               </span>
             </div>
 
             <div className="hidden md:block" aria-hidden="true">
-              <svg width="100%" height="26" viewBox="0 0 600 26" preserveAspectRatio="none">
+              <svg width="100%" height="28" viewBox="0 0 600 28" preserveAspectRatio="none">
+                <path
+                  d="M 160 2 C 160 16, 260 12, 300 24"
+                  fill="none"
+                  stroke="#FAF8F3"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
                 <path
                   d="M 160 2 C 160 16, 260 12, 300 24"
                   fill="none"
                   stroke={devEdgeColor}
-                  strokeWidth="2"
-                  strokeDasharray={model.hasDevArtifact ? undefined : '5 4'}
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeDasharray={model.hasDevArtifact ? undefined : '6 4'}
+                />
+                <path
+                  d="M 440 2 C 440 16, 340 12, 300 24"
+                  fill="none"
+                  stroke="#FAF8F3"
+                  strokeWidth="5"
+                  strokeLinecap="round"
                 />
                 <path
                   d="M 440 2 C 440 16, 340 12, 300 24"
                   fill="none"
                   stroke={holdoutEdgeColor}
-                  strokeWidth="2"
-                  strokeDasharray={model.hasLockedHoldoutReport ? undefined : '5 4'}
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeDasharray={model.hasLockedHoldoutReport ? undefined : '6 4'}
                 />
                 <circle
                   cx="300"
                   cy="22"
-                  r="4"
+                  r="4.5"
                   fill={joinEdgeColor}
-                  className={!reducedMotion && model.joinReady ? 'motion-safe:animate-pulse' : undefined}
+                  stroke="#FAF8F3"
+                  strokeWidth="2"
                 />
               </svg>
             </div>
@@ -340,15 +454,16 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
               {renderNodeCard('evaluate')}
               <div className="hidden md:flex justify-center" aria-hidden="true">
                 <svg width="40" height="24" viewBox="0 0 40 24">
-                  <line x1="2" y1="12" x2="34" y2="12" stroke={joinEdgeColor} strokeWidth="2" />
-                  <polygon points="38,12 31,8 31,16" fill={joinEdgeColor} />
+                  <line x1="2" y1="12" x2="33" y2="12" stroke="#FAF8F3" strokeWidth="5" strokeLinecap="round" />
+                  <line x1="2" y1="12" x2="33" y2="12" stroke={joinEdgeColor} strokeWidth="2.4" strokeLinecap="round" />
+                  <polygon points="38,12 30,7.5 30,16.5" fill={joinEdgeColor} />
                 </svg>
               </div>
               {renderNodeCard('reviewer-decision')}
             </div>
           </div>
 
-          <p className="text-[11px] font-mono text-[#7C9688]">
+          <p className="type-meta text-[#4A5750]">
             Keyboard: Arrow keys move across nodes · Home/End jump · Zero automatic promotion · PeteyPlant remains read-only.
           </p>
         </div>
@@ -358,59 +473,61 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
           <aside
             aria-label="Nutrition Research node inspector"
             data-testid="nutrition-wf-inspector"
-            className="xl:col-span-4 rounded-xl border border-[#D4D8CE] bg-white p-5 space-y-4"
+            className="xl:col-span-4 wf-cartoon-card rounded-2xl p-5 space-y-4"
           >
-            <div className="pb-3 border-b border-[#E5E8DF] space-y-1">
+            <div className="pb-3.5 border-b border-[#E3E1D8] space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-[#224434]">
+                <span className="type-data font-semibold text-[#1D5A3D]">
                   {selectedNode.code}
                 </span>
-                <span className="font-mono text-xs font-semibold text-[#3C4B40]">
+                <span className="type-meta font-semibold text-[#29362E]">
                   {selectedNode.statusLabel}
                 </span>
               </div>
-              <h4 className="font-serif text-lg font-medium text-[#162019]">
+              <h4 className="type-card-title text-[20px]">
                 {selectedNode.title}
               </h4>
-              <p className="text-xs text-[#4C5B50] leading-relaxed">{selectedNode.detailNote}</p>
+              <p className="type-body text-[15px] text-[#35433B]">{selectedNode.detailNote}</p>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wide text-[#556359] mb-1">
+                <p className="type-label text-[#141E18] mb-1.5">
                   Inputs
                 </p>
-                <ul className="space-y-1 text-[#26342B]">
+                <ul className="space-y-1.5 type-body text-[15px] text-[#1F2C24]">
                   {selectedNode.inputs.map((item) => (
-                    <li key={item} className="flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#225840] shrink-0 mt-0.5" aria-hidden="true" />
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#1D5A3D] shrink-0 mt-1" aria-hidden="true" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-lg border border-[#E2E5DC] bg-[#F7F8F4] px-3 py-2">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wide text-[#556359]">
+              <div className="rounded-xl border border-[#D8D6CC] bg-[#F6F4EE] px-3.5 py-2.5">
+                <p className="type-label text-[#141E18]">
                   Output artifact
                 </p>
-                <p className="font-mono text-xs text-[#19261E] mt-0.5">{selectedNode.outputArtifact}</p>
+                <p className="type-data text-[#141E18] mt-0.5 break-words">
+                  {selectedNode.outputArtifact}
+                </p>
               </div>
 
               {selectedNode.blocker && (
                 <div
                   data-testid="nutrition-wf-blocker"
-                  className="rounded-lg border border-[#E2C5C1] bg-[#FDF4F3] px-3 py-2.5 space-y-1"
+                  className="rounded-xl border border-[#E2C5C1] bg-[#FDF4F3] px-3.5 py-3 space-y-1"
                 >
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-wide text-[#8A231D] inline-flex items-center gap-1">
+                  <p className="type-label text-[#8A231D] inline-flex items-center gap-1.5">
                     {selectedNode.status === 'blocked' ? (
-                      <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                     ) : (
-                      <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <AlertTriangle className="w-4 h-4" aria-hidden="true" />
                     )}
                     Active blocker
                   </p>
-                  <p className="text-xs text-[#5E201C] leading-relaxed">{selectedNode.blocker}</p>
+                  <p className="type-body text-[15px] text-[#5E201C]">{selectedNode.blocker}</p>
                 </div>
               )}
 
@@ -418,10 +535,10 @@ export const NutritionWorkflowBranch: React.FC<NutritionWorkflowBranchProps> = (
                 type="button"
                 data-testid="nutrition-workflow-next-action"
                 onClick={() => onAction(selectedNode.nextActionTarget)}
-                className="mac-button-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer"
+                className="wf-cartoon-card mac-button-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl type-label cursor-pointer"
               >
                 <span>{selectedNode.nextActionLabel}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
           </aside>

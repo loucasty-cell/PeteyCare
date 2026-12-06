@@ -120,6 +120,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
 
   const taskOpenedAtRef = useRef<number>(Date.now());
   const flagInputRef = useRef<HTMLInputElement | null>(null);
+  const preserveSaveBannerOnAdvanceRef = useRef<boolean>(false);
   const selectedIdsEmpty = useMemo(() => new Set<string>(), []);
 
   const persistedDraft: PersistedTaskDraft | null = useMemo(() => {
@@ -133,6 +134,8 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
 
   // Reset per-task ephemeral UI panels when moving to another task and restore any persisted sync-failure context
   useEffect(() => {
+    const keepSaveBanner = preserveSaveBannerOnAdvanceRef.current;
+    preserveSaveBannerOnAdvanceRef.current = false;
     taskOpenedAtRef.current = Date.now();
     setRevealModelSuggestion(false);
     setSpeciesSearch('');
@@ -182,7 +185,9 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
     } else {
       setFlagPromptOpen(false);
       setFlagReasonInput('');
-      setSaveState({ kind: 'idle' });
+      if (!keepSaveBanner) {
+        setSaveState({ kind: 'idle' });
+      }
     }
   }, [activeTask?.id, activeTask?.sampleId, draftStore]);
 
@@ -347,6 +352,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
       setFlagReasonInput('');
 
       if (advanceOnSuccess && nextTaskId) {
+        preserveSaveBannerOnAdvanceRef.current = true;
         onSelectTask(nextTaskId);
       }
     },
@@ -556,25 +562,25 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
   if (!activeTask || !currentDraft) {
     return (
       <div className="h-[100dvh] flex flex-col bg-[#F4F3EE]">
-        <header className="h-12 shrink-0 border-b border-[#DCDFD5] bg-[#FCFBF8] px-4 flex items-center justify-between">
+        <header className="min-h-14 shrink-0 border-b border-[#DCDFD5] bg-[#FCFBF8] px-4 py-2 flex items-center justify-between">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1E4332] hover:text-[#153124] cursor-pointer"
+            className="inline-flex items-center gap-1.5 type-label text-[#1E4332] hover:text-[#153124] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to dataset
           </button>
         </header>
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <p className="font-serif text-xl text-[#1A241D]">No tasks available in this queue</p>
-          <p className="mt-1.5 text-sm text-[#4F5D53] max-w-md">
+          <h2 className="type-section-title text-[#1A241D]">No tasks available in this queue</h2>
+          <p className="mt-2 type-body text-[#4F5D53] max-w-md">
             Import real specimen photos or adjust your dataset filter to start labeling.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="mt-4 px-4 py-2 rounded-lg bg-[#1E4332] text-white text-sm font-medium hover:bg-[#163426] cursor-pointer"
+            className="mt-5 px-4 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] cursor-pointer"
           >
             Return to dataset
           </button>
@@ -608,27 +614,27 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
       data-testid="focus-labeling-view"
     >
       {/* Compact single-line focus header */}
-      <header className="h-12 shrink-0 border-b border-[#DCDFD5] bg-[#FCFBF8] px-3 sm:px-4 flex items-center justify-between gap-2">
+      <header className="min-h-14 shrink-0 border-b border-[#DCDFD5] bg-[#FCFBF8] px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#1A241D] hover:bg-[#F4F3EE] shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCDFD5] bg-white type-label text-[#1A241D] hover:bg-[#F4F3EE] shrink-0 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
 
-          <span className="font-mono text-xs sm:text-sm font-semibold text-[#1A241D] truncate">
+          <span className="type-data font-semibold text-[#1A241D] truncate">
             {activeTask.sampleId}
           </span>
 
-          <span className="font-mono text-xs text-[#4F5D53] tabular-nums shrink-0">
+          <span className="type-data text-[13px] text-[#4F5D53] shrink-0">
             {activeIndex + 1} / {tasks.length}
           </span>
 
           {isSyntheticTask && (
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#F5ECDC] text-[#78490B] text-xs font-medium shrink-0">
+            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded bg-[#F5ECDC] text-[#78490B] type-meta font-semibold shrink-0">
               Synthetic demo
             </span>
           )}
@@ -637,13 +643,13 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           {/* Explicit save state indicator — never calls local draft "synced" */}
           <div
-            className="text-xs font-medium flex items-center gap-1.5 truncate max-w-[200px] sm:max-w-[320px]"
+            className="type-meta font-semibold flex items-center gap-1.5 truncate max-w-[210px] sm:max-w-[320px]"
             aria-live="polite"
             data-testid="focus-save-state"
           >
             {saveState.kind === 'saving' && (
               <span className="inline-flex items-center gap-1 text-[#1E4332]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 Saving…
               </span>
             )}
@@ -652,8 +658,8 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
             )}
             {saveState.kind === 'saved-durable' && (
               <span className="inline-flex items-center gap-1 text-[#1E4332]">
-                <Check className="w-3.5 h-3.5" />
-                Saved to server · rev {saveState.revision}
+                <Check className="w-4 h-4" />
+                Saved to server · <span className="type-data text-[13px]">rev {saveState.revision}</span>
               </span>
             )}
             {saveState.kind === 'saved-local-demo' && (
@@ -663,18 +669,18 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
             )}
             {saveState.kind === 'conflict' && (
               <span className="inline-flex items-center gap-1 text-[#8F241E]">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 Revision conflict
               </span>
             )}
             {saveState.kind === 'error' && (
               <span className="inline-flex items-center gap-1 text-[#8F241E]">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 Save failed
               </span>
             )}
             {saveState.kind === 'idle' && (
-              <span className="text-[#5A685E] font-mono tabular-nums">
+              <span className="text-[#5A685E] type-data text-[13px]">
                 rev {activeTask.revisionCount}
               </span>
             )}
@@ -686,33 +692,33 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
               disabled={!prevTaskId}
               onClick={() => prevTaskId && onSelectTask(prevTaskId)}
               title="Previous task (K)"
-              className="p-1.5 text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-35 cursor-pointer"
+              className="p-2 text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-35 cursor-pointer"
               aria-label="Previous task"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
               disabled={!nextTaskId}
               onClick={() => nextTaskId && onSelectTask(nextTaskId)}
               title="Next task (J)"
-              className="p-1.5 border-l border-[#DCDFD5] text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-35 cursor-pointer"
+              className="p-2 border-l border-[#DCDFD5] text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-35 cursor-pointer"
               aria-label="Next task"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setShowFilmstrip((v) => !v)}
-            className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+            className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border type-label cursor-pointer ${
               showFilmstrip
                 ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
                 : 'border-[#DCDFD5] bg-white text-[#334138] hover:bg-[#F4F3EE]'
             }`}
           >
-            <PanelLeft className="w-3.5 h-3.5" />
+            <PanelLeft className="w-4 h-4" />
             Queue
           </button>
         </div>
@@ -720,12 +726,12 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
 
       {/* Main 2-or-3 column desktop / image-first mobile layout */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-        {/* Optional 232px desktop filmstrip reusing VirtualTaskList */}
+        {/* Optional 248px desktop filmstrip reusing VirtualTaskList */}
         {showFilmstrip && (
-          <aside className="hidden lg:flex lg:w-[232px] shrink-0 flex-col border-r border-[#DCDFD5] bg-[#FCFBF8] min-h-0">
-            <div className="px-3 py-2 border-b border-[#ECECE5] flex items-center justify-between text-xs text-[#4F5D53]">
-              <span className="font-medium text-[#1A241D]">Queue</span>
-              <span className="font-mono tabular-nums">{tasks.length}</span>
+          <aside className="hidden lg:flex lg:w-[248px] shrink-0 flex-col border-r border-[#DCDFD5] bg-[#FCFBF8] min-h-0">
+            <div className="px-3 py-2 border-b border-[#ECECE5] flex items-center justify-between type-meta text-[#4F5D53]">
+              <span className="font-semibold text-[#1A241D]">Queue</span>
+              <span className="type-data text-[13px]">{tasks.length}</span>
             </div>
             <div className="flex-1 min-h-0 overflow-hidden">
               <VirtualTaskList
@@ -754,20 +760,20 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
               onAttachImage={(dataUrl, fileName) => onAttachImage(activeTask.id, dataUrl, fileName)}
             />
             {activeTask.captureContext && (
-              <p className="mt-2 text-xs text-[#4F5D53] px-1 truncate">
+              <p className="mt-2 type-meta text-[#4F5D53] px-1 truncate">
                 {activeTask.captureContext}
               </p>
             )}
           </div>
         </section>
 
-        {/* Right desktop inspector (348px) / bottom mobile inspector with pinned Save & next bar */}
-        <aside className="flex-1 lg:flex-initial lg:w-[348px] shrink-0 min-h-0 border-t lg:border-t-0 lg:border-l border-[#DCDFD5] bg-[#FCFBF8] flex flex-col">
+        {/* Right desktop inspector (380px) / bottom mobile inspector with pinned Save & next bar */}
+        <aside className="flex-1 lg:flex-initial lg:w-[380px] shrink-0 min-h-0 border-t lg:border-t-0 lg:border-l border-[#DCDFD5] bg-[#FCFBF8] flex flex-col">
           {/* Error / conflict banner retaining user draft in localStorage across refreshes */}
           {(saveState.kind === 'error' || saveState.kind === 'conflict') && (
             <div
               role="alert"
-              className="shrink-0 px-3.5 py-2.5 bg-[#FDF1F0] border-b border-[#E7C2BE] text-xs text-[#7D1D18] flex flex-col gap-2"
+              className="shrink-0 px-3.5 py-2.5 bg-[#FDF1F0] border-b border-[#E7C2BE] type-meta text-[#7D1D18] flex flex-col gap-2"
             >
               <div className="flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -777,7 +783,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveAndNext}
-                  className="px-2.5 py-1 rounded bg-[#7D1D18] text-white font-medium hover:bg-[#621612] cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-[#7D1D18] text-white type-meta font-semibold hover:bg-[#621612] cursor-pointer"
                 >
                   Retry save
                 </button>
@@ -785,9 +791,9 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void onRefreshTask(activeTask.sampleId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#D8ABA6] bg-white text-[#7D1D18] font-medium hover:bg-[#FAF4F3] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#D8ABA6] bg-white text-[#7D1D18] type-meta font-semibold hover:bg-[#FAF4F3] cursor-pointer"
                   >
-                    <RefreshCw className="w-3 h-3" />
+                    <RefreshCw className="w-3.5 h-3.5" />
                     Refresh task
                   </button>
                 )}
@@ -795,7 +801,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                   <button
                     type="button"
                     onClick={handleDiscardDraft}
-                    className="px-2 py-1 rounded text-[#7D1D18] hover:underline cursor-pointer"
+                    className="px-2 py-1 rounded text-[#7D1D18] type-meta font-semibold hover:underline cursor-pointer"
                   >
                     Discard draft
                   </button>
@@ -806,12 +812,12 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
 
           {/* Recovered local draft notice when returning after a refresh without sync error */}
           {persistedDraft && saveState.kind === 'draft' && (
-            <div className="shrink-0 px-3.5 py-2 bg-[#FAF6EC] border-b border-[#E2D9C5] text-[11px] text-[#5C3706] flex items-center justify-between gap-2">
+            <div className="shrink-0 px-3.5 py-2 bg-[#FAF6EC] border-b border-[#E2D9C5] type-meta text-[#5C3706] flex items-center justify-between gap-2">
               <span>Local draft persisted in this browser — not synced yet.</span>
               <button
                 type="button"
                 onClick={handleDiscardDraft}
-                className="font-medium underline hover:text-[#3E2403] shrink-0 cursor-pointer"
+                className="font-semibold underline hover:text-[#3E2403] shrink-0 cursor-pointer"
               >
                 Discard
               </button>
@@ -825,22 +831,25 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="focus-species-search"
-                  className="text-xs font-semibold text-[#1A241D]"
+                  className="type-label text-[#1A241D]"
                 >
                   Species label
                 </label>
-                <span className="text-[11px] text-[#5A685E] font-mono">Keys 1–8 · 9 Unsure</span>
+                <span className="type-meta text-[#5A685E]">
+                  Keys <span className="type-data text-[13px]">1–8</span> ·{' '}
+                  <span className="type-data text-[13px]">9</span> Unsure
+                </span>
               </div>
 
               <div className="relative mb-2">
-                <Search className="w-3.5 h-3.5 text-[#5A685E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#5A685E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="focus-species-search"
                   type="text"
                   value={speciesSearch}
                   onChange={(e) => setSpeciesSearch(e.target.value)}
                   placeholder="Filter species or scientific name…"
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#DCDFD5] bg-white text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
+                  className="w-full pl-9 pr-3 py-1.5 type-label font-normal rounded-lg border border-[#DCDFD5] bg-white text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
                 />
               </div>
 
@@ -864,9 +873,9 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium truncate">{sp.commonName}</span>
+                        <span className="type-label text-inherit truncate">{sp.commonName}</span>
                         <span
-                          className={`font-mono text-[11px] shrink-0 ${
+                          className={`type-data text-[13px] shrink-0 ${
                             isSelected ? 'text-white/80' : 'text-[#6A786E]'
                           }`}
                         >
@@ -874,8 +883,8 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                         </span>
                       </div>
                       <p
-                        className={`text-[11px] italic truncate ${
-                          isSelected ? 'text-white/75' : 'text-[#5A685E]'
+                        className={`type-meta italic truncate ${
+                          isSelected ? 'text-white/80' : 'text-[#5A685E]'
                         }`}
                       >
                         {sp.latinName}
@@ -890,40 +899,40 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 onClick={() => handleChooseSpecies({ kind: 'unsure' })}
                 data-testid="species-option-unsure"
                 aria-pressed={currentDraft.choice?.kind === 'unsure'}
-                className={`mt-1.5 w-full px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                className={`mt-1.5 w-full px-3 py-2 rounded-lg border type-label flex items-center justify-between transition-colors cursor-pointer ${
                   currentDraft.choice?.kind === 'unsure'
                     ? 'border-[#78490B] bg-[#F7EBD7] text-[#5C3706]'
                     : 'border-[#DCDFD5] bg-white text-[#334138] hover:bg-[#F7F8F5]'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <HelpCircle className="w-3.5 h-3.5" />
+                  <HelpCircle className="w-4 h-4" />
                   Unsure / cannot confirm species
                 </span>
-                <span className="font-mono text-[11px]">9</span>
+                <span className="type-data text-[13px]">9</span>
               </button>
             </div>
 
             {/* Hidden-by-default model suggestion for blind human labeling */}
             {activeTask.preAnnotation && predictedSpecies && (
-              <div className="rounded-lg border border-[#E2E4DC] bg-[#F7F6F1] px-3 py-2">
+              <div className="rounded-lg border border-[#E2E4DC] bg-[#F7F6F1] px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#334138]">
-                    <Sparkles className="w-3.5 h-3.5 text-[#4F5D53]" />
+                  <span className="inline-flex items-center gap-1.5 type-label text-[#334138]">
+                    <Sparkles className="w-4 h-4 text-[#4F5D53]" />
                     Model suggestion
                   </span>
                   <button
                     type="button"
                     onClick={() => setRevealModelSuggestion((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4332] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 type-meta font-semibold text-[#1E4332] hover:underline cursor-pointer"
                   >
                     {revealModelSuggestion ? (
                       <>
-                        <EyeOff className="w-3 h-3" /> Hide
+                        <EyeOff className="w-3.5 h-3.5" /> Hide
                       </>
                     ) : (
                       <>
-                        <Eye className="w-3 h-3" /> Reveal
+                        <Eye className="w-3.5 h-3.5" /> Reveal
                       </>
                     )}
                   </button>
@@ -932,14 +941,17 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 {revealModelSuggestion ? (
                   <div className="mt-2 pt-2 border-t border-[#E2E4DC] flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#1A241D] truncate">
+                      <p className="type-label text-[#1A241D] truncate">
                         {predictedSpecies.commonName} ·{' '}
-                        <span className="font-mono tabular-nums">
+                        <span className="type-data">
                           {activeTask.preAnnotation.confidence}%
                         </span>
                       </p>
-                      <p className="text-[11px] text-[#5A685E] truncate">
-                        {activeTask.preAnnotation.modelVersion} (predicted — never auto-saved)
+                      <p className="type-meta text-[#5A685E] truncate">
+                        <span className="type-data text-[13px]">
+                          {activeTask.preAnnotation.modelVersion}
+                        </span>{' '}
+                        (predicted — never auto-saved)
                       </p>
                     </div>
                     <button
@@ -950,13 +962,13 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                           speciesId: activeTask.preAnnotation!.speciesId,
                         })
                       }
-                      className="px-2.5 py-1 rounded border border-[#1E4332] text-xs font-medium text-[#1E4332] hover:bg-[#E8F0EB] shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 rounded border border-[#1E4332] type-meta font-semibold text-[#1E4332] hover:bg-[#E8F0EB] shrink-0 cursor-pointer"
                     >
                       Use
                     </button>
                   </div>
                 ) : (
-                  <p className="mt-1 text-[11px] text-[#5A685E]">
+                  <p className="mt-1 type-meta text-[#5A685E]">
                     Hidden during independent review to prevent anchoring bias.
                   </p>
                 )}
@@ -964,11 +976,11 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
             )}
 
             {/* Explicit Symptom Assessment — Not assessed is strictly separate from No visible symptoms */}
-            <div className="pt-1 border-t border-[#ECECE5]">
-              <p className="text-xs font-semibold text-[#1A241D] mb-1.5">
+            <div className="pt-2 border-t border-[#ECECE5]">
+              <p className="type-label text-[#1A241D] mb-1.5">
                 Foliar symptom check
               </p>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: 'not_assessed', label: 'Not assessed' },
@@ -984,7 +996,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                       onClick={() => handleSetSymptomMode(opt.id)}
                       data-testid={`symptom-mode-${opt.id}`}
                       aria-pressed={active}
-                      className={`px-2 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                      className={`px-2 py-1.5 rounded-lg border type-meta font-semibold transition-colors cursor-pointer ${
                         active
                           ? 'border-[#1E4332] bg-[#E8F0EB] text-[#1E4332]'
                           : 'border-[#DCDFD5] bg-white text-[#4F5D53] hover:bg-[#F7F8F5]'
@@ -1008,9 +1020,9 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                         type="button"
                         onClick={() => handleToggleSymptomTag(tag)}
                         aria-pressed={checked}
-                        className={`px-2 py-1 rounded border text-xs transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded border type-meta transition-colors cursor-pointer ${
                           checked
-                            ? 'border-[#8F241E] bg-[#FDF1F0] text-[#7D1D18] font-medium'
+                            ? 'border-[#8F241E] bg-[#FDF1F0] text-[#7D1D18] font-semibold'
                             : 'border-[#DCDFD5] bg-white text-[#4F5D53] hover:bg-[#F7F8F5]'
                         }`}
                       >
@@ -1020,19 +1032,22 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                   })}
                 </div>
               )}
-              <p className="mt-1 text-[11px] text-[#5A685E]">
+              <p className="mt-1.5 type-meta text-[#5A685E]">
                 Visual symptoms are differential observations, never confirmed lab diagnoses.
               </p>
             </div>
 
             {/* Only show substrate metadata if this task is explicitly a root/soil photo task */}
             {taskType === 'root_soil_photo' && activeTask.substrateMeta && (
-              <div className="pt-2 border-t border-[#ECECE5] text-xs text-[#4F5D53] space-y-1">
-                <p className="font-semibold text-[#1A241D]">Root / substrate metadata</p>
+              <div className="pt-2 border-t border-[#ECECE5] type-meta text-[#4F5D53] space-y-1">
+                <p className="type-label text-[#1A241D]">Root / substrate metadata</p>
                 <p>
-                  Mix: <span className="font-mono">{activeTask.substrateMeta.soilMixType}</span> ·
-                  Drainage hole:{' '}
-                  <span className="font-mono">
+                  Mix:{' '}
+                  <span className="type-data text-[13px] text-[#1A241D]">
+                    {activeTask.substrateMeta.soilMixType}
+                  </span>{' '}
+                  · Drainage hole:{' '}
+                  <span className="type-data text-[13px] text-[#1A241D]">
                     {activeTask.substrateMeta.hasDrainageHole ? 'yes' : 'no'}
                   </span>
                 </p>
@@ -1044,15 +1059,15 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNoteDrawer((v) => !v)}
-                className="w-full flex items-center justify-between text-xs font-medium text-[#334138] hover:text-[#1A241D] cursor-pointer"
+                className="w-full flex items-center justify-between type-label text-[#334138] hover:text-[#1A241D] cursor-pointer"
               >
                 <span>
                   Annotator note {currentDraft.annotatorNote.trim() ? '· added' : '(optional)'}
                 </span>
                 {showNoteDrawer ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
+                  <ChevronUp className="w-4 h-4" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-4 h-4" />
                 )}
               </button>
               {showNoteDrawer && (
@@ -1063,7 +1078,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                     updateDraft((prev) => ({ ...prev, annotatorNote: e.target.value }))
                   }
                   placeholder="Optional observation about leaf angle, lighting, or ambiguity…"
-                  className="mt-2 w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 text-xs text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
+                  className="mt-2 w-full rounded-lg border border-[#DCDFD5] bg-white px-2.5 py-1.5 type-label font-normal text-[#1A241D] focus:outline-none focus:border-[#1E4332]"
                 />
               )}
             </div>
@@ -1073,33 +1088,35 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProvenanceDrawer((v) => !v)}
-                className="w-full flex items-center justify-between text-xs font-medium text-[#334138] hover:text-[#1A241D] cursor-pointer"
+                className="w-full flex items-center justify-between type-label text-[#334138] hover:text-[#1A241D] cursor-pointer"
               >
-                <span>Provenance & rights</span>
+                <span>Provenance &amp; rights</span>
                 {showProvenanceDrawer ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
+                  <ChevronUp className="w-4 h-4" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-4 h-4" />
                 )}
               </button>
               {showProvenanceDrawer && (
-                <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-[#4F5D53]">
+                <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 type-meta text-[#4F5D53]">
                   <dt>Origin</dt>
-                  <dd className="font-mono text-[#1A241D]">{activeTask.dataOrigin ?? 'observed'}</dd>
+                  <dd className="type-data text-[13px] text-[#1A241D]">
+                    {activeTask.dataOrigin ?? 'observed'}
+                  </dd>
                   <dt>Rights</dt>
-                  <dd className="font-mono text-[#1A241D]">
+                  <dd className="type-data text-[13px] text-[#1A241D]">
                     {activeTask.rightsReview ?? 'unreviewed'}
                   </dd>
                   <dt>Original photo</dt>
-                  <dd className="font-mono text-[#1A241D]">
+                  <dd className="type-data text-[13px] text-[#1A241D]">
                     {activeTask.originalPhoto ? 'yes' : 'no'}
                   </dd>
                   <dt>Plant group</dt>
-                  <dd className="font-mono text-[#1A241D] truncate">
+                  <dd className="type-data text-[13px] text-[#1A241D] truncate">
                     {activeTask.plantInstanceId ?? '—'}
                   </dd>
                   <dt>Eval approved</dt>
-                  <dd className="font-mono text-[#1A241D]">
+                  <dd className="type-meta font-semibold text-[#1A241D]">
                     {activeTask.humanReviewed ? 'yes' : 'pending review'}
                   </dd>
                 </dl>
@@ -1108,7 +1125,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenSpeciesReference}
-                  className="mt-2 text-[11px] font-medium text-[#1E4332] hover:underline cursor-pointer"
+                  className="mt-2 type-meta font-semibold text-[#1E4332] hover:underline cursor-pointer"
                 >
                   Open species identification reference →
                 </button>
@@ -1119,7 +1136,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
           {/* Inline Flag prompt when active */}
           {flagPromptOpen && (
             <div className="shrink-0 border-t border-[#E2D9C5] bg-[#FAF6EC] px-3.5 py-2.5 space-y-2">
-              <label htmlFor="focus-flag-reason" className="block text-xs font-medium text-[#5C3706]">
+              <label htmlFor="focus-flag-reason" className="block type-label text-[#5C3706]">
                 Flag reason (sent to Review queue)
               </label>
               <div className="flex items-center gap-1.5">
@@ -1138,20 +1155,20 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                     }
                   }}
                   placeholder="e.g. Blurry leaf, duplicate photo, wrong crop"
-                  className="flex-1 rounded-lg border border-[#D8C9A9] bg-white px-2.5 py-1.5 text-xs text-[#1A241D] focus:outline-none focus:border-[#78490B]"
+                  className="flex-1 rounded-lg border border-[#D8C9A9] bg-white px-2.5 py-1.5 type-label font-normal text-[#1A241D] focus:outline-none focus:border-[#78490B]"
                 />
                 <button
                   type="button"
                   onClick={handleConfirmFlag}
                   disabled={saveState.kind === 'saving'}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#78490B] text-white text-xs font-medium hover:bg-[#5E3808] disabled:opacity-50 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#78490B] text-white type-meta font-semibold hover:bg-[#5E3808] disabled:opacity-50 cursor-pointer"
                 >
                   Confirm
                 </button>
                 <button
                   type="button"
                   onClick={() => setFlagPromptOpen(false)}
-                  className="px-2 py-1.5 rounded-lg border border-[#DCDFD5] bg-white text-xs text-[#4F5D53] cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#DCDFD5] bg-white type-meta text-[#4F5D53] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1162,7 +1179,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
           {/* Pinned bottom action bar — always visible without page scroll at 1440×960 and 390×844 */}
           <div className="shrink-0 border-t border-[#DCDFD5] bg-[#FCFBF8] px-3.5 py-2.5">
             {!currentDraft.choice && (
-              <p className="mb-1.5 text-[11px] text-[#5A685E]">
+              <p className="mb-1.5 type-meta text-[#5A685E]">
                 Select a species (1–8) or mark Unsure (9) to enable saving.
               </p>
             )}
@@ -1172,7 +1189,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 data-testid="focus-save-next-btn"
                 disabled={!canSaveLabel || saveState.kind === 'saving'}
                 onClick={handleSaveAndNext}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E4332] text-white text-xs sm:text-sm font-medium hover:bg-[#163426] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E4332] text-white type-label hover:bg-[#163426] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 {saveState.kind === 'saving' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1191,7 +1208,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                   requestAnimationFrame(() => flagInputRef.current?.focus());
                 }}
                 title="Flag for review (F)"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCDFD5] bg-white type-meta font-semibold text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 <Flag className="w-3.5 h-3.5" />
                 <span>Flag</span>
@@ -1203,7 +1220,7 @@ export const FocusLabelingView: React.FC<FocusLabelingViewProps> = ({
                 disabled={saveState.kind === 'saving'}
                 onClick={handleSkip}
                 title="Skip task (S)"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCDFD5] bg-white text-xs font-medium text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCDFD5] bg-white type-meta font-semibold text-[#334138] hover:bg-[#F4F3EE] disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 <SkipForward className="w-3.5 h-3.5" />
                 <span>Skip</span>

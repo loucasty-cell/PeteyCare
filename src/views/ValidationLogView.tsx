@@ -52,15 +52,17 @@ const TrialValidationCard: React.FC<{
       {/* Frozen Snapshot Header */}
       <div className="px-6 py-4 bg-[#F4F3EE] border-b border-[#DBDCD3] flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-[#556258] font-mono tabular-nums">
-            {trial.dateLabel} · {trial.engineSource} · Rule #{res.ruleOrder} ({res.ruleId})
+          <p className="type-meta text-[#425048]">
+            <span className="type-data text-[13px]">
+              {trial.dateLabel} · {trial.engineSource} · Rule #{res.ruleOrder} ({res.ruleId})
+            </span>
           </p>
-          <h2 className="mt-1 font-serif text-2xl font-medium text-[#1B261E]">
+          <h2 className="mt-1 type-section-title text-[#141E18]">
             {trial.plantNameSnapshot} · {res.status}
           </h2>
-          <p className="text-xs text-[#3F4E43] mt-0.5">
-            Frozen species: <strong>{trial.speciesNameSnapshot}</strong> (
-            <span className="font-mono">{trial.speciesIdSnapshot}</span>)
+          <p className="type-meta text-[#334138] mt-0.5">
+            Frozen species: <strong className="font-semibold text-[#141E18]">{trial.speciesNameSnapshot}</strong> (
+            <span className="type-data text-[13px]">{trial.speciesIdSnapshot}</span>)
             {!trial.speciesConfirmedSnapshot && ' · Unconfirmed fallback'}
           </p>
         </div>
@@ -70,9 +72,9 @@ const TrialValidationCard: React.FC<{
           <button
             type="button"
             onClick={() => onCompare(trial.id)}
-            className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
           >
-            <GitCompareArrows className="w-3.5 h-3.5 text-[#224434]" aria-hidden="true" />
+            <GitCompareArrows className="w-4 h-4 text-[#224434]" aria-hidden="true" />
             <span>Compare rules</span>
           </button>
         </div>
@@ -82,51 +84,51 @@ const TrialValidationCard: React.FC<{
         {/* Frozen Recommendation & Inputs (Immutable) */}
         <div className="lg:col-span-5 space-y-4">
           <div>
-            <p className="text-xs font-semibold text-[#556258]">Recommended at trial time</p>
-            <p className="mt-1 font-serif text-2xl font-medium text-[#224434] tabular-nums">
+            <p className="type-meta font-semibold text-[#425048]">Recommended at trial time</p>
+            <p className="mt-1 type-kpi text-[#224434]">
               {res.ml === null ? 'Hold watering' : `${res.ml} mL trial estimate`}
             </p>
-            <p className="mt-1 text-sm font-semibold text-[#1B261E]">{res.action}</p>
-            <p className="mt-1 text-xs text-[#556258] leading-relaxed">{res.shortReason}</p>
+            <p className="mt-1 type-label text-[#141E18]">{res.action}</p>
+            <p className="mt-1 type-body text-[#425048]">{res.shortReason}</p>
           </div>
 
           <div className="pt-3.5 border-t border-[#DBDCD3]">
-            <p className="text-xs font-semibold text-[#556258] mb-2">
+            <p className="type-meta font-semibold text-[#425048] mb-2">
               Frozen input snapshot (units preserved)
             </p>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-mono tabular-nums">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
               <div>
-                <dt className="font-sans text-[#556258]">Moisture</dt>
-                <dd className="text-[#1B261E]">
+                <dt className="type-meta text-[#425048]">Moisture</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">
                   {inp.moisture === '' ? 'Unknown' : `${inp.moisture}${trial.units.moisture}`}
                 </dd>
               </div>
               <div>
-                <dt className="font-sans text-[#556258]">Dry threshold</dt>
-                <dd className="text-[#1B261E]">{res.threshold}%</dd>
+                <dt className="type-meta text-[#425048]">Dry threshold</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">{res.threshold}%</dd>
               </div>
               <div>
-                <dt className="font-sans text-[#556258]">Temp / Humidity</dt>
-                <dd className="text-[#1B261E]">
+                <dt className="type-meta text-[#425048]">Temp / Humidity</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">
                   {inp.temp === '' ? '—' : `${inp.temp} ${trial.units.temp}`} /{' '}
                   {inp.humidity === '' ? '—' : `${inp.humidity}${trial.units.humidity}`}
                 </dd>
               </div>
               <div>
-                <dt className="font-sans text-[#556258]">Pot / Mix</dt>
-                <dd className="text-[#1B261E]">
+                <dt className="type-meta text-[#425048]">Pot / Mix</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">
                   {inp.pot === '' ? '—' : `${inp.pot} ${trial.units.pot}`} / {inp.mix || '—'}
                 </dd>
               </div>
               <div>
-                <dt className="font-sans text-[#556258]">Sensor age / Watered</dt>
-                <dd className="text-[#1B261E]">
+                <dt className="type-meta text-[#425048]">Sensor age / Watered</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">
                   {inp.age === '' ? '—' : `${inp.age}h`} / {inp.days === '' ? '—' : `${inp.days}d`}
                 </dd>
               </div>
               <div>
-                <dt className="font-sans text-[#556258]">Soil feel / Symptom</dt>
-                <dd className="text-[#1B261E]">
+                <dt className="type-meta text-[#425048]">Soil feel / Symptom</dt>
+                <dd className="type-data text-[13px] font-semibold text-[#141E18]">
                   {inp.soil || '—'} / {inp.symptom || '—'}
                 </dd>
               </div>
@@ -139,7 +141,7 @@ const TrialValidationCard: React.FC<{
           onSubmit={handleSubmit}
           className="lg:col-span-7 lg:pl-6 lg:border-l lg:border-[#DBDCD3] space-y-3.5"
         >
-          <p className="text-xs font-semibold text-[#556258]">
+          <p className="type-meta font-semibold text-[#425048]">
             Field observation (does not alter frozen trial snapshot)
           </p>
 
@@ -147,7 +149,7 @@ const TrialValidationCard: React.FC<{
             <div>
               <label
                 htmlFor={`outcome-${trial.id}`}
-                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                className="block type-label text-[#141E18] mb-1"
               >
                 Outcome vs. recommendation
               </label>
@@ -155,7 +157,7 @@ const TrialValidationCard: React.FC<{
                 id={`outcome-${trial.id}`}
                 value={outcome}
                 onChange={(e) => setOutcome(e.target.value as ValidationOutcome)}
-                className="mac-input w-full px-3 py-1.5 text-sm"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               >
                 <option value="Pending">Pending</option>
                 <option value="Matched">Matched</option>
@@ -167,7 +169,7 @@ const TrialValidationCard: React.FC<{
             <div>
               <label
                 htmlFor={`when-${trial.id}`}
-                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                className="block type-label text-[#141E18] mb-1"
               >
                 When action was taken
               </label>
@@ -177,14 +179,14 @@ const TrialValidationCard: React.FC<{
                 placeholder="e.g. Same evening, 18:30"
                 value={actionTakenAt}
                 onChange={(e) => setActionTakenAt(e.target.value)}
-                className="mac-input w-full px-3 py-1.5 text-sm"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               />
             </div>
 
             <div>
               <label
                 htmlFor={`action-${trial.id}`}
-                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                className="block type-label text-[#141E18] mb-1"
               >
                 What the person actually did
               </label>
@@ -194,14 +196,14 @@ const TrialValidationCard: React.FC<{
                 placeholder="e.g. Checked soil by finger and watered gently"
                 value={actualAction}
                 onChange={(e) => setActualAction(e.target.value)}
-                className="mac-input w-full px-3 py-1.5 text-sm"
+                className="mac-input w-full px-3 py-2 type-label font-normal"
               />
             </div>
 
             <div>
               <label
                 htmlFor={`amt-${trial.id}`}
-                className="block text-xs font-semibold text-[#3F4E43] mb-1"
+                className="block type-label text-[#141E18] mb-1"
               >
                 Actual amount watered (mL)
               </label>
@@ -213,7 +215,7 @@ const TrialValidationCard: React.FC<{
                 placeholder="0 if held"
                 value={actualAmountMl}
                 onChange={(e) => setActualAmountMl(e.target.value)}
-                className="mac-input w-full px-3 py-1.5 text-sm font-mono tabular-nums"
+                className="mac-input w-full px-3 py-2 type-data font-normal"
               />
             </div>
           </div>
@@ -221,9 +223,9 @@ const TrialValidationCard: React.FC<{
           <div>
             <label
               htmlFor={`follow-${trial.id}`}
-              className="block text-xs font-semibold text-[#3F4E43] mb-1"
+              className="block type-label text-[#141E18] mb-1"
             >
-              What followed (plant response & follow-up notes)
+              What followed (plant response &amp; follow-up notes)
             </label>
             <textarea
               id={`follow-${trial.id}`}
@@ -232,24 +234,26 @@ const TrialValidationCard: React.FC<{
               placeholder="e.g. Leaves perked up within 12 hours; saucer stayed dry."
               value={observedFollowUp}
               onChange={(e) => setObservedFollowUp(e.target.value)}
-              className="mac-input w-full px-3 py-2 text-sm"
+              className="mac-input w-full px-3 py-2 type-label font-normal"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="submit"
-              className="mac-button-primary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+              className="mac-button-primary px-4 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
             >
               Save observation
             </button>
             {savedStamp && (
               <span
                 role="status"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#224434]"
+                className="inline-flex items-center gap-1.5 type-meta font-semibold text-[#1E4332]"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Observation saved ({savedStamp})</span>
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  Observation saved (<span className="type-data text-[13px]">{savedStamp}</span>)
+                </span>
               </span>
             )}
           </div>
@@ -331,7 +335,7 @@ export const ValidationLogView: React.FC = () => {
           <button
             type="button"
             onClick={exportTrialsJson}
-            className="mac-button-secondary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer"
+            className="mac-button-secondary inline-flex items-center gap-2 px-4 py-2 rounded-lg type-label whitespace-nowrap cursor-pointer"
           >
             <Download className="w-4 h-4 text-[#224434]" aria-hidden="true" />
             <span>Export trials JSON</span>
@@ -352,11 +356,11 @@ export const ValidationLogView: React.FC = () => {
 
       {trials.length === 0 ? (
         <section className="mac-panel p-10 text-center space-y-3">
-          <ClipboardList className="w-8 h-8 text-[#556258] mx-auto" aria-hidden="true" />
-          <h2 className="font-serif text-2xl font-medium text-[#1B261E]">
+          <ClipboardList className="w-8 h-8 text-[#425048] mx-auto" aria-hidden="true" />
+          <h2 className="type-section-title text-[#141E18]">
             No trials saved yet
           </h2>
-          <p className="text-sm text-[#556258] max-w-md mx-auto leading-relaxed">
+          <p className="type-body text-[#425048] max-w-md mx-auto">
             Save a trial from the Care Simulator to freeze the plant’s exact inputs, units, rule
             version, and care cue for later real-world comparison.
           </p>
@@ -364,7 +368,7 @@ export const ValidationLogView: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('lab')}
-              className="mac-button-primary px-4 py-2.5 rounded-lg text-sm font-semibold cursor-pointer"
+              className="mac-button-primary px-4 py-2.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
             >
               Open Care Simulator
             </button>
@@ -372,7 +376,7 @@ export const ValidationLogView: React.FC = () => {
         </section>
       ) : filteredTrials.length === 0 ? (
         <section className="mac-panel p-8 text-center">
-          <p className="text-sm text-[#556258]">
+          <p className="type-body text-[#425048]">
             No saved trials match this review queue filter.
           </p>
         </section>

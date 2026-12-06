@@ -12,7 +12,7 @@ interface VirtualTaskListProps {
   height?: number;
 }
 
-const ROW_HEIGHT = 72;
+const ROW_HEIGHT = 86;
 const OVERSCAN = 8;
 
 /**
@@ -84,11 +84,11 @@ export const VirtualTaskList: React.FC<VirtualTaskListProps> = ({
   if (tasks.length === 0) {
     return (
       <div
-        className="flex flex-col items-center justify-center text-center px-6 text-xs text-[#556258]"
+        className="flex flex-col items-center justify-center text-center px-6 type-meta text-[#556258]"
         style={{ height }}
       >
-        <p className="font-semibold text-[#1B261E] text-sm">No tasks match this filter</p>
-        <p className="mt-1 leading-relaxed">
+        <p className="type-label text-[#1B261E]">No tasks match this filter</p>
+        <p className="mt-1 type-meta leading-relaxed">
           Upload plant photos, pull scans from Detection Lens, or load a synthetic multimodal fixture batch.
         </p>
       </div>
@@ -142,32 +142,35 @@ export const VirtualTaskList: React.FC<VirtualTaskListProps> = ({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#1B261E] truncate">
+                    <span className="type-data text-[13px] font-semibold text-[#1B261E] truncate">
                       {task.sampleId}
                     </span>
-                    <span className="font-mono text-xs uppercase tracking-wider text-[#4B5950] shrink-0">
+                    <span className="type-meta font-semibold uppercase tracking-wider text-[#4B5950] shrink-0">
                       {task.split === 'unassigned' ? '—' : task.split}
                     </span>
                   </div>
 
-                  <p className="mt-0.5 text-xs text-[#334138] truncate">
+                  <p className="mt-0.5 type-label font-normal text-[#334138] truncate">
                     <span className="font-semibold text-[#162019]">{gtName}</span>
                     {predName && (
                       <span className="text-[#4B5950]">
                         {' '}
-                        · Pred {predName} ({task.preAnnotation?.confidence}%)
+                        · Pred {predName}{' '}
+                        <span className="type-data text-[13px]">
+                          ({task.preAnnotation?.confidence}%)
+                        </span>
                       </span>
                     )}
                   </p>
 
-                  <p className="mt-0.5 text-xs text-[#4B5950] truncate">
+                  <p className="mt-0.5 type-meta text-[#4B5950] truncate">
                     <span
                       className={
                         hasDisagreement || task.status === 'review'
-                          ? 'text-[#8F241E] font-medium'
+                          ? 'text-[#8F241E] font-semibold'
                           : task.status === 'labeled'
-                            ? 'text-[#1E4332] font-medium'
-                            : 'text-[#78490B] font-medium'
+                            ? 'text-[#1E4332] font-semibold'
+                            : 'text-[#78490B] font-semibold'
                       }
                     >
                       {hasDisagreement ? 'Disagreement' : task.status}

@@ -526,12 +526,12 @@ export const SpecimenStage3D: React.FC<SpecimenStage3DProps> = ({
   if (webglFailed) {
     return (
       <div className="p-6 text-center bg-[#E8EDE4] space-y-2">
-        <p className="text-sm font-semibold text-[#162019]">3D WebGL unavailable</p>
+        <p className="type-card-title text-[#141E18]">3D WebGL unavailable</p>
         {onSwitchTo2D && (
           <button
             type="button"
             onClick={onSwitchTo2D}
-            className="mac-button-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            className="mac-button-primary px-3 py-1.5 rounded-lg type-label whitespace-nowrap cursor-pointer"
           >
             Switch to 2D Botanical Character
           </button>
@@ -561,10 +561,10 @@ export const SpecimenStage3D: React.FC<SpecimenStage3DProps> = ({
               key={item.id}
               type="button"
               onClick={() => applyPreset(item.id)}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-md type-label border cursor-pointer whitespace-nowrap shrink-0 ${
                 preset === item.id
                   ? 'bg-[#1E4332] border-[#142C21] text-white'
-                  : 'bg-white border-[#C4C8BA] text-[#162019] hover:bg-[#F4F3EE]'
+                  : 'bg-white border-[#C4C8BA] text-[#141E18] hover:bg-[#F4F3EE]'
               }`}
             >
               {item.label}
@@ -583,7 +583,7 @@ export const SpecimenStage3D: React.FC<SpecimenStage3DProps> = ({
           <button
             type="button"
             onClick={onSwitchTo2D}
-            className="mac-button-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="mac-button-secondary px-2.5 py-1.5 rounded-md type-label cursor-pointer whitespace-nowrap shrink-0"
           >
             2D Character
           </button>

@@ -57,13 +57,13 @@ export class WorkspaceErrorBoundary extends React.Component<
             <PeteyLogo size={26} />
           </span>
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-[#162019] inline-flex items-center gap-1.5">
+            <h3 className="type-card-title inline-flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-[#8F241E] shrink-0" aria-hidden="true" />
               <span>{this.props.sectionLabel} encountered a rendering issue</span>
             </h3>
-            <p className="mt-1 text-sm text-[#334138] leading-relaxed">
+            <p className="mt-1.5 type-body">
               The rest of PeteyCare Lab remains safe and operational. Error details:{' '}
-              <span className="font-mono text-xs text-[#8F241E]">{this.state.errorMessage}</span>
+              <span className="type-data text-[#8F241E]">{this.state.errorMessage}</span>
             </p>
           </div>
         </div>
@@ -72,7 +72,7 @@ export class WorkspaceErrorBoundary extends React.Component<
           <button
             type="button"
             onClick={this.handleReset}
-            className="mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             <span>Reload panel</span>
@@ -84,7 +84,7 @@ export class WorkspaceErrorBoundary extends React.Component<
                 this.handleReset();
                 this.props.onFallbackAction?.();
               }}
-              className="mac-button-secondary px-3.5 py-2 rounded-lg text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              className="mac-button-secondary px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap shrink-0"
             >
               {this.props.fallbackActionLabel}
             </button>

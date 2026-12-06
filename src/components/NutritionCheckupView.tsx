@@ -45,16 +45,17 @@ import {
   type TriState,
 } from '../engine/nutritionPolicy';
 import { PageHeader } from './UiPrimitives';
+import { DryDownProgressChart } from './DryDownProgressChart';
 
 const Panel: React.FC<{
   title: string;
   subtitle?: string;
   children: React.ReactNode;
 }> = ({ title, subtitle, children }) => (
-  <section className="rounded-[12px] border border-[#D8DAD0] bg-[#FCFBF8] p-5 space-y-4">
+  <section className="wf-cartoon-card rounded-2xl p-5 sm:p-6 space-y-4">
     <div>
-      <h3 className="text-sm font-semibold text-[#162019]">{title}</h3>
-      {subtitle && <p className="text-xs text-[#4B5950] mt-0.5">{subtitle}</p>}
+      <h3 className="type-card-title text-[#141E18]">{title}</h3>
+      {subtitle && <p className="type-meta text-[#3B4940] mt-1 leading-relaxed">{subtitle}</p>}
     </div>
     {children}
   </section>
@@ -65,12 +66,12 @@ const EmptyState: React.FC<{
   title: string;
   description: string;
 }> = ({ icon, title, description }) => (
-  <div className="rounded-[10px] border border-dashed border-[#C9CEC0] bg-[#FAF9F5] p-6 text-center space-y-2">
-    <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#EAECE5]">
+  <div className="wf-cartoon-card rounded-xl border-dashed border-[#C9CEC0] p-6 text-center space-y-2.5">
+    <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#EAECE5]">
       {icon}
     </div>
-    <h4 className="text-sm font-semibold text-[#162019]">{title}</h4>
-    <p className="text-xs text-[#4B5950] max-w-md mx-auto">{description}</p>
+    <h4 className="type-label text-[#141E18]">{title}</h4>
+    <p className="type-body text-[#3B4940] max-w-md mx-auto">{description}</p>
   </div>
 );
 
@@ -330,6 +331,22 @@ export const NutritionCheckupView: React.FC = () => {
   const botanicalProfile = useMemo(
     () => getBotanicalProfile(snapshot.demand.speciesId),
     [snapshot.demand.speciesId]
+  );
+
+  const activeSpecimen = useMemo(
+    () =>
+      selectedMode === 'specimen'
+        ? serverSpecimens.find((p) => p.id === selectedSpecimenId) ?? null
+        : null,
+    [selectedMode, serverSpecimens, selectedSpecimenId]
+  );
+
+  const specimenTelemetry = useMemo(
+    () =>
+      selectedMode === 'specimen' && selectedSpecimenId
+        ? (overview?.telemetry ?? []).filter((t) => t.plantInstanceId === selectedSpecimenId)
+        : [],
+    [selectedMode, selectedSpecimenId, overview?.telemetry]
   );
 
   const loadSpecimenCases = useCallback(
@@ -749,12 +766,12 @@ export const NutritionCheckupView: React.FC = () => {
         title="45-Second Root-Zone Nutrition Checkup"
         description="Prevent unnecessary feeding by checking drainage, moisture, light, growth, and fertilizer history first. Never guesses NPK doses from a photo."
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {!user && (
               <button
                 type="button"
                 onClick={signInWithGoogle}
-                className="mac-button-primary px-3.5 py-2 rounded-[8px] text-xs font-semibold cursor-pointer"
+                className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2.5 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
                 Sign in for durable Lab saves
               </button>
@@ -762,9 +779,9 @@ export const NutritionCheckupView: React.FC = () => {
             <button
               type="button"
               onClick={() => handleReplay(activeCheckupId ?? undefined)}
-              className="mac-button-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-semibold cursor-pointer"
+              className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl type-label cursor-pointer whitespace-nowrap"
             >
-              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
               <span>Replay ({NUTRITION_POLICY_VERSION})</span>
             </button>
           </div>
@@ -780,7 +797,7 @@ export const NutritionCheckupView: React.FC = () => {
           <div className="space-y-2">
             <label
               htmlFor="nutrition-specimen-select"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#4B5950]"
+              className="block type-label text-[#29362E]"
             >
               Registered Lab specimen (PostgreSQL)
             </label>
@@ -791,7 +808,7 @@ export const NutritionCheckupView: React.FC = () => {
                 onChange={(e) => {
                   if (e.target.value) handleSelectSpecimen(e.target.value);
                 }}
-                className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
               >
                 <option value="">Select a registered specimen…</option>
                 {serverSpecimens.map((p) => (
@@ -801,15 +818,15 @@ export const NutritionCheckupView: React.FC = () => {
                 ))}
               </select>
             ) : (
-              <div className="rounded-[8px] border border-dashed border-[#C9CEC0] bg-[#FAF9F5] p-3 text-xs text-[#4B5950] space-y-2">
+              <div className="rounded-xl border-2 border-dashed border-[#C9CEC0] bg-[#FAF9F5] p-3.5 type-body text-[#3B4940] space-y-2.5">
                 <p>No registered physical specimens in PostgreSQL yet.</p>
                 {user ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2.5">
                     <button
                       type="button"
                       disabled={registeringSpecimen}
                       onClick={() => handleQuickRegisterPilotSpecimen('golden-pothos')}
-                      className="mac-button-primary px-2.5 py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                     >
                       + Register Golden Pothos
                     </button>
@@ -817,7 +834,7 @@ export const NutritionCheckupView: React.FC = () => {
                       type="button"
                       disabled={registeringSpecimen}
                       onClick={() => handleQuickRegisterPilotSpecimen('snake-plant')}
-                      className="mac-button-secondary px-2.5 py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-4 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                     >
                       + Register Snake Plant
                     </button>
@@ -832,7 +849,7 @@ export const NutritionCheckupView: React.FC = () => {
           <div className="space-y-2">
             <label
               htmlFor="nutrition-demo-select"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#4B5950]"
+              className="block type-label text-[#29362E]"
             >
               Isolated demo fixtures (synthetic · preview only)
             </label>
@@ -842,7 +859,7 @@ export const NutritionCheckupView: React.FC = () => {
               onChange={(e) => {
                 if (e.target.value) handleSelectDemo(e.target.value);
               }}
-              className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+              className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
             >
               <option value="">Load a synthetic demo case…</option>
               {NUTRITION_DEMO_FIXTURES.map((f) => (
@@ -851,8 +868,8 @@ export const NutritionCheckupView: React.FC = () => {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-[#4B5950]">
-              Demo cases are tagged <code className="font-mono">dataOrigin: synthetic</code> and never count as household field evidence.
+            <p className="type-meta text-[#3B4940] leading-relaxed">
+              Demo cases are tagged <code className="type-data font-semibold">dataOrigin: synthetic</code> and never count as household field evidence.
             </p>
           </div>
         </div>
@@ -866,10 +883,10 @@ export const NutritionCheckupView: React.FC = () => {
             title="2. 45-second checkup (6 plain-language questions)"
             subtitle="Pick 'Not sure' whenever you haven't verified an item — missing answers fail safely rather than guessing."
           >
-            <div className="space-y-5">
+            <div className="space-y-6">
               {/* Q1: Species confirmation */}
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-semibold text-[#162019]">
+              <fieldset className="space-y-2.5">
+                <legend className="type-label text-[#141E18]">
                   1. Which plant is this, and is the species confirmed?
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -887,7 +904,7 @@ export const NutritionCheckupView: React.FC = () => {
                         },
                       }))
                     }
-                    className="rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                    className="rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
                   >
                     <option value="golden-pothos">Golden Pothos (Pilot prior)</option>
                     <option value="snake-plant">Snake Plant (Pilot prior)</option>
@@ -900,7 +917,7 @@ export const NutritionCheckupView: React.FC = () => {
                     ))}
                     <option value="unknown-species">Not sure / Unconfirmed species</option>
                   </select>
-                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-[8px] border border-[#D4D7CC] bg-[#FAF9F5] text-sm text-[#162019] cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border-2 border-[#D4D7CC] bg-[#FAF9F5] type-label font-medium text-[#141E18] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={snapshot.demand.speciesConfirmed}
@@ -918,11 +935,11 @@ export const NutritionCheckupView: React.FC = () => {
               </fieldset>
 
               {/* Q2: Pot drainage */}
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-semibold text-[#162019]">
+              <fieldset className="space-y-2.5">
+                <legend className="type-label text-[#141E18]">
                   2. Does the growing pot have an open bottom drainage hole?
                 </legend>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2.5">
                   {(
                     [
                       ['open_drainage', 'Open drainage'],
@@ -940,11 +957,7 @@ export const NutritionCheckupView: React.FC = () => {
                         }))
                       }
                       aria-pressed={snapshot.access.drainageState === val}
-                      className={`px-3 py-2 rounded-[8px] border text-xs font-semibold cursor-pointer transition-colors ${
-                        snapshot.access.drainageState === val
-                          ? 'bg-[#1E4332] border-[#153124] text-white'
-                          : 'bg-white border-[#D4D7CC] text-[#334138] hover:bg-[#F4F3EE]'
-                      }`}
+                      className="wf-cartoon-card mac-button-primary px-3.5 py-2.5 rounded-xl type-label cursor-pointer"
                     >
                       {label}
                     </button>
@@ -953,11 +966,11 @@ export const NutritionCheckupView: React.FC = () => {
               </fieldset>
 
               {/* Q3: Moisture trend */}
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-semibold text-[#162019]">
+              <fieldset className="space-y-2.5">
+                <legend className="type-label text-[#141E18]">
                   3. How has the potting mix behaved between recent waterings?
                 </legend>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {(
                     [
                       ['normal_drydown', 'Dries down normally'],
@@ -977,11 +990,7 @@ export const NutritionCheckupView: React.FC = () => {
                         }))
                       }
                       aria-pressed={snapshot.access.moistureTrend === val}
-                      className={`px-3 py-2 rounded-[8px] border text-xs font-semibold cursor-pointer transition-colors ${
-                        snapshot.access.moistureTrend === val
-                          ? 'bg-[#1E4332] border-[#153124] text-white'
-                          : 'bg-white border-[#D4D7CC] text-[#334138] hover:bg-[#F4F3EE]'
-                      }`}
+                      className="wf-cartoon-card mac-button-primary px-3.5 py-2.5 rounded-xl type-label cursor-pointer"
                     >
                       {label}
                     </button>
@@ -991,12 +1000,12 @@ export const NutritionCheckupView: React.FC = () => {
 
               {/* Q4: Light & Active Growth */}
               <fieldset className="space-y-3">
-                <legend className="text-sm font-semibold text-[#162019]">
+                <legend className="type-label text-[#141E18]">
                   4. Light at this spot &amp; visible new growth
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="nutrition-light" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-light" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Indoor light
                     </label>
                     <select
@@ -1008,7 +1017,7 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, lightLevel: e.target.value as LightExposure },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
                     >
                       <option value="bright_indirect">Bright indirect</option>
                       <option value="moderate">Moderate indoor light</option>
@@ -1017,7 +1026,7 @@ export const NutritionCheckupView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="nutrition-growth" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-growth" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Recent growth
                     </label>
                     <select
@@ -1029,7 +1038,7 @@ export const NutritionCheckupView: React.FC = () => {
                           demand: { ...prev.demand, growthStage: e.target.value as GrowthStage },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
                     >
                       <option value="active_new_growth">Active new leaves / shoots</option>
                       <option value="steady_no_new_growth">Steady, no new growth</option>
@@ -1042,12 +1051,12 @@ export const NutritionCheckupView: React.FC = () => {
 
               {/* Q5: Surface crust, tip burn & foliar signs */}
               <fieldset className="space-y-3">
-                <legend className="text-sm font-semibold text-[#162019]">
+                <legend className="type-label text-[#141E18]">
                   5. Surface crust, leaf-tip burn, or yellowing
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="nutrition-crust" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-crust" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       White crust on soil/rim
                     </label>
                     <select
@@ -1059,7 +1068,7 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, saltCrustOnSurface: e.target.value as TriState },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     >
                       <option value="no">No</option>
                       <option value="yes">Yes</option>
@@ -1067,7 +1076,7 @@ export const NutritionCheckupView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="nutrition-tips" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-tips" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Brown leaf tips/margins
                     </label>
                     <select
@@ -1079,7 +1088,7 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, leafTipBurn: e.target.value as TriState },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     >
                       <option value="no">No</option>
                       <option value="yes">Yes</option>
@@ -1087,7 +1096,7 @@ export const NutritionCheckupView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="nutrition-root-history" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-root-history" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Root history (no unpotting)
                     </label>
                     <select
@@ -1099,7 +1108,7 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, rootHistory: e.target.value as RootHistory },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     >
                       <option value="uninspected">Not inspected (normal)</option>
                       <option value="healthy_observed">Healthy at last repot</option>
@@ -1108,8 +1117,8 @@ export const NutritionCheckupView: React.FC = () => {
                     </select>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <label className="inline-flex items-center gap-2 text-xs text-[#334138] cursor-pointer">
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <label className="inline-flex items-center gap-2 type-label font-medium text-[#29362E] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={snapshot.demand.foliarSymptoms.includes('yellowing_lower')}
@@ -1133,7 +1142,7 @@ export const NutritionCheckupView: React.FC = () => {
                     />
                     <span>Lower leaves yellowing</span>
                   </label>
-                  <label className="inline-flex items-center gap-2 text-xs text-[#334138] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 type-label font-medium text-[#29362E] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={snapshot.demand.photoOnlyYellowing}
@@ -1151,12 +1160,12 @@ export const NutritionCheckupView: React.FC = () => {
 
               {/* Q6: Fertilizer history & adaptive label follow-up */}
               <fieldset className="space-y-3">
-                <legend className="text-sm font-semibold text-[#162019]">
+                <legend className="type-label text-[#141E18]">
                   6. Recent fertilizer &amp; potting-mix starter nutrients
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="nutrition-last-fed" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-last-fed" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Last fertilized
                     </label>
                     <select
@@ -1173,7 +1182,7 @@ export const NutritionCheckupView: React.FC = () => {
                           },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
                     >
                       <option value="never_fed">Never fed</option>
                       <option value="known">Fed on a known date</option>
@@ -1181,7 +1190,7 @@ export const NutritionCheckupView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="nutrition-starter" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="nutrition-starter" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Active starter / slow-release pellets in mix?
                     </label>
                     <select
@@ -1196,7 +1205,7 @@ export const NutritionCheckupView: React.FC = () => {
                           },
                         }))
                       }
-                      className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-sm text-[#162019]"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
                     >
                       <option value="no">No active starter or slow-release</option>
                       <option value="yes">Yes (pre-fertilized mix or pellets)</option>
@@ -1207,9 +1216,9 @@ export const NutritionCheckupView: React.FC = () => {
 
                 {/* Adaptive follow-up fields */}
                 {snapshot.supply.lastFedState === 'known' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-[8px] border border-[#DCE2D7] bg-[#FAF9F5] p-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#DCE2D7] bg-[#FAF9F5] p-3.5">
                     <div>
-                      <label htmlFor="nutrition-fed-date" className="block text-xs font-medium text-[#4B5950] mb-1">
+                      <label htmlFor="nutrition-fed-date" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                         Date last fed
                       </label>
                       <input
@@ -1227,11 +1236,11 @@ export const NutritionCheckupView: React.FC = () => {
                             },
                           }))
                         }
-                        className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="nutrition-fert-type" className="block text-xs font-medium text-[#4B5950] mb-1">
+                      <label htmlFor="nutrition-fert-type" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                         Fertilizer format
                       </label>
                       <select
@@ -1246,7 +1255,7 @@ export const NutritionCheckupView: React.FC = () => {
                             },
                           }))
                         }
-                        className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                       >
                         <option value="liquid">Liquid indoor fertilizer</option>
                         <option value="slow_release">Slow-release granules</option>
@@ -1259,8 +1268,8 @@ export const NutritionCheckupView: React.FC = () => {
                 )}
 
                 {/* Product label reference (required for FEED_PER_LABEL positive gate) */}
-                <div className="rounded-[8px] border border-[#DCE2D7] bg-[#FAF9F5] p-3 space-y-2.5">
-                  <div className="text-xs font-semibold text-[#162019]">
+                <div className="rounded-xl border border-[#DCE2D7] bg-[#FAF9F5] p-3.5 space-y-2.5">
+                  <div className="type-label text-[#141E18]">
                     Indoor houseplant product label (only needed if conditions &amp; growth are clear)
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1281,7 +1290,7 @@ export const NutritionCheckupView: React.FC = () => {
                           },
                         }))
                       }
-                      className="rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs text-[#162019]"
+                      className="rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     />
                     <input
                       type="number"
@@ -1305,10 +1314,10 @@ export const NutritionCheckupView: React.FC = () => {
                           },
                         }));
                       }}
-                      className="rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs text-[#162019]"
+                      className="rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     />
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-[#334138] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 type-label font-medium text-[#29362E] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={snapshot.supply.productLabel.verifiedIndoorAppropriate}
@@ -1331,15 +1340,15 @@ export const NutritionCheckupView: React.FC = () => {
               </fieldset>
 
               {/* Save Checkup Row */}
-              <div className="pt-3 border-t border-[#E1E4DA] flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-4 border-t border-[#E1E4DA] flex flex-wrap items-center justify-between gap-3">
                 <p
                   data-testid="nutrition-save-status"
-                  className={`text-xs font-medium ${
+                  className={`type-meta font-semibold leading-relaxed ${
                     saveStatus.kind === 'error'
                       ? 'text-[#8F241E]'
                       : saveStatus.kind === 'saved'
-                        ? 'text-[#1E4332]'
-                        : 'text-[#4B5950]'
+                        ? 'text-[#1D5A3D]'
+                        : 'text-[#3B4940]'
                   }`}
                 >
                   {saveStatus.text}
@@ -1349,9 +1358,9 @@ export const NutritionCheckupView: React.FC = () => {
                   data-testid="save-nutrition-checkup-btn"
                   onClick={handleSaveCheckup}
                   disabled={saveStatus.kind === 'saving'}
-                  className="mac-button-primary inline-flex items-center gap-2 px-4 py-2 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  className="wf-cartoon-card mac-button-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl type-label cursor-pointer whitespace-nowrap"
                 >
-                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Save className="w-4 h-4" aria-hidden="true" />
                   <span>{saveStatus.kind === 'saving' ? 'Saving…' : 'Save checkup to Lab'}</span>
                 </button>
               </div>
@@ -1359,30 +1368,30 @@ export const NutritionCheckupView: React.FC = () => {
           </Panel>
 
           {/* Collapsible Advanced Lab Drawer */}
-          <div className="rounded-[12px] border border-[#D8DAD0] bg-[#FCFBF8] overflow-hidden">
+          <div className="wf-cartoon-card rounded-2xl p-2 space-y-2">
             <button
               type="button"
               onClick={() => setAdvancedOpen((v) => !v)}
               aria-expanded={advancedOpen}
-              className="w-full px-5 py-3.5 flex items-center justify-between text-left cursor-pointer hover:bg-[#F4F3EE] transition-colors"
+              className="wf-cartoon-card mac-button-primary w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-left cursor-pointer"
             >
-              <span className="flex items-center gap-2 text-sm font-semibold text-[#162019]">
-                <FlaskConical className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
+              <span className="flex items-center gap-2.5 type-label text-[#141E18]">
+                <FlaskConical className="w-4 h-4 text-[#1E4332] shrink-0" aria-hidden="true" />
                 <span>Advanced Lab drawer (optional pH/EC, container units &amp; qualitative root reference)</span>
               </span>
               {advancedOpen ? (
-                <ChevronUp className="w-4 h-4 text-[#4B5950]" />
+                <ChevronUp className="w-4 h-4 text-[#3B4940] shrink-0" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#4B5950]" />
+                <ChevronDown className="w-4 h-4 text-[#3B4940] shrink-0" />
               )}
             </button>
 
             {advancedOpen && (
-              <div className="px-5 pb-5 pt-2 border-t border-[#E5E7DE] space-y-5">
+              <div className="px-5 pb-5 pt-3 border-t border-[#E5E7DE] space-y-5">
                 {/* Explicit Container Units & Substrate Age */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="adv-pot-l" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="adv-pot-l" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Pot volume (L)
                     </label>
                     <input
@@ -1399,11 +1408,11 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, potVolumeL: v === '' ? null : Number(v) },
                         }));
                       }}
-                      className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="adv-root-cm" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="adv-root-cm" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Observed root depth (cm)
                     </label>
                     <input
@@ -1420,11 +1429,11 @@ export const NutritionCheckupView: React.FC = () => {
                           access: { ...prev.access, rootDepthCm: v === '' ? null : Number(v) },
                         }));
                       }}
-                      className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="adv-sub-age" className="block text-xs font-medium text-[#4B5950] mb-1">
+                    <label htmlFor="adv-sub-age" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                       Substrate condition
                     </label>
                     <select
@@ -1439,7 +1448,7 @@ export const NutritionCheckupView: React.FC = () => {
                           },
                         }))
                       }
-                      className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                      className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                     >
                       <option value="unknown">Not sure</option>
                       <option value="fresh_mix">Fresh aerated mix</option>
@@ -1450,21 +1459,21 @@ export const NutritionCheckupView: React.FC = () => {
                 </div>
 
                 {/* Optional Lab-only pH/EC */}
-                <div className="rounded-[9px] border border-[#DCE2D7] bg-white p-3.5 space-y-3">
+                <div className="wf-cartoon-card rounded-xl p-4 space-y-3">
                   <div>
-                    <h4 className="text-xs font-semibold text-[#162019]">
+                    <h4 className="type-label text-[#141E18]">
                       Optional Lab pH / EC readings (matrix-separated)
                     </h4>
-                    <p className="text-xs text-[#4B5950] mt-0.5">
+                    <p className="type-meta text-[#3B4940] mt-0.5 leading-relaxed">
                       Never silently compares inflow vs runoff vs substrate extract, and applies no invented universal pH/EC cutoff.
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
                     <select
                       aria-label="Measurement matrix"
                       value={labMatrix}
                       onChange={(e) => setLabMatrix(e.target.value as LabMeasurementMatrix)}
-                      className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                      className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                     >
                       <option value="inflow">Inflow water</option>
                       <option value="runoff">Runoff water</option>
@@ -1476,7 +1485,7 @@ export const NutritionCheckupView: React.FC = () => {
                       placeholder="EC (mS/cm)"
                       value={labEc}
                       onChange={(e) => setLabEc(e.target.value)}
-                      className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                      className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                     />
                     <input
                       type="number"
@@ -1484,9 +1493,9 @@ export const NutritionCheckupView: React.FC = () => {
                       placeholder="pH"
                       value={labPh}
                       onChange={(e) => setLabPh(e.target.value)}
-                      className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                      className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                     />
-                    <label className="inline-flex items-center gap-1.5 text-xs text-[#334138]">
+                    <label className="inline-flex items-center gap-1.5 type-label font-medium text-[#29362E] py-2">
                       <input
                         type="checkbox"
                         checked={labCalibrated}
@@ -1497,19 +1506,19 @@ export const NutritionCheckupView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddLabMeasurement}
-                      className="mac-button-secondary px-2.5 py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer"
+                      className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                     >
                       + Attach
                     </button>
                   </div>
                   {snapshot.access.labMeasurements.length > 0 && (
-                    <ul className="space-y-1 text-xs text-[#334138]">
+                    <ul className="space-y-1.5 text-[#29362E]">
                       {snapshot.access.labMeasurements.map((m) => (
                         <li
                           key={m.id}
-                          className="flex items-center justify-between gap-2 rounded bg-[#FAF9F5] px-2.5 py-1.5 border border-[#E5E7DE]"
+                          className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF9F5] px-3 py-2 border border-[#E5E7DE]"
                         >
-                          <span className="font-mono">
+                          <span className="type-data">
                             {m.matrix} · EC: {m.ecMsCm ?? '—'} mS/cm · pH: {m.ph ?? '—'} ·{' '}
                             {m.calibrated ? 'calibrated' : 'uncalibrated'}
                           </span>
@@ -1524,7 +1533,7 @@ export const NutritionCheckupView: React.FC = () => {
                                 },
                               }))
                             }
-                            className="text-[#8F241E] hover:underline cursor-pointer"
+                            className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3.5 py-2 rounded-xl type-label text-[#8F241E] cursor-pointer whitespace-nowrap"
                           >
                             Remove
                           </button>
@@ -1532,34 +1541,34 @@ export const NutritionCheckupView: React.FC = () => {
                       ))}
                     </ul>
                   )}
-                  <p className="text-xs text-[#4B5950]">{liveDecision.labMeasurementAudit.summary}</p>
+                  <p className="type-meta text-[#3B4940] leading-relaxed">{liveDecision.labMeasurementAudit.summary}</p>
                 </div>
 
                 {/* Qualitative Root Reference + Separated Simulation Link */}
-                <div className="rounded-[9px] border border-[#DCE2D7] bg-[#F6F8F4] p-3.5 space-y-2">
+                <div className="wf-cartoon-card rounded-xl p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#162019]">
+                    <span className="type-label text-[#141E18]">
                       Qualitative root reference · {botanicalProfile.kewAcceptedName}
                     </span>
-                    <span className="font-mono text-[11px] text-[#4B5950]">
+                    <span className="type-data text-[#3B4940]">
                       Evidence: {botanicalProfile.evidenceSummary} · Measured root depth:{' '}
                       {botanicalProfile.rootArchitecture.measuredRootDepthCm ? 'measured' : 'unknown (RT-02)'}
                     </span>
                   </div>
-                  <p className="text-xs text-[#334138]">
+                  <p className="type-body text-[#29362E]">
                     {botanicalProfile.rootArchitecture.classification} — {botanicalProfile.rootArchitecture.morphology}
                   </p>
-                  <div className="pt-2 border-t border-[#DCE2D7] flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-[#4B5950]">
+                  <div className="pt-2.5 border-t border-[#DCE2D7] flex flex-wrap items-center justify-between gap-2.5">
+                    <span className="type-meta text-[#3B4940] leading-relaxed">
                       <strong>Simulation: not a measurement</strong> — 3D rhizosphere visualization is strictly educational and never feeds into this decision.
                     </span>
                     <button
                       type="button"
                       onClick={() => navigate('botany')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E4332] hover:underline cursor-pointer"
+                      className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                     >
                       <span>Open 3D Botany Soil Lab (Simulation)</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1572,84 +1581,84 @@ export const NutritionCheckupView: React.FC = () => {
         <div className="lg:col-span-5 space-y-4">
           <div
             data-testid="nutrition-decision-card"
-            className="rounded-[14px] border border-[#C9D2C4] bg-[#FCFBF8] p-5 shadow-[0_1px_3px_rgba(22,32,25,0.06)] space-y-4"
+            className="wf-cartoon-card rounded-2xl p-5 sm:p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 data-testid="nutrition-action-badge"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] border text-xs font-semibold ${badge.classes}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 type-meta font-semibold ${badge.classes}`}
               >
-                <BadgeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <BadgeIcon className="w-4 h-4" aria-hidden="true" />
                 <span>{badge.label}</span>
               </span>
-              <span className="font-mono text-[11px] text-[#4B5950]">
+              <span className="type-data text-[#425048]">
                 {liveDecision.policyVersion} · {liveDecision.dataOrigin}
               </span>
             </div>
 
             <div className="space-y-2">
-              <h2 className="font-serif text-xl font-medium text-[#162019] leading-snug">
+              <h2 className="type-section-title text-[#141E18]">
                 {liveDecision.headline}
               </h2>
-              <p className="text-sm text-[#334138] leading-relaxed">{liveDecision.primaryReason}</p>
+              <p className="type-body text-[#29362E]">{liveDecision.primaryReason}</p>
             </div>
 
-            <div className="rounded-[10px] border border-[#BFD3BA] bg-[#EBF2E8] p-3.5 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[#1E4332]">
+            <div className="rounded-xl border-2 border-[#BFD3BA] bg-[#EBF2E8] p-4 space-y-1.5">
+              <div className="type-meta font-semibold tracking-wide text-[#1D5A3D]">
                 Next low-cost action
               </div>
-              <p className="text-sm font-medium text-[#162019] leading-relaxed">
+              <p className="type-body font-medium text-[#141E18]">
                 {liveDecision.nextStep}
               </p>
             </div>
 
             {liveDecision.nextQuestion && (
-              <div className="rounded-[10px] border border-[#C4D4EB] bg-[#F2F6FC] p-3 text-xs text-[#1F4B7A]">
+              <div className="rounded-xl border border-[#C4D4EB] bg-[#F2F6FC] p-3.5 type-body text-[15px] text-[#1F4B7A]">
                 <strong className="font-semibold">Single clarifying check: </strong>
                 {liveDecision.nextQuestion}
               </div>
             )}
 
             {/* Supply / Access / Demand compact breakdown */}
-            <dl className="grid grid-cols-1 gap-2 text-xs border-t border-[#E5E7DE] pt-3">
-              <div className="flex gap-2">
-                <dt className="font-semibold text-[#4B5950] w-16 shrink-0">Supply</dt>
-                <dd className="text-[#162019]">{liveDecision.axisSummary.supply}</dd>
+            <dl className="grid grid-cols-1 gap-2.5 type-body text-[15px] border-t border-[#E3E1D8] pt-3.5">
+              <div className="flex gap-2.5">
+                <dt className="type-label text-[#425048] w-20 shrink-0">Supply</dt>
+                <dd className="text-[#141E18]">{liveDecision.axisSummary.supply}</dd>
               </div>
-              <div className="flex gap-2">
-                <dt className="font-semibold text-[#4B5950] w-16 shrink-0">Access</dt>
-                <dd className="text-[#162019]">{liveDecision.axisSummary.access}</dd>
+              <div className="flex gap-2.5">
+                <dt className="type-label text-[#425048] w-20 shrink-0">Access</dt>
+                <dd className="text-[#141E18]">{liveDecision.axisSummary.access}</dd>
               </div>
-              <div className="flex gap-2">
-                <dt className="font-semibold text-[#4B5950] w-16 shrink-0">Demand</dt>
-                <dd className="text-[#162019]">{liveDecision.axisSummary.demand}</dd>
+              <div className="flex gap-2.5">
+                <dt className="type-label text-[#425048] w-20 shrink-0">Demand</dt>
+                <dd className="text-[#141E18]">{liveDecision.axisSummary.demand}</dd>
               </div>
             </dl>
 
             {/* Secondary Evidence & Limitations Disclosure */}
-            <div className="border-t border-[#E5E7DE] pt-3">
+            <div className="border-t border-[#E3E1D8] pt-3.5">
               <button
                 type="button"
                 onClick={() => setEvidenceOpen((v) => !v)}
                 aria-expanded={evidenceOpen}
-                className="w-full flex items-center justify-between text-xs font-semibold text-[#1E4332] cursor-pointer"
+                className="wf-cartoon-card mac-button-primary w-full flex items-center justify-between px-4 py-2.5 rounded-xl type-label cursor-pointer"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#1E4332]" aria-hidden="true" />
                   <span>Why &amp; evidence limits ({citedReferences.length} general references)</span>
                 </span>
-                {evidenceOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {evidenceOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
 
               {evidenceOpen && (
-                <div className="mt-3 space-y-3 text-xs text-[#334138]">
+                <div className="mt-3.5 space-y-3.5 type-body text-[15px] text-[#29362E]">
                   <div>
-                    <div className="font-semibold text-[#162019] mb-1">Species prior ({liveDecision.speciesPrior.pilotTier})</div>
+                    <div className="type-label text-[#141E18] mb-1">Species prior ({liveDecision.speciesPrior.pilotTier})</div>
                     <p>{liveDecision.speciesPrior.nutritionCaution}</p>
                   </div>
 
                   <div>
-                    <div className="font-semibold text-[#162019] mb-1">What to observe next</div>
+                    <div className="type-label text-[#141E18] mb-1">What to observe next</div>
                     <ul className="list-disc pl-4 space-y-1">
                       {liveDecision.whatToObserve.map((obs) => (
                         <li key={obs}>{obs}</li>
@@ -1659,10 +1668,10 @@ export const NutritionCheckupView: React.FC = () => {
 
                   {!liveDecision.positiveGatePassed && liveDecision.positiveGateFailedRequirements.length > 0 && (
                     <div>
-                      <div className="font-semibold text-[#162019] mb-1">
+                      <div className="type-label text-[#141E18] mb-1">
                         Why label-directed feeding is held (positive gate)
                       </div>
-                      <ul className="list-disc pl-4 space-y-0.5 text-[#4B5950]">
+                      <ul className="list-disc pl-4 space-y-1 text-[#3B4940]">
                         {liveDecision.positiveGateFailedRequirements.map((req) => (
                           <li key={req}>{req}</li>
                         ))}
@@ -1671,10 +1680,10 @@ export const NutritionCheckupView: React.FC = () => {
                   )}
 
                   <div>
-                    <div className="font-semibold text-[#162019] mb-1">References (general houseplant guidance)</div>
-                    <ul className="space-y-1.5">
+                    <div className="type-label text-[#141E18] mb-1.5">References (general houseplant guidance)</div>
+                    <ul className="space-y-2">
                       {citedReferences.map((ref) => (
-                        <li key={ref.id} className="rounded bg-[#F4F3EE] p-2">
+                        <li key={ref.id} className="rounded-xl bg-[#F4F3EE] p-3">
                           <a
                             href={ref.url}
                             target="_blank"
@@ -1683,16 +1692,16 @@ export const NutritionCheckupView: React.FC = () => {
                           >
                             {ref.title} ({ref.publisher})
                           </a>
-                          <p className="text-[11px] text-[#4B5950] mt-0.5">{ref.relevance}</p>
+                          <p className="type-meta text-[#3B4940] mt-1">{ref.relevance}</p>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="rounded bg-[#FAF9F5] border border-[#E5E7DE] p-2.5 text-[11px] text-[#4B5950] space-y-1">
+                  <div className="rounded-xl bg-[#FAF9F5] border border-[#E5E7DE] p-3 type-meta text-[#3B4940] space-y-1.5">
                     {liveDecision.limitations.map((lim) => (
-                      <p key={lim} className="flex items-start gap-1.5">
-                        <Info className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
+                      <p key={lim} className="flex items-start gap-2">
+                        <Info className="w-3.5 h-3.5 mt-1 shrink-0" aria-hidden="true" />
                         <span>{lim}</span>
                       </p>
                     ))}
@@ -1705,7 +1714,7 @@ export const NutritionCheckupView: React.FC = () => {
           {replayNotice && (
             <div
               data-testid="nutrition-replay-notice"
-              className="rounded-[10px] border border-[#BFD3BA] bg-[#EBF2E8] px-4 py-3 text-xs font-medium text-[#1E4332]"
+              className="rounded-xl border-2 border-[#BFD3BA] bg-[#EBF2E8] px-4 py-3 type-body text-[15px] font-medium text-[#1D5A3D]"
             >
               {replayNotice}
             </div>
@@ -1713,16 +1722,24 @@ export const NutritionCheckupView: React.FC = () => {
         </div>
       </div>
 
+      {/* 31-Rule Dry-down Progress Line Chart */}
+      <DryDownProgressChart
+        snapshot={snapshot}
+        selectedMode={selectedMode}
+        activeSpecimen={activeSpecimen}
+        specimenTelemetry={specimenTelemetry}
+      />
+
       {/* Step 3 & 4: Separate Intervention Log & Longitudinal Follow-up */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Panel
           title="3. Log what was actually done"
           subtitle="Record real caregiver behavior separately from the recommendation — including when you did nothing."
         >
-          <form onSubmit={handleSaveIntervention} className="space-y-3">
+          <form onSubmit={handleSaveIntervention} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="int-action" className="block text-xs font-medium text-[#4B5950] mb-1">
+                <label htmlFor="int-action" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                   Actual action taken
                 </label>
                 <select
@@ -1733,7 +1750,7 @@ export const NutritionCheckupView: React.FC = () => {
                       e.target.value as 'did_nothing' | 'adjusted_conditions' | 'fed' | 'unknown'
                     )
                   }
-                  className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs"
+                  className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                 >
                   <option value="did_nothing">Did nothing / plain water only</option>
                   <option value="adjusted_conditions">Adjusted drainage, watering, or light</option>
@@ -1742,7 +1759,7 @@ export const NutritionCheckupView: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label htmlFor="int-date" className="block text-xs font-medium text-[#4B5950] mb-1">
+                <label htmlFor="int-date" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                   Date performed
                 </label>
                 <input
@@ -1750,19 +1767,19 @@ export const NutritionCheckupView: React.FC = () => {
                   type="date"
                   value={interventionDate}
                   onChange={(e) => setInterventionDate(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs"
+                  className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                 />
               </div>
             </div>
 
             {actionTaken === 'fed' && (
-              <div className="space-y-2.5 rounded-[8px] border border-[#DCE2D7] bg-[#FAF9F5] p-3">
+              <div className="space-y-2.5 rounded-xl border border-[#DCE2D7] bg-[#FAF9F5] p-3.5">
                 <input
                   type="text"
                   placeholder="Product label reference"
                   value={interventionLabelRef}
                   onChange={(e) => setInterventionLabelRef(e.target.value)}
-                  className="w-full rounded-[7px] border border-[#D4D7CC] bg-white px-2.5 py-1.5 text-xs"
+                  className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                 />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <input
@@ -1772,7 +1789,7 @@ export const NutritionCheckupView: React.FC = () => {
                     placeholder="Concentrate (mL)"
                     value={concentrateMl}
                     onChange={(e) => setConcentrateMl(e.target.value)}
-                    className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                    className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                   />
                   <input
                     type="number"
@@ -1781,7 +1798,7 @@ export const NutritionCheckupView: React.FC = () => {
                     placeholder="Mixed vol (mL)"
                     value={mixedVolumeMl}
                     onChange={(e) => setMixedVolumeMl(e.target.value)}
-                    className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                    className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                   />
                   <input
                     type="number"
@@ -1790,7 +1807,7 @@ export const NutritionCheckupView: React.FC = () => {
                     placeholder="Applied (mL)"
                     value={appliedSolutionMl}
                     onChange={(e) => setAppliedSolutionMl(e.target.value)}
-                    className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                    className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                   />
                   <input
                     type="number"
@@ -1799,7 +1816,7 @@ export const NutritionCheckupView: React.FC = () => {
                     placeholder="Runoff (mL)"
                     value={runoffMl}
                     onChange={(e) => setRunoffMl(e.target.value)}
-                    className="rounded-[7px] border border-[#D4D7CC] bg-white px-2 py-1.5 text-xs"
+                    className="rounded-xl border-2 border-[#D4D7CC] bg-white px-2.5 py-2 type-label font-normal text-[#141E18]"
                   />
                 </div>
               </div>
@@ -1810,17 +1827,17 @@ export const NutritionCheckupView: React.FC = () => {
               placeholder="Other changes made at the same time (light moved, saucer emptied, repotted…)"
               value={otherChanges}
               onChange={(e) => setOtherChanges(e.target.value)}
-              className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-xs"
+              className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <span
-                className={`text-xs ${
+                className={`type-meta leading-relaxed ${
                   interventionStatus?.kind === 'error'
                     ? 'text-[#8F241E]'
                     : interventionStatus?.kind === 'saved'
-                      ? 'text-[#1E4332]'
-                      : 'text-[#4B5950]'
+                      ? 'text-[#1D5A3D]'
+                      : 'text-[#3B4940]'
                 }`}
               >
                 {interventionStatus?.text ??
@@ -1830,9 +1847,9 @@ export const NutritionCheckupView: React.FC = () => {
               </span>
               <button
                 type="submit"
-                className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold cursor-pointer"
+                className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
-                <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
+                <ClipboardList className="w-4 h-4" aria-hidden="true" />
                 <span>Log actual action</span>
               </button>
             </div>
@@ -1843,10 +1860,10 @@ export const NutritionCheckupView: React.FC = () => {
           title="4. Record longitudinal follow-up"
           subtitle="Track both new growth and any tip burn or decline. Missed follow-ups can be logged explicitly as unobserved."
         >
-          <form onSubmit={handleSaveFollowup} className="space-y-3">
+          <form onSubmit={handleSaveFollowup} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="fup-date" className="block text-xs font-medium text-[#4B5950] mb-1">
+                <label htmlFor="fup-date" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                   Observation date
                 </label>
                 <input
@@ -1854,10 +1871,10 @@ export const NutritionCheckupView: React.FC = () => {
                   type="date"
                   value={followupDate}
                   onChange={(e) => setFollowupDate(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs"
+                  className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-xs text-[#334138] self-end pb-2 cursor-pointer">
+              <label className="inline-flex items-center gap-2 type-label font-medium text-[#29362E] self-end pb-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={followupUnobserved}
@@ -1870,7 +1887,7 @@ export const NutritionCheckupView: React.FC = () => {
             {!followupUnobserved && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="fup-growth" className="block text-xs font-medium text-[#4B5950] mb-1">
+                  <label htmlFor="fup-growth" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                     New growth change
                   </label>
                   <select
@@ -1881,7 +1898,7 @@ export const NutritionCheckupView: React.FC = () => {
                         e.target.value as 'improved' | 'unchanged' | 'declined' | 'unknown'
                       )
                     }
-                    className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                   >
                     <option value="improved">Improved / new growth</option>
                     <option value="unchanged">Unchanged</option>
@@ -1890,7 +1907,7 @@ export const NutritionCheckupView: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="fup-harm" className="block text-xs font-medium text-[#4B5950] mb-1">
+                  <label htmlFor="fup-harm" className="block type-label font-medium text-[#2F3D35] mb-1.5">
                     Tip burn or harm signal
                   </label>
                   <select
@@ -1899,7 +1916,7 @@ export const NutritionCheckupView: React.FC = () => {
                     onChange={(e) =>
                       setFollowupTipBurn(e.target.value as 'none' | 'mild' | 'worsened' | 'unknown')
                     }
-                    className="w-full rounded-[8px] border border-[#D4D7CC] bg-white px-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border-2 border-[#D4D7CC] bg-white px-3 py-2 type-label font-normal text-[#141E18]"
                   >
                     <option value="none">None</option>
                     <option value="mild">Mild tip browning</option>
@@ -1916,25 +1933,25 @@ export const NutritionCheckupView: React.FC = () => {
                 placeholder="Comparable photo ref (e.g., sampleId or date tag)"
                 value={followupPhotoRef}
                 onChange={(e) => setFollowupPhotoRef(e.target.value)}
-                className="rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-xs"
+                className="rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
               />
               <input
                 type="text"
                 placeholder="Follow-up observation notes"
                 value={followupNotes}
                 onChange={(e) => setFollowupNotes(e.target.value)}
-                className="rounded-[8px] border border-[#D4D7CC] bg-white px-3 py-2 text-xs"
+                className="rounded-xl border-2 border-[#D4D7CC] bg-white px-3.5 py-2.5 type-label font-normal text-[#141E18]"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <span
-                className={`text-xs ${
+                className={`type-meta leading-relaxed ${
                   followupStatus?.kind === 'error'
                     ? 'text-[#8F241E]'
                     : followupStatus?.kind === 'saved'
-                      ? 'text-[#1E4332]'
-                      : 'text-[#4B5950]'
+                      ? 'text-[#1D5A3D]'
+                      : 'text-[#3B4940]'
                 }`}
               >
                 {followupStatus?.text ??
@@ -1944,9 +1961,9 @@ export const NutritionCheckupView: React.FC = () => {
               </span>
               <button
                 type="submit"
-                className="mac-button-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold cursor-pointer"
+                className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl type-label cursor-pointer whitespace-nowrap"
               >
-                <Sprout className="w-3.5 h-3.5" aria-hidden="true" />
+                <Sprout className="w-4 h-4" aria-hidden="true" />
                 <span>Save follow-up</span>
               </button>
             </div>
@@ -1960,26 +1977,26 @@ export const NutritionCheckupView: React.FC = () => {
         subtitle="Decisions are append-only: replaying a checkup against a policy version appends a new decision row without overwriting earlier results."
       >
         {historyError && (
-          <div className="mb-3 rounded-[8px] border border-[#E4B4AB] bg-[#FBE4DF] px-3 py-2 text-xs text-[#8F241E]">
+          <div className="mb-3 rounded-xl border border-[#E4B4AB] bg-[#FBE4DF] px-3.5 py-2.5 type-body text-[15px] text-[#8F241E]">
             {historyError}
           </div>
         )}
         {selectedMode === 'demo' ? (
           <EmptyState
-            icon={<Droplets className="w-6 h-6 text-[#4B5950]" />}
+            icon={<Droplets className="w-6 h-6 text-[#425048]" />}
             title="Viewing synthetic demo fixture"
             description="Select or register a real Lab specimen while signed in to view persistent checkups, interventions, follow-ups, and replay history."
           />
         ) : loadingHistory ? (
-          <p className="text-xs text-[#4B5950]">Loading saved checkups from PostgreSQL…</p>
+          <p className="type-body text-[#3B4940]">Loading saved checkups from PostgreSQL…</p>
         ) : checkups.length === 0 ? (
           <EmptyState
-            icon={<History className="w-6 h-6 text-[#4B5950]" />}
+            icon={<History className="w-6 h-6 text-[#425048]" />}
             title="No checkups saved for this specimen yet"
             description="Complete the 45-second checkup above and click Save checkup to Lab to create Revision 1."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {checkups.map((chk) => {
               const chkDecisions = decisions.filter((d) => d.checkupId === chk.id);
               const chkInterventions = interventions.filter((i) => i.checkupId === chk.id);
@@ -1987,75 +2004,76 @@ export const NutritionCheckupView: React.FC = () => {
               return (
                 <div
                   key={chk.id}
-                  className="rounded-[10px] border border-[#D8DAD0] bg-[#FAF9F5] p-4 space-y-2.5"
+                  className="wf-cartoon-card rounded-xl p-4 space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs">
-                      <strong className="font-mono text-[#162019]">{chk.id}</strong>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="type-meta">
+                      <strong className="type-data font-semibold text-[#141E18]">{chk.id}</strong>
                       <span className="mx-1.5 text-[#9FA695]">·</span>
-                      <span className="font-semibold text-[#1E4332]">Rev {chk.revisionNumber}</span>
+                      <span className="font-semibold text-[#1D5A3D]">Rev {chk.revisionNumber}</span>
                       <span className="mx-1.5 text-[#9FA695]">·</span>
-                      <span className="text-[#4B5950]">
+                      <span className="text-[#3B4940]">
                         Observed {new Date(chk.observedAt).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        aria-pressed={activeCheckupId === chk.id}
                         onClick={() => {
                           setActiveCheckupId(chk.id);
                           setActiveDecisionId(chkDecisions[0]?.id ?? null);
                         }}
-                        className="text-xs font-semibold text-[#334138] hover:underline cursor-pointer"
+                        className="wf-cartoon-card mac-button-primary inline-flex items-center justify-center px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                       >
                         {activeCheckupId === chk.id ? 'Selected for logging' : 'Select for logging'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleReplay(chk.id)}
-                        className="mac-button-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                        className="wf-cartoon-card mac-button-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl type-label cursor-pointer whitespace-nowrap"
                       >
-                        <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
                         <span>Replay</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                    <div className="rounded bg-white border border-[#E5E7DE] p-2.5 space-y-1">
-                      <div className="font-semibold text-[#4B5950]">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div className="rounded-xl bg-white border border-[#E5E7DE] p-3 space-y-1">
+                      <div className="type-meta font-semibold text-[#3B4940]">
                         Decisions ({chkDecisions.length})
                       </div>
                       {chkDecisions.map((d) => (
-                        <div key={d.id} className="font-mono text-[11px] text-[#162019]">
+                        <div key={d.id} className="type-data text-[#141E18]">
                           {d.action} · {d.policyVersion}
                           {d.isReplay ? ' (replay)' : ''}
                         </div>
                       ))}
                     </div>
-                    <div className="rounded bg-white border border-[#E5E7DE] p-2.5 space-y-1">
-                      <div className="font-semibold text-[#4B5950]">
+                    <div className="rounded-xl bg-white border border-[#E5E7DE] p-3 space-y-1">
+                      <div className="type-meta font-semibold text-[#3B4940]">
                         Interventions ({chkInterventions.length})
                       </div>
                       {chkInterventions.length === 0 ? (
-                        <span className="text-[#6F7B73]">None logged yet</span>
+                        <span className="type-meta text-[#59665E]">None logged yet</span>
                       ) : (
                         chkInterventions.map((i) => (
-                          <div key={i.id} className="text-[11px] text-[#162019]">
+                          <div key={i.id} className="type-meta text-[#141E18]">
                             {i.actionTaken.replace(/_/g, ' ')} ({new Date(i.performedAt).toLocaleDateString()})
                           </div>
                         ))
                       )}
                     </div>
-                    <div className="rounded bg-white border border-[#E5E7DE] p-2.5 space-y-1">
-                      <div className="font-semibold text-[#4B5950]">
+                    <div className="rounded-xl bg-white border border-[#E5E7DE] p-3 space-y-1">
+                      <div className="type-meta font-semibold text-[#3B4940]">
                         Follow-ups ({chkFollowups.length})
                       </div>
                       {chkFollowups.length === 0 ? (
-                        <span className="text-[#6F7B73]">None logged yet</span>
+                        <span className="type-meta text-[#59665E]">None logged yet</span>
                       ) : (
                         chkFollowups.map((f) => (
-                          <div key={f.id} className="text-[11px] text-[#162019]">
+                          <div key={f.id} className="type-meta text-[#141E18]">
                             {f.unobserved
                               ? 'Unobserved / missed'
                               : `Growth: ${f.newGrowthChange} · Tip burn: ${f.tipBurnOrDecline}`}
