@@ -400,10 +400,93 @@
   .petey-sidebar-sticker[data-active='false']:hover,
   .petey-sidebar-sticker-icon,
   .petey-sidebar-sticker[data-active='true'] .petey-sidebar-sticker-icon,
-  .petey-sidebar-sticker[data-active='false']:hover .petey-sidebar-sticker-icon {
+  .petey-sidebar-sticker[data-active='false']:hover .petey-sidebar-sticker-icon,
+  .petey-subnav-tab,
+  .petey-subnav-tab[data-active='true'],
+  .petey-subnav-tab[data-active='false']:hover {
     transform: none !important;
     transition: none !important;
   }
+}
+
+/* Modern botanical sub-navigation bar & sleek custom scrollbar (replaces default OS grey scrollbar) */
+.petey-subnav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #9aa892 transparent;
+}
+
+.petey-subnav-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.petey-subnav-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.petey-subnav-scroll::-webkit-scrollbar-track {
+  background: rgba(64, 84, 59, 0.06);
+  border-radius: 9999px;
+  margin: 0 16px;
+}
+
+.petey-subnav-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(64, 84, 59, 0.32);
+  border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+
+.petey-subnav-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(64, 84, 59, 0.58);
+}
+
+.petey-subnav-tab {
+  position: relative;
+  border-width: 1.5px;
+  border-style: solid;
+  border-radius: 13px 11px 14px 12px;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 140ms ease;
+}
+
+.petey-subnav-tab[data-active='false'] {
+  background-color: rgba(255, 253, 245, 0.55);
+  border-color: rgba(64, 84, 59, 0.16);
+  color: #36473b;
+  box-shadow: 0 1px 0 rgba(64, 84, 59, 0.06);
+}
+
+.petey-subnav-tab[data-active='false']:hover {
+  background-color: #e4e8d9;
+  border-color: rgba(64, 84, 59, 0.42);
+  color: #263d2c;
+  transform: translate3d(0, -1px, 0);
+  box-shadow: 1px 1.5px 0 rgba(64, 84, 59, 0.28);
+}
+
+.petey-subnav-tab[data-active='false']:active {
+  background-color: #dce3cd;
+  transform: translate3d(0, 0.5px, 0);
+  box-shadow: none;
+}
+
+.petey-subnav-tab[data-active='true'] {
+  background-color: #dce8c3;
+  border-color: #40543b;
+  color: #263d2c;
+  box-shadow: 1.5px 2.5px 0 #40543b;
+  transform: translate3d(-0.5px, -1px, 0);
+}
+
+.petey-subnav-tab[data-active='true']:hover {
+  background-color: #d6e4ba;
+  box-shadow: 2px 3px 0 #40543b;
 }
 
 /* Tactile GPU-composited canopy wiggle on PeteyCare Lab emblem hover */

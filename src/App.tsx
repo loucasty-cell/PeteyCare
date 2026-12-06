@@ -48,6 +48,7 @@ interface PrimarySectionConfig {
   subtitle: string;
   icon: React.FC<{ className?: string }>;
   logoSrc?: string;
+  logoClassName?: string;
   defaultView: ViewId;
   defaultModelsTab?: LabTab;
   defaultMlSubMode?: MlOpsSubMode;
@@ -75,6 +76,8 @@ const PRIMARY_SECTIONS: PrimarySectionConfig[] = [
     label: 'Model Runs',
     subtitle: 'Verified training runs & ML paradigms',
     icon: FlaskConical,
+    logoSrc: '/assets/aistudio/image_3776acd4.png',
+    logoClassName: 'scale-[1.45]',
     defaultView: 'ml-ops',
     defaultMlSubMode: 'registry',
   },
@@ -430,7 +433,7 @@ const LabShell: React.FC = () => {
                           src={section.logoSrc}
                           alt=""
                           aria-hidden="true"
-                          className="w-full h-full object-cover"
+                          className={`w-full h-full object-cover ${section.logoClassName ?? ''}`}
                         />
                       </span>
                     ) : (
@@ -568,7 +571,7 @@ const LabShell: React.FC = () => {
             {/* Mobile 4-section selector strip */}
             <nav
               aria-label="Mobile workspace sections"
-              className="md:hidden flex items-center gap-2 px-3 pb-2.5 overflow-x-auto"
+              className="petey-subnav-scroll md:hidden flex items-center gap-2 px-3 pb-2.5 overflow-x-auto"
             >
               {PRIMARY_SECTIONS.map((section) => {
                 const Icon = section.icon;
@@ -577,20 +580,17 @@ const LabShell: React.FC = () => {
                   <button
                     key={section.id}
                     type="button"
+                    data-active={active ? 'true' : 'false'}
                     onClick={() => handleSelectSection(section)}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl type-label whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'wf-cartoon-card mac-button-primary'
-                        : 'mac-button-secondary text-[#29362E]'
-                    }`}
+                    className="petey-subnav-tab inline-flex items-center gap-2 px-3.5 py-1.5 type-label whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {section.logoSrc ? (
                       <img
                         src={section.logoSrc}
                         alt=""
                         aria-hidden="true"
-                        className="w-5 h-5 rounded object-cover shrink-0 bg-[#FAF6F1]"
+                        className="w-5 h-5 rounded object-cover shrink-0 bg-[#FFFDF5] border border-[#40543B]/40"
                       />
                     ) : (
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -605,7 +605,7 @@ const LabShell: React.FC = () => {
             {subTabs.length > 0 && (
               <nav
                 aria-label={`${activeSection.label} views`}
-                className="px-4 sm:px-8 py-2.5 bg-[#FAF9F4] border-t border-[#DCDAD1] flex items-center gap-2 overflow-x-auto"
+                className="petey-subnav-scroll px-4 sm:px-8 py-2.5 bg-[#F2F0E7]/90 border-t border-[#40543B]/15 flex items-center md:flex-wrap gap-2 overflow-x-auto md:overflow-x-visible"
               >
                 {subTabs.map((tab) => {
                   const active = tab.key === activeSubTabKey;
@@ -613,19 +613,28 @@ const LabShell: React.FC = () => {
                     <button
                       key={tab.key}
                       type="button"
+                      data-active={active ? 'true' : 'false'}
                       onClick={() => handleSelectSubTab(tab)}
                       aria-current={active ? 'page' : undefined}
-                      className={`petey-nav-item inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border type-label whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F1EFE7] border-[#4A6B57] border-b-[3px] border-b-[#1E4332] text-[#141E18] shadow-[0_2px_6px_rgba(24,46,35,0.1)]'
-                          : 'bg-transparent border-transparent text-[#425048] hover:bg-[#EFECE3]/80 hover:border-[#D4D1C7] hover:text-[#141E18]'
-                      }`}
+                      className="petey-subnav-tab inline-flex items-center gap-2 px-3.5 py-1.5 type-label whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#263D2C]"
                     >
-                      <span>{tab.label}</span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 transition-transform ${
+                          active
+                            ? 'bg-[#263D2C] scale-110'
+                            : 'bg-[#40543B]/30'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className={active ? 'font-semibold text-[#263D2C]' : 'font-medium'}>
+                        {tab.label}
+                      </span>
                       {tab.badge !== undefined && tab.badge > 0 && (
                         <span
-                          className={`type-data text-[13px] ${
-                            active ? 'text-[#1E4332] font-semibold' : 'text-[#425048]'
+                          className={`type-data text-[12px] font-semibold px-1.5 py-0.2 rounded-md border ${
+                            active
+                              ? 'bg-[#FFFDF5] border-[#40543B] text-[#263D2C] shadow-[1px_1px_0_#40543B]'
+                              : 'bg-[#FFFDF5]/80 border-[#40543B]/25 text-[#36473B]'
                           }`}
                         >
                           {tab.badge}
