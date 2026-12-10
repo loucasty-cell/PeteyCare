@@ -50,10 +50,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await signInWithPopup(auth, googleAuthProvider);
     } catch (err) {
-      const message =
-        err instanceof Error && err.message.includes('popup-closed-by-user')
-          ? 'Sign-in window was closed before completing authentication.'
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      let message: string;
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        message = 'Sign-in window was closed before completing authentication.';
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        message = `Google sign-in is blocked because "${host}" is not in Firebase Auth Authorized Domains yet.`;
+      } else if (code === 'auth/popup-blocked') {
+        message = 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+      } else if (code === 'auth/operation-not-allowed') {
+        message = 'Google sign-in is not enabled in the linked Firebase project.';
+      } else if (code === 'auth/network-request-failed') {
+        message = 'Network error while contacting Google sign-in. Check your connection and try again.';
+      } else {
+        message = code
+          ? `Unable to complete Google sign-in (${code}). Please allow popups and try again.`
           : 'Unable to complete Google sign-in. Please allow popups and try again.';
+      }
       setAuthError(message);
     }
   }, []);

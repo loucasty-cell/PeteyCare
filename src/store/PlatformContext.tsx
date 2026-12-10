@@ -1,154 +1,51 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnnotationTask } from '../types/annotation';
+import { useAuth } from './AuthContext';
+import {
+  fetchPlatformOverviewState,
+  type OverviewCollectionKey,
+  type PlatformDatasetRelease,
+  type PlatformExperiment,
+  type PlatformMemoryEntry,
+  type PlatformMlRun,
+  type PlatformOverviewAccessScope,
+  type PlatformOverviewCounts,
+  type PlatformOverviewErrorCode,
+  type PlatformOverviewLoadStatus,
+  type PlatformOverviewPayload,
+  type PlatformPlantInstance,
+  type PlatformRevisionEntry,
+  type PlatformSource,
+  type PlatformTaxon,
+  type PlatformTelemetryRecord,
+} from '../lib/platformOverview';
 
-export interface PlatformTaxon {
-  speciesId: string;
-  commonName: string;
-  peteyplantTaxonKey: string;
-  kewAcceptedName: string;
-  kewUrl: string | null;
-  familyName: string;
-  evidenceStatus: string;
-}
-
-export interface PlatformSource {
-  id: string;
-  sourceCode: string;
-  sourceName: string;
-  sourceType: string;
-  licenseSummary: string;
-  rightsStatus: string;
-  notes: string;
-}
-
-export interface PlatformExperiment {
-  id: string;
-  code: string;
-  protocolType: string;
-  title: string;
-  hypothesis: string;
-  status: string;
-  controlsDescription: string;
-  plantInstanceId?: string | null;
-  uncertaintyNote: string;
-  limitations: string;
-  evidenceClass?: string;
-  metricsJson?: Record<string, unknown> | null;
-  createdAt: string;
-}
-
-export interface PlatformTelemetryRecord {
-  id: string;
-  plantInstanceId: string;
-  experimentId: string | null;
-  deviceModel: string;
-  calibrationStatus: string;
-  rawMoistureIndexPct: number | null;
-  calibratedVwcPct: number | null;
-  potMassBeforeG: number | null;
-  potMassAfterG: number | null;
-  waterAppliedMl: number | null;
-  runoffMl: number | null;
-  tempC: number | null;
-  humidityPct: number | null;
-  vpdKpa: number | null;
-  lightPpfd: number | null;
-  notes: string;
-  observedAt: string;
-}
-
-export interface PlatformDatasetRelease {
-  id: string;
-  releaseTag: string;
-  taxonomyVersion: string;
-  status?: string;
-  releaseState?: 'blocked' | 'preview' | 'verified' | string;
-  releaseBlocked?: boolean;
-  eligibleCount: number;
-  blockedCount: number;
-  plantCount?: number;
-  manifestSha256?: string | null;
-  auditSha256?: string | null;
-  splitCountsJson: { train: number; val: number; test: number } | null;
-  blockersJson: unknown[] | null;
-  createdAt: string;
-}
-
-export interface PlatformMlRun {
-  id: string;
-  runName: string;
-  researchDomain?: string | null;
-  taskType: string;
-  backbone: string;
-  datasetReleaseId?: string | null;
-  manifestSha256?: string | null;
-  schemaVersion?: string | null;
-  labelSchemaVersion?: string | null;
-  preprocessingHash?: string | null;
-  modelArtifactHash?: string | null;
-  evaluationReportId?: string | null;
-  workerStatus?: string;
-  status: string;
-  leakageAuditPassed: boolean;
-  metricsJson?: Record<string, unknown> | null;
-  modelCardJson: Record<string, unknown> | null;
-  createdAt: string;
-}
-
-export interface PlatformMemoryEntry {
-  id: string;
-  category: string;
-  title: string;
-  status: string;
-  body: string;
-  evidenceRef: string;
-  author: string;
-  createdAt: string;
-}
-
-export interface PlatformPlantInstance {
-  id: string;
-  instanceCode: string;
-  speciesId: string;
-  domain: string;
-  potVolumeL: number | null;
-  potHeightCm: number | null;
-  hasDrainageHole: boolean;
-  substrateMix: string;
-  carbonMaterial: string;
-  hasBottomStoneLayer: boolean;
-  notes: string;
-  createdAt: string;
-}
-
-export interface PlatformRevisionEntry {
-  id: string;
-  taskId: string;
-  revisionNumber: number;
-  actorType: string;
-  actorId: string;
-  action: string;
-  diffSummary: string;
-  createdAt: string;
-}
-
-export interface PlatformOverviewPayload {
-  taxa: PlatformTaxon[];
-  sources: PlatformSource[];
-  experiments: PlatformExperiment[];
-  telemetry: PlatformTelemetryRecord[];
-  releases: PlatformDatasetRelease[];
-  mlRuns: PlatformMlRun[];
-  memory: PlatformMemoryEntry[];
-  plants: PlatformPlantInstance[];
-  revisions: PlatformRevisionEntry[];
-  taskCount: number;
-  storageConfigured?: boolean;
-  workerConfigured?: boolean;
-}
+export type {
+  OverviewCollectionKey,
+  PlatformDatasetRelease,
+  PlatformExperiment,
+  PlatformMemoryEntry,
+  PlatformMlRun,
+  PlatformOverviewAccessScope,
+  PlatformOverviewCounts,
+  PlatformOverviewErrorCode,
+  PlatformOverviewLoadStatus,
+  PlatformOverviewPayload,
+  PlatformPlantInstance,
+  PlatformRevisionEntry,
+  PlatformSource,
+  PlatformTaxon,
+  PlatformTelemetryRecord,
+};
 
 interface PlatformContextValue {
   overview: PlatformOverviewPayload | null;
+  overviewStatus: PlatformOverviewLoadStatus;
+  errorCode: PlatformOverviewErrorCode | null;
+  retryable: boolean;
+  partialWarning: string | null;
+  missingSections: OverviewCollectionKey[];
+  isEmptyAuthorized: boolean;
   labTasks: AnnotationTask[];
   loading: boolean;
   refreshing: boolean;
@@ -161,12 +58,20 @@ interface PlatformContextValue {
 const PlatformContext = createContext<PlatformContextValue | null>(null);
 
 /**
- * Shell-level shared cache for Cloud SQL platform overview & server annotation tasks.
- * Prevents unmount/re-fetch waterfalls when switching hubs and feeds live counts
- * directly to the top Step-by-Step Workflow Bar, Operations Hub, and Models & Releases Hub.
+ * Shell-level shared cache for platform overview & server annotation tasks.
+ * Validates overview payloads strictly so 503 unavailability, partial HTTP 200,
+ * malformed HTTP 200, public aggregate mode, genuinely empty authorized results,
+ * and retry recovery are handled without crashing or inventing records.
  */
 export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading: authLoading, getIdToken } = useAuth();
   const [overview, setOverview] = useState<PlatformOverviewPayload | null>(null);
+  const [overviewStatus, setOverviewStatus] = useState<PlatformOverviewLoadStatus>('loading');
+  const [errorCode, setErrorCode] = useState<PlatformOverviewErrorCode | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const [partialWarning, setPartialWarning] = useState<string | null>(null);
+  const [missingSections, setMissingSections] = useState<OverviewCollectionKey[]>([]);
+  const [isEmptyAuthorized, setIsEmptyAuthorized] = useState(false);
   const [labTasks, setLabTasks] = useState<AnnotationTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -187,47 +92,68 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setLoading(true);
     }
     setError(null);
+    setErrorCode(null);
+    setPartialWarning(null);
+    setMissingSections([]);
 
     try {
-      const [ovRes, labRes] = await Promise.all([
-        fetch('/api/platform/overview', { signal: controller.signal }),
-        fetch('/api/lab/state', { signal: controller.signal }),
+      const token = user ? await getIdToken() : null;
+      const [outcome, labRes] = await Promise.all([
+        fetchPlatformOverviewState(fetch, {
+          url: '/api/platform/overview',
+          token,
+          signal: controller.signal,
+        }),
+        fetch('/api/lab/state', { signal: controller.signal }).catch(() => null),
       ]);
 
-      if (!ovRes.ok) {
-        const body = (await ovRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || `Platform overview failed (HTTP ${ovRes.status})`);
-      }
+      if (controller.signal.aborted) return;
 
-      const ovData = (await ovRes.json()) as PlatformOverviewPayload;
-      setOverview(ovData);
+      setOverviewStatus(outcome.status);
+      setOverview(outcome.overview);
+      setError(outcome.error);
+      setErrorCode(outcome.errorCode);
+      setRetryable(outcome.retryable);
+      setPartialWarning(outcome.partialWarning);
+      setMissingSections(outcome.missingSections);
+      setIsEmptyAuthorized(outcome.isEmptyAuthorized);
 
-      if (labRes.ok) {
-        const labData = (await labRes.json()) as { tasks?: AnnotationTask[] };
+      if (labRes && labRes.ok) {
+        const labData = (await labRes.json().catch(() => ({}))) as { tasks?: AnnotationTask[] };
         setLabTasks(Array.isArray(labData.tasks) ? labData.tasks : []);
       }
 
       hasLoadedRef.current = true;
-      setLastSyncedAt(new Date().toISOString());
+      if (outcome.overview) {
+        setLastSyncedAt(new Date().toISOString());
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
-      setError(err instanceof Error ? err.message : 'Unable to reach PeteyCare Cloud SQL API.');
+      setOverviewStatus('error');
+      setOverview(null);
+      setError(err instanceof Error ? err.message : 'Unable to reach PeteyCare API.');
+      setErrorCode('NETWORK_ERROR');
+      setRetryable(true);
+      setPartialWarning(null);
+      setMissingSections([]);
+      setIsEmptyAuthorized(false);
     } finally {
       if (abortRef.current === controller) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, []);
+  }, [user, getIdToken]);
 
   useEffect(() => {
+    if (authLoading) return;
     void refreshPlatform();
     return () => {
       abortRef.current?.abort();
     };
-  }, [refreshPlatform]);
+  }, [authLoading, refreshPlatform]);
 
   const setLabTasksCached = useCallback((nextTasks: AnnotationTask[]) => {
     setLabTasks(nextTasks);
@@ -236,6 +162,12 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const value = useMemo<PlatformContextValue>(
     () => ({
       overview,
+      overviewStatus,
+      errorCode,
+      retryable,
+      partialWarning,
+      missingSections,
+      isEmptyAuthorized,
       labTasks,
       loading,
       refreshing,
@@ -244,7 +176,22 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       refreshPlatform,
       setLabTasksCached,
     }),
-    [overview, labTasks, loading, refreshing, error, lastSyncedAt, refreshPlatform, setLabTasksCached]
+    [
+      overview,
+      overviewStatus,
+      errorCode,
+      retryable,
+      partialWarning,
+      missingSections,
+      isEmptyAuthorized,
+      labTasks,
+      loading,
+      refreshing,
+      error,
+      lastSyncedAt,
+      refreshPlatform,
+      setLabTasksCached,
+    ]
   );
 
   return <PlatformContext.Provider value={value}>{children}</PlatformContext.Provider>;

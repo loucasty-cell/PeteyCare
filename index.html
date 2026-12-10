@@ -3,6 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      window.addEventListener(
+        'error',
+        function (e) {
+          var isExt =
+            (typeof e.filename === 'string' && e.filename.indexOf('chrome-extension://') === 0) ||
+            (e.error && typeof e.error.stack === 'string' && e.error.stack.indexOf('chrome-extension://') !== -1);
+          var isFetchSetter =
+            typeof e.message === 'string' && e.message.indexOf('Cannot set property fetch') !== -1;
+          if (isExt && isFetchSetter) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    </script>
     <title>Petey Plant Care Lab</title>
     <meta name="description" content="Calm botanical testing and validation workbench for the Petey Plant care workflow—simulating 31 deterministic rules, species detections, rule comparisons, and field observations." />
     <meta property="og:title" content="Petey Plant Care Lab" />

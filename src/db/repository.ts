@@ -1,5 +1,5 @@
-import { desc, eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { count, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { classifySqlError, db, logDatabaseRouteError } from './index.ts';
 import {
   agentMemoryEntries,
   annotationRevisions,
@@ -15,6 +15,18 @@ import {
   telemetryMeasurements,
   users,
 } from './schema.ts';
+import type {
+  PlatformDatasetRelease,
+  PlatformExperiment,
+  PlatformMemoryEntry,
+  PlatformMlRun,
+  PlatformOverviewCounts,
+  PlatformPlantInstance,
+  PlatformRevisionEntry,
+  PlatformSource,
+  PlatformTaxon,
+  PlatformTelemetryRecord,
+} from '../lib/platformOverview.ts';
 import type { AnnotationTask } from '../types/annotation.ts';
 import {
   applyReviewIntent,
@@ -185,6 +197,461 @@ export async function upsertUserProfile(uid: string, email: string, displayName?
   }
 }
 
+export interface AuthorizedPlatformOverviewData {
+  actorRole: string;
+  counts: PlatformOverviewCounts;
+  taxa: PlatformTaxon[];
+  sources: PlatformSource[];
+  experiments: PlatformExperiment[];
+  telemetry: PlatformTelemetryRecord[];
+  releases: PlatformDatasetRelease[];
+  mlRuns: PlatformMlRun[];
+  memory: PlatformMemoryEntry[];
+  plants: PlatformPlantInstance[];
+  revisions: PlatformRevisionEntry[];
+}
+
+/**
+ * Returns ONLY aggregate counts for the unauthenticated public status response.
+ * Never reads or returns row contents, identifiers, notes, images, memory, or telemetry.
+ */
+export async function getPublicPlatformOverviewCounts(): Promise<PlatformOverviewCounts> {
+  try {
+    const [taxaRows, sourceRows, expRows, releaseRows, mlRows] = await Promise.all([
+      db.select({ value: count() }).from(botanicalTaxa),
+      db.select({ value: count() }).from(researchSources),
+      db.select({ value: count() }).from(scientificExperiments),
+      db.select({ value: count() }).from(datasetReleases),
+      db.select({ value: count() }).from(mlExperiments),
+    ]);
+
+    return {
+      taxa: Number(taxaRows[0]?.value ?? 0),
+      sources: Number(sourceRows[0]?.value ?? 0),
+      experiments: Number(expRows[0]?.value ?? 0),
+      releases: Number(releaseRows[0]?.value ?? 0),
+      mlRuns: Number(mlRows[0]?.value ?? 0),
+    };
+  } catch (error) {
+    const classified = classifySqlError(error);
+    logDatabaseRouteError('repository.getPublicPlatformOverviewCounts', {
+      category: classified.category,
+      code: classified.code,
+    });
+    throw new Error('Could not load public platform overview counts.', { cause: error });
+  }
+}
+
+/**
+ * Pure ownership & role scoping filter reused for server-side isolation and regression tests.
+ * - `reviewer` and `lead` roles see lab-wide authorized records.
+ * - Standard `researcher` role sees ONLY their own plants, telemetry, experiments, ML runs,
+ *   memory entries, and revisions — never another researcher's private rows.
+ */
+export function scopeAuthorizedOverviewRecords<
+  TPlant extends { id: string; ownerUid?: string | null },
+  TTelemetry extends { plantInstanceId: string; recordedByUid?: string | null },
+  TExperiment extends { createdByUid?: string | null; plantInstanceId?: string | null },
+  TMlRun extends { createdByUid?: string | null },
+  TMemory extends { author: string },
+  TRevision extends { actorId: string },
+>(input: {
+  actorUid: string;
+  actorEmail?: string;
+  actorRole: string;
+  plants: TPlant[];
+  telemetry: TTelemetry[];
+  experiments: TExperiment[];
+  mlRuns: TMlRun[];
+  memory: TMemory[];
+  revisions: TRevision[];
+}) {
+  const isReviewerOrLead = input.actorRole === 'reviewer' || input.actorRole === 'lead';
+  if (isReviewerOrLead) {
+    return {
+      plants: input.plants,
+      telemetry: input.telemetry,
+      experiments: input.experiments,
+      mlRuns: input.mlRuns,
+      memory: input.memory,
+      revisions: input.revisions,
+    };
+  }
+
+  const ownedPlantIds = new Set<string>();
+  const otherOwnedPlantIds = new Set<string>();
+  for (const p of input.plants) {
+    if (p.ownerUid === input.actorUid) {
+      ownedPlantIds.add(p.id);
+    } else if (p.ownerUid && p.ownerUid !== input.actorUid) {
+      otherOwnedPlantIds.add(p.id);
+    }
+  }
+
+  const normalizedEmail = input.actorEmail?.trim().toLowerCase() ?? '';
+
+  return {
+    plants: input.plants.filter((p) => p.ownerUid === input.actorUid),
+    telemetry: input.telemetry.filter((t) => ownedPlantIds.has(t.plantInstanceId)),
+    experiments: input.experiments.filter((exp) => {
+      if (exp.plantInstanceId) {
+        if (!ownedPlantIds.has(exp.plantInstanceId) || otherOwnedPlantIds.has(exp.plantInstanceId)) {
+          return false;
+        }
+      }
+      if (exp.createdByUid === input.actorUid) return true;
+      return exp.createdByUid == null;
+    }),
+    mlRuns: input.mlRuns.filter(
+      (r) => r.createdByUid === input.actorUid || r.createdByUid == null
+    ),
+    memory: input.memory.filter((m) => {
+      const author = m.author.trim();
+      return (
+        author === input.actorUid ||
+        (normalizedEmail.length > 0 && author.toLowerCase() === normalizedEmail)
+      );
+    }),
+    revisions: input.revisions.filter((rev) => rev.actorId === input.actorUid),
+  };
+}
+
+/**
+ * Loads ownership- and role-scoped overview records for an authenticated caller.
+ * Explicitly projects safe metadata fields (never returns raw release manifests,
+ * media assets, data quality findings, or user credentials/owner UIDs).
+ */
+export async function getAuthorizedPlatformOverviewData(actor: {
+  uid: string;
+  email?: string;
+}): Promise<AuthorizedPlatformOverviewData> {
+  try {
+    const [userRow] = await db
+      .select({ role: users.role })
+      .from(users)
+      .where(eq(users.uid, actor.uid))
+      .limit(1);
+    const actorRole = userRow?.role ?? 'researcher';
+    const isReviewerOrLead = actorRole === 'reviewer' || actorRole === 'lead';
+
+    const ownedPlantsQuery = isReviewerOrLead
+      ? db
+          .select({
+            id: plantInstances.id,
+            instanceCode: plantInstances.instanceCode,
+            speciesId: plantInstances.speciesId,
+            ownerUid: plantInstances.ownerUid,
+            domain: plantInstances.domain,
+            potVolumeL: plantInstances.potVolumeL,
+            potHeightCm: plantInstances.potHeightCm,
+            hasDrainageHole: plantInstances.hasDrainageHole,
+            substrateMix: plantInstances.substrateMix,
+            carbonMaterial: plantInstances.carbonMaterial,
+            hasBottomStoneLayer: plantInstances.hasBottomStoneLayer,
+            notes: plantInstances.notes,
+            createdAt: plantInstances.createdAt,
+          })
+          .from(plantInstances)
+          .orderBy(desc(plantInstances.createdAt))
+          .limit(100)
+      : db
+          .select({
+            id: plantInstances.id,
+            instanceCode: plantInstances.instanceCode,
+            speciesId: plantInstances.speciesId,
+            ownerUid: plantInstances.ownerUid,
+            domain: plantInstances.domain,
+            potVolumeL: plantInstances.potVolumeL,
+            potHeightCm: plantInstances.potHeightCm,
+            hasDrainageHole: plantInstances.hasDrainageHole,
+            substrateMix: plantInstances.substrateMix,
+            carbonMaterial: plantInstances.carbonMaterial,
+            hasBottomStoneLayer: plantInstances.hasBottomStoneLayer,
+            notes: plantInstances.notes,
+            createdAt: plantInstances.createdAt,
+          })
+          .from(plantInstances)
+          .where(eq(plantInstances.ownerUid, actor.uid))
+          .orderBy(desc(plantInstances.createdAt))
+          .limit(100);
+
+    const [taxaRows, sourceRows, plantRows, releaseRows] = await Promise.all([
+      db.select().from(botanicalTaxa).orderBy(botanicalTaxa.commonName),
+      db.select().from(researchSources).orderBy(researchSources.sourceName),
+      ownedPlantsQuery,
+      db
+        .select({
+          id: datasetReleases.id,
+          releaseTag: datasetReleases.releaseTag,
+          taxonomyVersion: datasetReleases.taxonomyVersion,
+          status: datasetReleases.status,
+          releaseState: datasetReleases.releaseState,
+          eligibleCount: datasetReleases.eligibleCount,
+          blockedCount: datasetReleases.blockedCount,
+          plantCount: datasetReleases.plantCount,
+          manifestSha256: datasetReleases.manifestSha256,
+          auditSha256: datasetReleases.auditSha256,
+          splitCountsJson: datasetReleases.splitCountsJson,
+          blockersJson: datasetReleases.blockersJson,
+          createdAt: datasetReleases.createdAt,
+        })
+        .from(datasetReleases)
+        .orderBy(desc(datasetReleases.createdAt))
+        .limit(25),
+    ]);
+
+    const ownedPlantIds = plantRows.map((p) => p.id);
+
+    const telemetryQuery = isReviewerOrLead
+      ? db
+          .select()
+          .from(telemetryMeasurements)
+          .orderBy(desc(telemetryMeasurements.observedAt))
+          .limit(50)
+      : ownedPlantIds.length > 0
+        ? db
+            .select()
+            .from(telemetryMeasurements)
+            .where(inArray(telemetryMeasurements.plantInstanceId, ownedPlantIds))
+            .orderBy(desc(telemetryMeasurements.observedAt))
+            .limit(50)
+        : Promise.resolve([]);
+
+    const experimentsQuery = isReviewerOrLead
+      ? db.select().from(scientificExperiments).orderBy(scientificExperiments.code)
+      : db
+          .select()
+          .from(scientificExperiments)
+          .where(
+            or(
+              eq(scientificExperiments.createdByUid, actor.uid),
+              isNull(scientificExperiments.createdByUid)
+            )
+          )
+          .orderBy(scientificExperiments.code);
+
+    const mlRunsQuery = isReviewerOrLead
+      ? db.select().from(mlExperiments).orderBy(desc(mlExperiments.createdAt)).limit(30)
+      : db
+          .select()
+          .from(mlExperiments)
+          .where(
+            or(eq(mlExperiments.createdByUid, actor.uid), isNull(mlExperiments.createdByUid))
+          )
+          .orderBy(desc(mlExperiments.createdAt))
+          .limit(30);
+
+    const memoryQuery = isReviewerOrLead
+      ? db.select().from(agentMemoryEntries).orderBy(desc(agentMemoryEntries.createdAt)).limit(50)
+      : actor.email
+        ? db
+            .select()
+            .from(agentMemoryEntries)
+            .where(
+              or(
+                eq(agentMemoryEntries.author, actor.uid),
+                eq(agentMemoryEntries.author, actor.email)
+              )
+            )
+            .orderBy(desc(agentMemoryEntries.createdAt))
+            .limit(50)
+        : db
+            .select()
+            .from(agentMemoryEntries)
+            .where(eq(agentMemoryEntries.author, actor.uid))
+            .orderBy(desc(agentMemoryEntries.createdAt))
+            .limit(50);
+
+    const revisionsQuery = isReviewerOrLead
+      ? db.select().from(annotationRevisions).orderBy(desc(annotationRevisions.createdAt)).limit(30)
+      : db
+          .select()
+          .from(annotationRevisions)
+          .where(eq(annotationRevisions.actorId, actor.uid))
+          .orderBy(desc(annotationRevisions.createdAt))
+          .limit(30);
+
+    const [telemetryRows, experimentRows, mlRunRows, memoryRows, revisionRows] = await Promise.all([
+      telemetryQuery,
+      experimentsQuery,
+      mlRunsQuery,
+      memoryQuery,
+      revisionsQuery,
+    ]);
+
+    const scoped = scopeAuthorizedOverviewRecords({
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorRole,
+      plants: plantRows,
+      telemetry: telemetryRows,
+      experiments: experimentRows,
+      mlRuns: mlRunRows,
+      memory: memoryRows,
+      revisions: revisionRows,
+    });
+
+    const taxa: PlatformTaxon[] = taxaRows.map((t) => ({
+      speciesId: t.speciesId,
+      commonName: t.commonName,
+      peteyplantTaxonKey: t.peteyPlantTaxonKey,
+      kewAcceptedName: t.kewAcceptedName,
+      kewUrl: t.kewUrl ?? null,
+      familyName: t.family,
+      evidenceStatus: t.evidenceStatus,
+    }));
+
+    const sources: PlatformSource[] = sourceRows.map((s) => ({
+      id: s.id,
+      sourceCode: s.id,
+      sourceName: s.sourceName,
+      sourceType: s.sourceType,
+      licenseSummary: s.licensePolicy,
+      rightsStatus: s.rightsStatus,
+      notes: s.notes,
+    }));
+
+    const experiments: PlatformExperiment[] = scoped.experiments.map((e) => ({
+      id: e.id,
+      code: e.code,
+      protocolType: e.protocolType,
+      title: e.title,
+      hypothesis: e.hypothesis,
+      status: e.status,
+      controlsDescription: e.controlsDescription,
+      plantInstanceId: e.plantInstanceId ?? null,
+      uncertaintyNote: e.uncertaintyNote,
+      limitations: e.limitations,
+      evidenceClass: e.evidenceClass,
+      metricsJson: (e.metricsJson as Record<string, unknown> | null) ?? null,
+      createdAt: e.createdAt.toISOString(),
+    }));
+
+    const telemetry: PlatformTelemetryRecord[] = scoped.telemetry.map((t) => ({
+      id: String(t.id),
+      plantInstanceId: t.plantInstanceId,
+      experimentId: t.experimentId ?? null,
+      deviceModel: t.deviceModel,
+      calibrationStatus: t.calibrationStatus,
+      rawMoistureIndexPct: t.rawMoistureIndexPct ?? null,
+      calibratedVwcPct: t.calibratedVwcPct ?? null,
+      potMassBeforeG: t.potMassBeforeG ?? null,
+      potMassAfterG: t.potMassAfterG ?? null,
+      waterAppliedMl: t.waterAppliedMl ?? null,
+      runoffMl: t.runoffMl ?? null,
+      tempC: t.tempC ?? null,
+      humidityPct: t.humidityPct ?? null,
+      vpdKpa: t.vpdKpa ?? null,
+      lightPpfd: t.lightPpfd ?? null,
+      measurementOrigin: t.measurementOrigin,
+      notes: t.notes,
+      observedAt: t.observedAt.toISOString(),
+    }));
+
+    const releases: PlatformDatasetRelease[] = releaseRows.map((r) => ({
+      id: r.id,
+      releaseTag: r.releaseTag,
+      taxonomyVersion: r.taxonomyVersion,
+      status: r.status,
+      releaseState: r.releaseState,
+      eligibleCount: r.eligibleCount,
+      blockedCount: r.blockedCount,
+      plantCount: r.plantCount,
+      manifestSha256: r.manifestSha256 ?? null,
+      auditSha256: r.auditSha256 ?? null,
+      splitCountsJson:
+        (r.splitCountsJson as { train: number; val: number; test: number } | null) ?? null,
+      blockersJson: Array.isArray(r.blockersJson) ? r.blockersJson : null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    const mlRuns: PlatformMlRun[] = scoped.mlRuns.map((r) => ({
+      id: r.id,
+      runName: r.runName,
+      researchDomain: r.researchDomain,
+      taskType: r.taskType,
+      backbone: r.backbone,
+      datasetReleaseId: r.datasetReleaseId ?? null,
+      manifestSha256: r.manifestSha256 ?? null,
+      schemaVersion: r.schemaVersion ?? null,
+      labelSchemaVersion: r.labelSchemaVersion ?? null,
+      preprocessingHash: r.preprocessingHash ?? null,
+      modelArtifactHash: r.modelArtifactHash ?? null,
+      evaluationReportId: r.evaluationReportId ?? null,
+      workerStatus: r.workerStatus,
+      status: r.status,
+      leakageAuditPassed: r.leakageAuditPassed,
+      metricsJson: (r.metricsJson as Record<string, unknown> | null) ?? null,
+      modelCardJson: (r.modelCardJson as Record<string, unknown> | null) ?? null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    const memory: PlatformMemoryEntry[] = scoped.memory.map((m) => ({
+      id: m.id,
+      category: m.category,
+      title: m.title,
+      status: m.status,
+      body: m.body,
+      evidenceRef: m.evidenceRef,
+      author: m.author,
+      createdAt: m.createdAt.toISOString(),
+    }));
+
+    const plants: PlatformPlantInstance[] = scoped.plants.map((p) => ({
+      id: p.id,
+      instanceCode: p.instanceCode,
+      speciesId: p.speciesId,
+      domain: p.domain,
+      potVolumeL: p.potVolumeL ?? null,
+      potHeightCm: p.potHeightCm ?? null,
+      hasDrainageHole: p.hasDrainageHole,
+      substrateMix: p.substrateMix,
+      carbonMaterial: p.carbonMaterial,
+      hasBottomStoneLayer: p.hasBottomStoneLayer,
+      notes: p.notes,
+      createdAt: p.createdAt.toISOString(),
+    }));
+
+    const revisions: PlatformRevisionEntry[] = scoped.revisions.map((rev) => ({
+      id: String(rev.id),
+      taskId: rev.taskId,
+      revisionNumber: rev.revisionNumber,
+      actorType: rev.actorType,
+      actorId: rev.actorId,
+      action: rev.action,
+      diffSummary: rev.diffSummary,
+      createdAt: rev.createdAt.toISOString(),
+    }));
+
+    return {
+      actorRole,
+      counts: {
+        taxa: taxa.length,
+        sources: sources.length,
+        experiments: experiments.length,
+        releases: releases.length,
+        mlRuns: mlRuns.length,
+      },
+      taxa,
+      sources,
+      experiments,
+      telemetry,
+      releases,
+      mlRuns,
+      memory,
+      plants,
+      revisions,
+    };
+  } catch (error) {
+    const classified = classifySqlError(error);
+    logDatabaseRouteError('repository.getAuthorizedPlatformOverviewData', {
+      category: classified.category,
+      code: classified.code,
+    });
+    throw new Error('Could not load authorized research platform records.', { cause: error });
+  }
+}
+
 export async function getPlatformOverviewData() {
   try {
     const [taxa, sources, experiments, telemetry, releases, mlRuns, memory, plants, quality, media] =
@@ -218,7 +685,11 @@ export async function getPlatformOverviewData() {
       media,
     };
   } catch (error) {
-    console.error('getPlatformOverviewData failed:', error);
+    const classified = classifySqlError(error);
+    logDatabaseRouteError('repository.getPlatformOverviewData', {
+      category: classified.category,
+      code: classified.code,
+    });
     throw new Error('Could not load research platform records.', { cause: error });
   }
 }

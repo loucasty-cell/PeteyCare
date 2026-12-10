@@ -198,6 +198,9 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
   const { navigate, detections } = useLab();
   const {
     overview,
+    overviewStatus,
+    partialWarning,
+    retryable,
     labTasks,
     loading,
     error: platformError,
@@ -206,6 +209,12 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
 
   const [localErrorMsg, setErrorMsg] = useState<string | null>(null);
   const errorMsg = localErrorMsg ?? platformError;
+  const isOverviewUnavailable =
+    overviewStatus === 'database_unavailable' ||
+    overviewStatus === 'malformed' ||
+    overviewStatus === 'error' ||
+    overviewStatus === 'unauthorized';
+  const isPublicAggregateOnly = overviewStatus === 'public_aggregate';
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -1031,13 +1040,13 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
         />
       )}
 
-      {!user && (
+      {!user && !isOverviewUnavailable && (
         <div className="mac-panel px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#FCFBF8]">
           <p className="type-body text-[#29362E] inline-flex items-center gap-2">
             <Lock className="w-4 h-4 text-[#1E4332] shrink-0" aria-hidden="true" />
             <span>
-              Viewing in read-only mode. Sign in with Google to register physical plants, log
-              gravimetric measurements, update source rights, or record release audits.
+              Public aggregate status only — private specimens, observed/measured telemetry,
+              experiments, and memory records stay protected until you sign in with Google.
             </span>
           </p>
           <button
@@ -1050,19 +1059,57 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
         </div>
       )}
 
+      {partialWarning && !errorMsg && (
+        <div
+          role="status"
+          data-testid="overview-partial-warning"
+          className="px-4 py-3.5 rounded-[10px] bg-[#FBF0D9] border border-[#DFC28B] type-body text-[#5C3706] flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>{partialWarning}</span>
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="underline type-label text-[#5C3706] cursor-pointer whitespace-nowrap disabled:opacity-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {errorMsg && (
         <div
           role="alert"
-          className="px-4 py-3.5 rounded-[10px] bg-[#FBE4DF] border border-[#E4B4AB] type-body text-[#8F241E] flex items-center justify-between gap-3"
+          data-testid="overview-error-banner"
+          className="px-4 py-3.5 rounded-[10px] bg-[#FBE4DF] border border-[#E4B4AB] type-body text-[#8F241E] flex flex-wrap items-center justify-between gap-3"
         >
-          <span>{errorMsg}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMsg(null)}
-            className="underline type-label text-[#8F241E] cursor-pointer whitespace-nowrap"
-          >
-            Dismiss
-          </button>
+          <span>
+            {overviewStatus === 'database_unavailable' && !localErrorMsg
+              ? `Database unavailable (HTTP 503): ${errorMsg}`
+              : errorMsg}
+          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            {(retryable || isOverviewUnavailable) && !localErrorMsg && (
+              <button
+                type="button"
+                data-testid="overview-retry-btn"
+                onClick={loadData}
+                disabled={loading}
+                className="underline type-label text-[#8F241E] cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                Retry
+              </button>
+            )}
+            {localErrorMsg && (
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                className="underline type-label text-[#8F241E] cursor-pointer whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -1089,30 +1136,46 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Canonical taxa</p>
               <p className="mt-1.5 type-kpi text-[#141E18]">
-                {overview?.taxa.length ?? 0}
+                {isOverviewUnavailable
+                  ? '—'
+                  : isPublicAggregateOnly
+                    ? overview?.counts.taxa ?? 0
+                    : overview?.taxa.length ?? 0}
               </p>
               <p className="mt-1 type-meta">Kew POWO aligned</p>
             </div>
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Physical plants</p>
               <p className="mt-1.5 type-kpi text-[#1E4332]">
-                {overview?.plants.length ?? 0}
+                {isOverviewUnavailable || isPublicAggregateOnly
+                  ? '—'
+                  : overview?.plants.length ?? 0}
               </p>
-              <p className="mt-1 type-meta">Tracked instances</p>
+              <p className="mt-1 type-meta">
+                {isPublicAggregateOnly ? 'Sign in to view' : 'Tracked instances'}
+              </p>
             </div>
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Research protocols</p>
               <p className="mt-1.5 type-kpi text-[#141E18]">
-                {overview?.experiments.length ?? 0}
+                {isOverviewUnavailable
+                  ? '—'
+                  : isPublicAggregateOnly
+                    ? overview?.counts.experiments ?? 0
+                    : overview?.experiments.length ?? 0}
               </p>
               <p className="mt-1 type-meta">RT-01 through RT-05</p>
             </div>
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Telemetry logs</p>
               <p className="mt-1.5 type-kpi text-[#141E18]">
-                {overview?.telemetry.length ?? 0}
+                {isOverviewUnavailable || isPublicAggregateOnly
+                  ? '—'
+                  : overview?.telemetry.length ?? 0}
               </p>
-              <p className="mt-1 type-meta">Measured points</p>
+              <p className="mt-1 type-meta">
+                {isPublicAggregateOnly ? 'Sign in to view' : 'Observed / measured'}
+              </p>
             </div>
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Gold eligible</p>
@@ -1130,9 +1193,13 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
             <div className="p-4 sm:p-5">
               <p className="type-meta font-semibold text-[#425048]">Memory entries</p>
               <p className="mt-1.5 type-kpi text-[#141E18]">
-                {overview?.memory.length ?? 0}
+                {isOverviewUnavailable || isPublicAggregateOnly
+                  ? '—'
+                  : overview?.memory.length ?? 0}
               </p>
-              <p className="mt-1 type-meta">Durable findings</p>
+              <p className="mt-1 type-meta">
+                {isPublicAggregateOnly ? 'Sign in to view' : 'Durable findings'}
+              </p>
             </div>
           </section>
 
@@ -1723,40 +1790,69 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
               </div>
 
               <div className="space-y-3">
-                {(overview?.experiments ?? []).map((exp) => (
-                  <article
-                    key={exp.id}
-                    className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="type-label text-[#141E18]">
-                        <span className="type-data text-[#1E4332]">{exp.code}</span> · {exp.title}
-                      </span>
-                      <span className="type-data text-[13px] text-[#78490B] font-semibold">
-                        {exp.status} · {exp.protocolType}
-                      </span>
-                    </div>
-                    <p className="type-body">
-                      <strong className="font-semibold text-[#141E18]">Hypothesis:</strong> {exp.hypothesis}
+                {isOverviewUnavailable ? (
+                  <div className="p-4 rounded-[10px] bg-[#FBF0D9]/60 border border-[#DFC28B] type-body text-[#5C3706] space-y-2">
+                    <p>
+                      {overviewStatus === 'database_unavailable'
+                        ? 'Database persistence is unavailable (HTTP 503). Standardized research protocols could not be loaded and no placeholder protocols were invented.'
+                        : 'Research protocols could not be validated from the server response.'}
                     </p>
-                    {(exp.controlsDescription || exp.uncertaintyNote) && (
-                      <DisclosureSection title="Controls & uncertainty notes">
-                        <div className="space-y-1.5 type-body">
-                          {exp.controlsDescription && (
-                            <p>
-                              <strong className="font-semibold text-[#141E18]">Controls:</strong> {exp.controlsDescription}
-                            </p>
-                          )}
-                          {exp.uncertaintyNote && (
-                            <p>
-                              <strong className="font-semibold text-[#141E18]">Uncertainty:</strong> {exp.uncertaintyNote}
-                            </p>
-                          )}
-                        </div>
-                      </DisclosureSection>
-                    )}
-                  </article>
-                ))}
+                    <button
+                      type="button"
+                      onClick={loadData}
+                      disabled={loading}
+                      className="mac-button-secondary px-3 py-1.5 rounded-lg type-label cursor-pointer disabled:opacity-50"
+                    >
+                      Retry loading protocols
+                    </button>
+                  </div>
+                ) : isPublicAggregateOnly ? (
+                  <p className="type-body py-2 text-[#425048]">
+                    Sign in with Google to inspect authorized experiment protocols
+                    {(overview?.counts.experiments ?? 0) > 0
+                      ? ` (${overview?.counts.experiments} aggregate protocol records in database).`
+                      : '.'}
+                  </p>
+                ) : !(overview?.experiments ?? []).length ? (
+                  <p className="type-body py-2 text-[#425048]">
+                    No research protocols registered for your authorized workspace yet.
+                  </p>
+                ) : (
+                  (overview?.experiments ?? []).map((exp) => (
+                    <article
+                      key={exp.id}
+                      className="p-4 rounded-[10px] bg-[#F4F3EE] border border-[#D8DAD0] space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="type-label text-[#141E18]">
+                          <span className="type-data text-[#1E4332]">{exp.code}</span> · {exp.title}
+                        </span>
+                        <span className="type-data text-[13px] text-[#78490B] font-semibold">
+                          {exp.status} · {exp.protocolType}
+                        </span>
+                      </div>
+                      <p className="type-body">
+                        <strong className="font-semibold text-[#141E18]">Hypothesis:</strong> {exp.hypothesis}
+                      </p>
+                      {(exp.controlsDescription || exp.uncertaintyNote) && (
+                        <DisclosureSection title="Controls & uncertainty notes">
+                          <div className="space-y-1.5 type-body">
+                            {exp.controlsDescription && (
+                              <p>
+                                <strong className="font-semibold text-[#141E18]">Controls:</strong> {exp.controlsDescription}
+                              </p>
+                            )}
+                            {exp.uncertaintyNote && (
+                              <p>
+                                <strong className="font-semibold text-[#141E18]">Uncertainty:</strong> {exp.uncertaintyNote}
+                              </p>
+                            )}
+                          </div>
+                        </DisclosureSection>
+                      )}
+                    </article>
+                  ))
+                )}
               </div>
             </section>
 
@@ -2051,11 +2147,40 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
           {/* Recorded Telemetry Measurements Table */}
           <section className="mac-panel p-6 space-y-3">
             <h3 className="type-card-title">
-              Recorded Gravimetric &amp; Microclimate Observations ({overview?.telemetry.length ?? 0})
+              Recorded Gravimetric &amp; Microclimate Observations (
+              {isOverviewUnavailable || isPublicAggregateOnly
+                ? '—'
+                : overview?.telemetry.length ?? 0}
+              )
             </h3>
-            {!overview?.telemetry.length ? (
+            {isOverviewUnavailable ? (
+              <div
+                data-testid="telemetry-unavailable-state"
+                className="p-4 rounded-[10px] bg-[#FBF0D9]/60 border border-[#DFC28B] type-body text-[#5C3706] space-y-2"
+              >
+                <p>
+                  {overviewStatus === 'database_unavailable'
+                    ? 'Database persistence is unavailable (HTTP 503). Observed and measured telemetry could not be loaded — this is not an empty dataset.'
+                    : 'Telemetry records could not be validated from the overview response. No synthetic placeholder rows were generated.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  disabled={loading}
+                  className="mac-button-secondary px-3 py-1.5 rounded-lg type-label cursor-pointer disabled:opacity-50"
+                >
+                  Retry loading telemetry
+                </button>
+              </div>
+            ) : isPublicAggregateOnly ? (
+              <p className="type-body py-2 text-[#425048]">
+                Private telemetry measurements are protected. Sign in with Google to load observed
+                or owner-confirmed gravimetric and sensor observations for your specimens.
+              </p>
+            ) : !overview?.telemetry.length ? (
               <p className="type-body py-2">
-                No gravimetric or sensor observations logged yet.
+                No observed or owner-confirmed gravimetric/sensor observations logged yet for your
+                authorized specimens.
               </p>
             ) : (
               <div className="overflow-x-auto">

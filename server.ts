@@ -16,8 +16,13 @@ import {
 } from './src/mcp/mcpServerCore.ts';
 import type { AnnotationTask } from './src/types/annotation.ts';
 import { auditPeteyPlantManifest } from './src/store/datasetDb.ts';
-import { type AuthRequest, requireAuth } from './src/middleware/auth.ts';
-import { hasSqlEnvConfig } from './src/db/index.ts';
+import { type AuthRequest, optionalAuth, requireAuth } from './src/middleware/auth.ts';
+import {
+  classifySqlError,
+  getMissingSqlEnvVars,
+  hasSqlEnvConfig,
+  logDatabaseRouteError,
+} from './src/db/index.ts';
 import {
   applyPersistedReviewIntent,
   approvePersistedTaskReview,
@@ -28,18 +33,20 @@ import {
   createPlantInstanceRecord,
   createTelemetryRecord,
   freezeVerifiedRelease,
+  getAuthorizedPlatformOverviewData,
   getFrozenReleaseById,
-  getPlatformOverviewData,
+  getPublicPlatformOverviewCounts,
   listFrozenReleases,
   listPersistedTasks,
   listPersistedTasksPaginated,
-  listRecentRevisions,
   mapReleaseRowToView,
   updateSourceRightsStatus,
   upsertPersistedTask,
   upsertUserProfile,
+  type AuthorizedPlatformOverviewData,
 } from './src/db/repository.ts';
 import {
+  assertSpecimenAccess,
   createNutritionCheckupAndDecision,
   createNutritionFollowupRecord,
   createNutritionInterventionRecord,
@@ -47,6 +54,11 @@ import {
   listSpecimenNutritionCases,
   replayPersistedNutritionCheckup,
 } from './src/db/nutritionRepository.ts';
+import {
+  buildDatabaseUnavailableErrorPayload,
+  buildPublicOverviewAggregateResponse,
+  type PlatformOverviewCounts,
+} from './src/lib/platformOverview.ts';
 import {
   getNutritionRiskLabSummary,
   recordTrustedWorkerRunReport,
@@ -109,11 +121,27 @@ function createDecisionsRateLimiter() {
   };
 }
 
+export interface PlatformOverviewDataProvider {
+  getPublicCounts: () => Promise<PlatformOverviewCounts>;
+  getAuthorizedOverview: (actor: {
+    uid: string;
+    email?: string;
+  }) => Promise<AuthorizedPlatformOverviewData>;
+}
+
 export interface CreateAppOptions {
   authMiddleware?: (req: AuthRequest, res: Response, next: NextFunction) => void | Promise<void>;
+  optionalAuthMiddleware?: (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+  ) => void | Promise<void>;
   privateStorageDirOverride?: string;
   workerReportTokenOverride?: string | null;
   workerUrlOverride?: string | null;
+  sqlEnvOverride?: NodeJS.ProcessEnv;
+  platformOverviewProvider?: PlatformOverviewDataProvider;
+  assertSpecimenAccessOverride?: typeof assertSpecimenAccess;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -149,6 +177,52 @@ function mcpAuthGuard(req: Request, res: Response, next: NextFunction): void {
 
 export function createApp(options: CreateAppOptions = {}) {
   const auth = options.authMiddleware ?? requireAuth;
+  const optAuth = options.optionalAuthMiddleware ?? optionalAuth;
+  const sqlEnv = options.sqlEnvOverride ?? process.env;
+  const isSqlConfigured = () => hasSqlEnvConfig(sqlEnv);
+  const overviewProvider: PlatformOverviewDataProvider = options.platformOverviewProvider ?? {
+    getPublicCounts: getPublicPlatformOverviewCounts,
+    getAuthorizedOverview: getAuthorizedPlatformOverviewData,
+  };
+  const checkSpecimenAccess = options.assertSpecimenAccessOverride ?? assertSpecimenAccess;
+
+  const sendMissingSqlConfig = (res: Response, route: string): void => {
+    const missingEnv = getMissingSqlEnvVars(sqlEnv);
+    logDatabaseRouteError(route, {
+      category: 'missing_sql_config',
+      code: 'DATABASE_NOT_CONFIGURED',
+      missingEnv,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json(buildDatabaseUnavailableErrorPayload('DATABASE_NOT_CONFIGURED'));
+  };
+
+  const handleDatabaseRouteError = (
+    res: Response,
+    route: string,
+    err: unknown,
+    fallbackMessage: string
+  ): void => {
+    const classified = classifySqlError(err);
+    logDatabaseRouteError(route, {
+      category: classified.category,
+      code: classified.code,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    if (classified.isUnavailable) {
+      res.status(503).json(buildDatabaseUnavailableErrorPayload('DATABASE_UNAVAILABLE'));
+      return;
+    }
+    res.status(500).json({
+      ok: false,
+      durable: false,
+      status: 'error',
+      code: 'SERVER_ERROR',
+      retryable: false,
+      error: fallbackMessage,
+    });
+  };
+
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -168,7 +242,7 @@ export function createApp(options: CreateAppOptions = {}) {
   let dbHydrated = false;
 
   async function ensureHydratedFromDb(): Promise<void> {
-    if (dbHydrated || !hasSqlEnvConfig()) return;
+    if (dbHydrated || !isSqlConfigured()) return;
     dbHydrated = true;
     try {
       const persisted = await listPersistedTasks(1000);
@@ -177,7 +251,11 @@ export function createApp(options: CreateAppOptions = {}) {
         labStore.updatedAt = new Date().toISOString();
       }
     } catch (err) {
-      console.error('Lazy task hydration warning:', err);
+      const classified = classifySqlError(err);
+      logDatabaseRouteError('lazy_task_hydration', {
+        category: classified.category,
+        code: classified.code,
+      });
     }
   }
 
@@ -194,14 +272,23 @@ export function createApp(options: CreateAppOptions = {}) {
   // --- Auth Profile Sync ---
   app.post('/api/auth/sync', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/auth/sync');
+        return;
+      }
       const uid = req.user!.uid;
       const email = req.user!.email || 'researcher@peteycare.lab';
       const displayName = req.user!.name || email.split('@')[0];
       const profile = await upsertUserProfile(uid, email, displayName);
+      res.setHeader('Cache-Control', 'no-store');
       res.json({ ok: true, user: profile });
     } catch (err) {
-      console.error('Auth sync error:', err);
-      res.status(500).json({ error: 'Could not sync authenticated researcher profile.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/auth/sync',
+        err,
+        'Could not sync authenticated researcher profile.'
+      );
     }
   });
 
@@ -534,6 +621,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.get('/api/releases/:releaseId', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!hasSqlEnvConfig()) {
+        res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured.' });
+        return;
+      }
       const releaseId = String(req.params.releaseId ?? '').trim().slice(0, 120);
       if (!releaseId) {
         res.status(400).json({ ok: false, error: 'releaseId is required.' });
@@ -559,6 +650,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.get('/api/releases/:releaseId/download', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!hasSqlEnvConfig()) {
+        res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured.' });
+        return;
+      }
       const releaseId = String(req.params.releaseId ?? '').trim().slice(0, 120);
       const bundle = String(req.query.bundle ?? 'canonical').trim();
       if (!['canonical', 'development', 'locked-test', 'audit'].includes(bundle)) {
@@ -664,26 +759,80 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   // --- Research Platform Transactional API (PostgreSQL-backed) ---
-  app.get('/api/platform/overview', async (_req: Request, res: Response) => {
+  app.get('/api/platform/overview', optAuth, async (req: AuthRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      await ensureHydratedFromDb();
-      const data = await getPlatformOverviewData();
-      const revisions = await listRecentRevisions(30);
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/platform/overview');
+        return;
+      }
+
+      const storageConfigured = Boolean(
+        getConfiguredPrivateStorageDir(options.privateStorageDirOverride)
+      );
+      const workerConfigured = Boolean(
+        (options.workerUrlOverride !== undefined
+          ? options.workerUrlOverride
+          : process.env.PETEY_TRAINING_WORKER_URL ?? ''
+        )?.trim()
+      );
+
+      // Unauthenticated callers receive ONLY a deliberately allowlisted public
+      // status/aggregate payload — never private identifiers, notes, images,
+      // memory, telemetry, plant instances, quality findings, or media records.
+      if (!req.user) {
+        const counts = await overviewProvider.getPublicCounts();
+        res.json(
+          buildPublicOverviewAggregateResponse({
+            counts,
+            storageConfigured,
+            workerConfigured,
+          })
+        );
+        return;
+      }
+
+      const data = await overviewProvider.getAuthorizedOverview({
+        uid: req.user.uid,
+        email: req.user.email,
+      });
+
       res.json({
-        ...data,
-        revisions,
+        ok: true,
+        durable: true,
+        accessScope: 'authorized' as const,
+        requiresAuthForRecords: false,
+        counts: data.counts,
+        taxa: data.taxa,
+        sources: data.sources,
+        experiments: data.experiments,
+        telemetry: data.telemetry,
+        releases: data.releases,
+        mlRuns: data.mlRuns,
+        memory: data.memory,
+        plants: data.plants,
+        revisions: data.revisions,
         taskCount: labStore.tasks.length,
-        storageConfigured: Boolean(getConfiguredPrivateStorageDir(options.privateStorageDirOverride)),
-        workerConfigured: Boolean((process.env.PETEY_TRAINING_WORKER_URL ?? '').trim()),
+        storageConfigured,
+        workerConfigured,
       });
     } catch (err) {
-      console.error('Platform overview error:', err);
-      res.status(500).json({ error: 'Could not load research platform overview.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/platform/overview',
+        err,
+        'Could not load research platform overview.'
+      );
     }
   });
 
   app.post('/api/platform/plants', auth, async (req: AuthRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/platform/plants');
+        return;
+      }
       const uid = req.user!.uid;
       await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const body = req.body ?? {};
@@ -712,15 +861,23 @@ export function createApp(options: CreateAppOptions = {}) {
       });
       res.status(201).json({ ok: true, plant: record });
     } catch (err) {
-      console.error('Create plant instance error:', err);
-      res.status(500).json({ error: 'Could not register physical plant instance.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/platform/plants',
+        err,
+        'Could not register physical plant instance.'
+      );
     }
   });
 
   app.post('/api/platform/experiments', auth, async (req: AuthRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/platform/experiments');
+        return;
+      }
       const uid = req.user!.uid;
-      await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const body = req.body ?? {};
       const code = String(body.code ?? '').trim().slice(0, 40);
       const title = String(body.title ?? '').trim().slice(0, 180);
@@ -729,34 +886,59 @@ export function createApp(options: CreateAppOptions = {}) {
         res.status(400).json({ error: 'code, title, and hypothesis are required.' });
         return;
       }
+      const plantInstanceId = body.plantInstanceId
+        ? String(body.plantInstanceId).trim().slice(0, 80)
+        : null;
+      if (plantInstanceId) {
+        const access = await checkSpecimenAccess(plantInstanceId, uid, 'write');
+        if (!access.ok) {
+          res.status(access.status).json({ ok: false, code: access.code, error: access.error });
+          return;
+        }
+      }
+      await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const record = await createExperimentRecord({
         code,
         protocolType: String(body.protocolType ?? 'watering_trial').slice(0, 48),
         title,
         hypothesis,
         controlsDescription: String(body.controlsDescription ?? '').slice(0, 600),
-        plantInstanceId: body.plantInstanceId ? String(body.plantInstanceId).slice(0, 80) : null,
+        plantInstanceId,
         uncertaintyNote: String(body.uncertaintyNote ?? '').slice(0, 400),
         limitations: String(body.limitations ?? '').slice(0, 400),
         createdByUid: uid,
       });
       res.status(201).json({ ok: true, experiment: record });
     } catch (err) {
-      console.error('Create experiment error:', err);
-      res.status(500).json({ error: 'Could not create experiment protocol.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/platform/experiments',
+        err,
+        'Could not create experiment protocol.'
+      );
     }
   });
 
   app.post('/api/platform/telemetry', auth, async (req: AuthRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/platform/telemetry');
+        return;
+      }
       const uid = req.user!.uid;
-      await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const body = req.body ?? {};
       const plantInstanceId = String(body.plantInstanceId ?? '').trim().slice(0, 80);
       if (!plantInstanceId) {
         res.status(400).json({ error: 'plantInstanceId is required.' });
         return;
       }
+      const access = await checkSpecimenAccess(plantInstanceId, uid, 'write');
+      if (!access.ok) {
+        res.status(access.status).json({ ok: false, code: access.code, error: access.error });
+        return;
+      }
+      await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const toNum = (v: unknown): number | null => {
         if (v === '' || v === null || v === undefined) return null;
         const n = Number(v);
@@ -785,13 +967,21 @@ export function createApp(options: CreateAppOptions = {}) {
       });
       res.status(201).json({ ok: true, telemetry: record });
     } catch (err) {
-      console.error('Create telemetry error:', err);
-      res.status(500).json({ error: 'Could not log telemetry observation.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/platform/telemetry',
+        err,
+        'Could not log telemetry observation.'
+      );
     }
   });
 
   app.post('/api/platform/ml-experiments', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!hasSqlEnvConfig()) {
+        res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured on this server.' });
+        return;
+      }
       const uid = req.user!.uid;
       await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const body = req.body ?? {};
@@ -967,6 +1157,10 @@ export function createApp(options: CreateAppOptions = {}) {
     auth,
     async (req: AuthRequest, res: Response) => {
       try {
+        if (!hasSqlEnvConfig()) {
+          res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured on this server.' });
+          return;
+        }
         const uid = req.user!.uid;
         await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
         const releaseTag = String(
@@ -997,6 +1191,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.post('/api/platform/memory', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!hasSqlEnvConfig()) {
+        res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured on this server.' });
+        return;
+      }
       const uid = req.user!.uid;
       await upsertUserProfile(uid, req.user!.email || 'researcher@peteycare.lab', req.user!.name);
       const body = req.body ?? {};
@@ -1023,6 +1221,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.patch('/api/platform/sources/:id/rights', auth, async (req: AuthRequest, res: Response) => {
     try {
+      if (!hasSqlEnvConfig()) {
+        res.status(503).json({ ok: false, durable: false, error: 'PostgreSQL persistence is not configured on this server.' });
+        return;
+      }
       const sourceId = String(req.params.id ?? '').trim().slice(0, 80);
       const rightsStatus = String(req.body?.rightsStatus ?? '').trim();
       if (!['unreviewed', 'approved', 'restricted', 'rejected'].includes(rightsStatus)) {
@@ -1438,23 +1640,24 @@ export function createApp(options: CreateAppOptions = {}) {
 
 async function startServer() {
   const { app } = createApp();
-  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    (process.env.NODE_ENV !== 'development' && Boolean(process.env.K_SERVICE));
 
-  if (!isProd) {
+  if (isProd && hasDistBuild) {
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req, res) => {
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
   }
 
   app.listen(PORT, '0.0.0.0', () => {

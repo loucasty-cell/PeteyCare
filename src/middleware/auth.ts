@@ -35,23 +35,51 @@ export const requireAuth = async (
 
 export const optionalAuth = async (
   req: AuthRequest,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ): Promise<void> => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!authHeader) {
     next();
+    return;
+  }
+  if (!authHeader.startsWith('Bearer ')) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(401).json({
+      ok: false,
+      durable: false,
+      status: 'unauthorized',
+      code: 'UNAUTHORIZED',
+      retryable: false,
+      error: 'Unauthorized: Authorization header must use Bearer token format.',
+    });
     return;
   }
   const token = authHeader.slice('Bearer '.length).trim();
   if (!token) {
-    next();
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(401).json({
+      ok: false,
+      durable: false,
+      status: 'unauthorized',
+      code: 'UNAUTHORIZED',
+      retryable: false,
+      error: 'Unauthorized: missing authentication token.',
+    });
     return;
   }
   try {
     req.user = await adminAuth.verifyIdToken(token);
+    next();
   } catch {
-    // Allow unauthenticated read-only access when optional
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(401).json({
+      ok: false,
+      durable: false,
+      status: 'unauthorized',
+      code: 'UNAUTHORIZED',
+      retryable: false,
+      error: 'Unauthorized: invalid or expired authentication token.',
+    });
   }
-  next();
 };
