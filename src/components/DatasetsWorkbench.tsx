@@ -65,6 +65,7 @@ import { DatasetAnalyticsPanel } from './DatasetAnalyticsPanel';
 import { useLab } from '../store/LabContext';
 import { useAuth } from '../store/AuthContext';
 import { usePlatform } from '../store/PlatformContext';
+import { parseSafeJsonResponse, safeFetchJson } from '../lib/safeJsonFetch';
 import { taskStore, type PersistedTaskDraft } from '../store/taskStore';
 import {
   deriveWorkflowGraph,
@@ -80,6 +81,7 @@ import {
   type NutritionRiskLabSummary,
 } from '../engine/nutritionRiskContract';
 import { NutritionWorkflowBranch } from './workflow/NutritionWorkflowBranch';
+import { PeteyPlantMeasuredExportGatePanel } from './workflow/PeteyPlantMeasuredExportGatePanel';
 import {
   DatasetDecisionTriagePanel,
   TRIAGE_LANE_LABELS,
@@ -385,24 +387,31 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
     splitFilter,
   ]);
 
+  const [serverTasksIssue, setServerTasksIssue] = useState<{
+    code: string;
+    message: string;
+    retryable: boolean;
+  } | null>(null);
+
   // Hydrate tasks from authoritative Postgres API + offline IndexedDB cache (kept separate for synthetic/local drafts)
   const hydrateTasks = useCallback(async () => {
     setLoadingTasks(true);
+    setServerTasksIssue(null);
     try {
-      const [localResult, serverRes] = await Promise.all([
+      const [localResult, serverResult] = await Promise.all([
         loadAnnotationTasks(),
-        fetch('/api/tasks?includeSynthetic=false&limit=200').catch(() => null),
-      ]);
-
-      let merged: AnnotationTask[] = [...localResult.tasks];
-
-      if (serverRes && serverRes.ok) {
-        const payload = (await serverRes.json()) as {
+        safeFetchJson<{
           ok?: boolean;
           durable?: boolean;
           storageConfigured?: boolean;
           items?: AnnotationTask[];
-        };
+        }>('/api/tasks?includeSynthetic=false&limit=200'),
+      ]);
+
+      let merged: AnnotationTask[] = [...localResult.tasks];
+
+      if (serverResult.ok && serverResult.data && typeof serverResult.data === 'object') {
+        const payload = serverResult.data;
         setServerDurableAvailable(Boolean(payload.durable));
         setStorageConfigured(Boolean(payload.storageConfigured));
 
@@ -424,6 +433,13 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
         }
       } else {
         setServerDurableAvailable(false);
+        if (!serverResult.ok) {
+          setServerTasksIssue({
+            code: serverResult.code,
+            message: serverResult.error,
+            retryable: serverResult.retryable,
+          });
+        }
       }
 
       setTasks(merged);
@@ -444,14 +460,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
     try {
       const token = await getIdToken();
       if (!token) return;
-      const res = await fetch('/api/releases', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
+      const result = await safeFetchJson<{
         storageConfigured?: boolean;
         releases?: FrozenReleaseListItem[];
-      };
+      }>('/api/releases', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!result.ok || !result.data || typeof result.data !== 'object') return;
+      const data = result.data;
       if (typeof data.storageConfigured === 'boolean') {
         setStorageConfigured(data.storageConfigured);
       }
@@ -706,21 +722,24 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
             },
             body: JSON.stringify(intent),
           });
-          const body = (await res.json().catch(() => ({}))) as {
+          const parsed = await parseSafeJsonResponse<{
             ok?: boolean;
             durable?: boolean;
             code?: string;
             error?: string;
             actualRevision?: number;
             task?: AnnotationTask;
-          };
-          if (!res.ok || !body.ok || !body.task) {
+          }>(res);
+          const body = parsed.ok ? parsed.data : {};
+          if (!parsed.ok || !res.ok || !body.ok || !body.task) {
             return {
               ok: false,
               durable: false,
               conflict: res.status === 409 || body.code === 'CONFLICT_REVISION_MISMATCH',
               actualRevision: body.actualRevision,
-              error: body.error ?? `Server returned HTTP ${res.status}. Draft preserved.`,
+              error: !parsed.ok
+                ? `${parsed.code}: ${parsed.error} Draft preserved.`
+                : body.error ?? `Server returned HTTP ${res.status}. Draft preserved.`,
             };
           }
           const updatedTask: AnnotationTask = {
@@ -924,13 +943,15 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
             body: JSON.stringify({ tasks: incoming }),
           });
           if (res.ok) {
-            const payload = (await res.json()) as {
+            const parsed = await parseSafeJsonResponse<{
               tasks?: AnnotationTask[];
               storageConfigured?: boolean;
-            };
-            if (Array.isArray(payload.tasks)) {
+            }>(res);
+            const serverTasks = parsed.ok ? parsed.data?.tasks : undefined;
+            if (parsed.ok && Array.isArray(serverTasks)) {
+              const payload = parsed.data;
               const localBySample = new Map(incoming.map((t) => [t.sampleId, t]));
-              finalImported = payload.tasks.map((st) => ({
+              finalImported = serverTasks.map((st) => ({
                 ...st,
                 imageDataUrl: localBySample.get(st.sampleId)?.imageDataUrl ?? st.imageDataUrl,
               }));
@@ -1032,13 +1053,19 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
             }),
           }
         );
-        const body = (await res.json().catch(() => ({}))) as {
+        const parsed = await parseSafeJsonResponse<{
           ok?: boolean;
           error?: string;
           task?: AnnotationTask;
-        };
-        if (!res.ok || !body.ok || !body.task) {
-          setNotice({ tone: 'warn', text: body.error ?? 'Could not approve task review.' });
+        }>(res);
+        const body = parsed.ok ? parsed.data : {};
+        if (!parsed.ok || !res.ok || !body.ok || !body.task) {
+          setNotice({
+            tone: 'warn',
+            text: !parsed.ok
+              ? `${parsed.code}: ${parsed.error}`
+              : body.error ?? 'Could not approve task review.',
+          });
           return;
         }
         const updated: AnnotationTask = {
@@ -1115,13 +1142,14 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           idempotencyKey: tag ? `freeze-${tag}` : undefined,
         }),
       });
-      const body = (await res.json().catch(() => ({}))) as {
+      const parsed = await parseSafeJsonResponse<{
         ok?: boolean;
         error?: string;
         release?: ReleaseView;
         audit?: { blockers?: ReleaseBlocker[] };
-      };
-      if (!res.ok || !body.ok) {
+      }>(res);
+      const body = parsed.ok ? parsed.data : {};
+      if (!parsed.ok || !res.ok || !body.ok) {
         const blockers =
           body.release?.status === 'blocked'
             ? [...body.release.blockers]
@@ -1129,9 +1157,10 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
         setFreezeBlockers(blockers);
         setNotice({
           tone: 'warn',
-          text:
-            body.error ??
-            `Release freeze blocked (${blockers.length} finding${blockers.length === 1 ? '' : 's'}). Click any blocker below to resolve it in Review.`,
+          text: !parsed.ok
+            ? `${parsed.code}: ${parsed.error}`
+            : body.error ??
+              `Release freeze blocked (${blockers.length} finding${blockers.length === 1 ? '' : 's'}). Click any blocker below to resolve it in Review.`,
         });
         return;
       }
@@ -1171,8 +1200,11 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           }
         );
         if (!res.ok) {
-          const err = (await res.json().catch(() => ({}))) as { error?: string };
-          setNotice({ tone: 'warn', text: err.error ?? `Download failed (HTTP ${res.status}).` });
+          const parsedErr = await parseSafeJsonResponse<{ error?: string }>(res);
+          const errText = parsedErr.ok
+            ? parsedErr.data?.error ?? `Download failed (HTTP ${res.status}).`
+            : `${parsedErr.code}: ${parsedErr.error}`;
+          setNotice({ tone: 'warn', text: errText });
           return;
         }
         const text = await res.text();
@@ -1297,24 +1329,33 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
   const [nutritionRiskSummary, setNutritionRiskSummary] = useState<NutritionRiskLabSummary | null>(
     null
   );
+  const [nutritionRiskSummaryIssue, setNutritionRiskSummaryIssue] = useState<{
+    code: string;
+    message: string;
+    retryable: boolean;
+  } | null>(null);
+
+  const loadWorkflowNutritionSummary = useCallback(async () => {
+    setNutritionRiskSummaryIssue(null);
+    const result = await safeFetchJson<{ summary?: NutritionRiskLabSummary }>(
+      '/api/ml/nutrition-risk/summary'
+    );
+    if (result.ok && result.data?.summary) {
+      setNutritionRiskSummary(result.data.summary);
+    } else if (!result.ok) {
+      setNutritionRiskSummary(null);
+      setNutritionRiskSummaryIssue({
+        code: result.code,
+        message: result.error,
+        retryable: result.retryable,
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'workflow') return;
-    let cancelled = false;
-    fetch('/api/ml/nutrition-risk/summary')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { summary?: NutritionRiskLabSummary } | null) => {
-        if (!cancelled && data?.summary) {
-          setNutritionRiskSummary(data.summary);
-        }
-      })
-      .catch(() => {
-        // Non-fatal: workflow displays awaiting reviewed outcomes honestly
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab]);
+    void loadWorkflowNutritionSummary();
+  }, [activeTab, loadWorkflowNutritionSummary]);
 
   const nutritionWorkflowModel = useMemo(() => {
     const nrRun = (overview?.mlRuns ?? []).find(
@@ -1547,6 +1588,33 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
           )}
         </button>
       </nav>
+
+      {/* Structured server unavailability banner for /api/tasks (HTML warming / 503 DB unconfigured) */}
+      {serverTasksIssue && (
+        <div
+          role="status"
+          data-testid="datasets-server-unavailable-banner"
+          className="px-4 py-3 rounded-lg border border-[#E6C7A8] bg-[#FAF4E4] text-[#5C3706] type-body flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>
+            <code className="type-data text-[12px] font-semibold mr-1.5">
+              {serverTasksIssue.code}
+            </code>
+            {serverTasksIssue.message}
+          </span>
+          {serverTasksIssue.retryable && (
+            <button
+              type="button"
+              data-testid="datasets-server-retry-btn"
+              onClick={() => void hydrateTasks()}
+              disabled={loadingTasks}
+              className="underline type-label text-[#5C3706] cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Inline status notice */}
       {notice && (
@@ -2277,9 +2345,9 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
 
       {/* ==================== TAB 2B: WORKFLOW (LENS & NUTRITION RESEARCH BRANCHES) ==================== */}
       {activeTab === 'workflow' && (
-        <div className="space-y-4">
-          <div className="wf-cartoon-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
+        <div className="w-full min-w-0 space-y-4">
+          <div className="w-full min-w-0 wf-cartoon-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex-1 basis-[260px] min-w-0 space-y-0.5">
               <p className="type-label text-[#425048]">
                 Research Pipeline Branch
               </p>
@@ -2290,7 +2358,7 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
             <div
               role="tablist"
               aria-label="Workflow branch selector"
-              className="inline-flex items-center gap-2.5"
+              className="inline-flex flex-wrap items-center gap-2.5 shrink-0"
             >
               <button
                 type="button"
@@ -2314,6 +2382,30 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               </button>
             </div>
           </div>
+
+          {workflowBranch === 'nutrition' && nutritionRiskSummaryIssue && (
+            <div
+              role="status"
+              data-testid="workflow-nutrition-summary-unavailable"
+              className="rounded-xl border border-[#E6C7A8] bg-[#FAF4E4] px-4 py-3 type-body text-[#5C3706] flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>
+                <code className="type-data text-[12px] font-semibold mr-1.5">
+                  {nutritionRiskSummaryIssue.code}
+                </code>
+                {nutritionRiskSummaryIssue.message}
+              </span>
+              {nutritionRiskSummaryIssue.retryable && (
+                <button
+                  type="button"
+                  onClick={() => void loadWorkflowNutritionSummary()}
+                  className="underline type-label text-[#5C3706] cursor-pointer whitespace-nowrap"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
 
           {workflowBranch === 'nutrition' ? (
             <NutritionWorkflowBranch
@@ -2340,6 +2432,9 @@ export const DatasetsWorkbench: React.FC<DatasetsWorkbenchProps> = ({
               />
             </Suspense>
           )}
+
+          {/* Fail-Closed PeteyPlant Measured Intake Export & n8n Orchestration Gate */}
+          <PeteyPlantMeasuredExportGatePanel />
         </div>
       )}
 

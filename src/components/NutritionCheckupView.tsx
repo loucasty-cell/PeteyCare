@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../store/AuthContext';
 import { useLab } from '../store/LabContext';
 import { usePlatform } from '../store/PlatformContext';
+import { parseSafeJsonResponse } from '../lib/safeJsonFetch';
 import { getBotanicalProfile } from '../engine/botanicalScience';
 import { SPECIES_REGISTRY } from '../engine/careEngine';
 import {
@@ -362,14 +363,19 @@ export const NutritionCheckupView: React.FC = () => {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
           }
         );
-        const body = (await res.json()) as {
+        const parsed = await parseSafeJsonResponse<{
           ok?: boolean;
           error?: string;
           checkups?: PersistedCheckupRow[];
           decisions?: PersistedDecisionRow[];
           interventions?: PersistedInterventionRow[];
           followups?: PersistedFollowupRow[];
-        };
+        }>(res);
+        if (!parsed.ok) {
+          setHistoryError(`${parsed.code}: ${parsed.error}`);
+          return;
+        }
+        const body = parsed.data;
         if (!res.ok || !body.ok) {
           setHistoryError(body.error ?? `Failed to load cases (HTTP ${res.status}).`);
           return;
@@ -470,7 +476,16 @@ export const NutritionCheckupView: React.FC = () => {
           notes: 'Registered from Care Trials → Nutrition checkup.',
         }),
       });
-      const body = (await res.json()) as { ok?: boolean; plant?: { id: string; speciesId: string }; error?: string };
+      const parsed = await parseSafeJsonResponse<{
+        ok?: boolean;
+        plant?: { id: string; speciesId: string };
+        error?: string;
+      }>(res);
+      if (!parsed.ok) {
+        setHistoryError(`${parsed.code}: ${parsed.error}`);
+        return;
+      }
+      const body = parsed.data;
       if (!res.ok || !body.ok || !body.plant) {
         setHistoryError(body.error ?? 'Could not register specimen.');
         return;
@@ -536,13 +551,21 @@ export const NutritionCheckupView: React.FC = () => {
           policyVersion: NUTRITION_POLICY_VERSION,
         }),
       });
-      const body = (await res.json()) as {
+      const parsed = await parseSafeJsonResponse<{
         ok?: boolean;
         error?: string;
         receiptId?: string;
         checkup?: PersistedCheckupRow;
         decision?: PersistedDecisionRow;
-      };
+      }>(res);
+      if (!parsed.ok) {
+        setSaveStatus({
+          kind: 'error',
+          text: `${parsed.code}: ${parsed.error} Checkup was NOT persisted.`,
+        });
+        return;
+      }
+      const body = parsed.data;
       if (!res.ok || !body.ok || !body.checkup || !body.decision) {
         setSaveStatus({
           kind: 'error',
@@ -600,7 +623,19 @@ export const NutritionCheckupView: React.FC = () => {
           otherChanges,
         }),
       });
-      const body = (await res.json()) as { ok?: boolean; error?: string; receiptId?: string };
+      const parsed = await parseSafeJsonResponse<{
+        ok?: boolean;
+        error?: string;
+        receiptId?: string;
+      }>(res);
+      if (!parsed.ok) {
+        setInterventionStatus({
+          kind: 'error',
+          text: `${parsed.code}: ${parsed.error}`,
+        });
+        return;
+      }
+      const body = parsed.data;
       if (!res.ok || !body.ok) {
         setInterventionStatus({
           kind: 'error',
@@ -655,7 +690,19 @@ export const NutritionCheckupView: React.FC = () => {
           notes: followupNotes,
         }),
       });
-      const body = (await res.json()) as { ok?: boolean; error?: string; receiptId?: string };
+      const parsed = await parseSafeJsonResponse<{
+        ok?: boolean;
+        error?: string;
+        receiptId?: string;
+      }>(res);
+      if (!parsed.ok) {
+        setFollowupStatus({
+          kind: 'error',
+          text: `${parsed.code}: ${parsed.error}`,
+        });
+        return;
+      }
+      const body = parsed.data;
       if (!res.ok || !body.ok) {
         setFollowupStatus({
           kind: 'error',
@@ -709,12 +756,17 @@ export const NutritionCheckupView: React.FC = () => {
         },
         body: JSON.stringify({ policyVersion: NUTRITION_POLICY_VERSION }),
       });
-      const body = (await res.json()) as {
+      const parsed = await parseSafeJsonResponse<{
         ok?: boolean;
         error?: string;
         changed?: boolean;
         replayedDecision?: PersistedDecisionRow;
-      };
+      }>(res);
+      if (!parsed.ok) {
+        setReplayNotice(`${parsed.code}: ${parsed.error}`);
+        return;
+      }
+      const body = parsed.data;
       if (!res.ok || !body.ok || !body.replayedDecision) {
         setReplayNotice(body.error ?? `Replay failed (HTTP ${res.status}).`);
         return;

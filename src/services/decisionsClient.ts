@@ -5,14 +5,21 @@ import type {
   DatasetTriageRequestPayload,
   DecisionApiErrorResponse,
 } from '../types/decisions';
+import { parseSafeJsonResponse } from '../lib/safeJsonFetch';
 
 export class DecisionsClientError extends Error {
-  readonly code: DecisionApiErrorResponse['code'] | 'NETWORK_ERROR';
+  readonly code:
+    | DecisionApiErrorResponse['code']
+    | 'NETWORK_ERROR'
+    | 'SERVER_WARMING_OR_HTML_RESPONSE';
   readonly status: number;
 
   constructor(
     message: string,
-    code: DecisionApiErrorResponse['code'] | 'NETWORK_ERROR',
+    code:
+      | DecisionApiErrorResponse['code']
+      | 'NETWORK_ERROR'
+      | 'SERVER_WARMING_OR_HTML_RESPONSE',
     status: number
   ) {
     super(message);
@@ -46,12 +53,15 @@ async function postDecisionJson<TReq, TRes>(
     );
   }
 
-  let data: unknown = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
+  const parsedRes = await parseSafeJsonResponse(response);
+  if (!parsedRes.ok && parsedRes.kind === 'html_interstitial') {
+    throw new DecisionsClientError(
+      parsedRes.error,
+      'SERVER_WARMING_OR_HTML_RESPONSE',
+      response.status
+    );
   }
+  const data: unknown = parsedRes.ok ? parsedRes.data : null;
 
   if (!response.ok) {
     const errPayload = data as Partial<DecisionApiErrorResponse> | null;

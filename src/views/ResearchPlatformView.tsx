@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../store/AuthContext';
 import { useLab } from '../store/LabContext';
 import { usePlatform } from '../store/PlatformContext';
+import { parseSafeJsonResponse, safeFetchJson } from '../lib/safeJsonFetch';
 import { getSpeciesById, SPECIES_REGISTRY } from '../engine/careEngine';
 import { CARBON_MATERIAL_OPTIONS, SCIENTIFIC_EVIDENCE_REGISTRY } from '../engine/botanicalScience';
 import { CarbonMaterialType } from '../types/annotation';
@@ -199,6 +200,7 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
   const {
     overview,
     overviewStatus,
+    errorCode: platformErrorCode,
     partialWarning,
     retryable,
     labTasks,
@@ -270,6 +272,11 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
   // Nutrition Risk Research workbench state (strictly separate from Lens vision)
   const [nutritionSummary, setNutritionSummary] = useState<NutritionRiskLabSummary | null>(null);
   const [nutritionSummaryLoading, setNutritionSummaryLoading] = useState(false);
+  const [nutritionSummaryError, setNutritionSummaryError] = useState<{
+    code: string;
+    message: string;
+    retryable: boolean;
+  } | null>(null);
   const [nrRunName, setNrRunName] = useState('');
   const [nrBackbone, setNrBackbone] = useState('TabularMLP_32_16');
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
@@ -285,14 +292,21 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
 
   const loadNutritionSummary = useCallback(async () => {
     setNutritionSummaryLoading(true);
+    setNutritionSummaryError(null);
     try {
-      const res = await fetch('/api/ml/nutrition-risk/summary');
-      if (res.ok) {
-        const data = (await res.json()) as { summary?: NutritionRiskLabSummary };
-        if (data.summary) setNutritionSummary(data.summary);
+      const result = await safeFetchJson<{ summary?: NutritionRiskLabSummary }>(
+        '/api/ml/nutrition-risk/summary'
+      );
+      if (result.ok && result.data?.summary) {
+        setNutritionSummary(result.data.summary);
+      } else if (!result.ok) {
+        setNutritionSummary(null);
+        setNutritionSummaryError({
+          code: result.code,
+          message: result.error,
+          retryable: result.retryable,
+        });
       }
-    } catch {
-      // Non-fatal: summary stays null and UI reports awaiting/unavailable honestly
     } finally {
       setNutritionSummaryLoading(false);
     }
@@ -653,9 +667,15 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
       },
       body: JSON.stringify(body),
     });
-    const data = await res.json();
+    const parsed = await parseSafeJsonResponse<Record<string, any>>(res);
+    if (!parsed.ok) {
+      throw new Error(parsed.error);
+    }
+    const data = parsed.data;
     if (!res.ok) {
-      throw new Error(data.error || `Request failed (${res.status})`);
+      throw new Error(
+        typeof data?.error === 'string' ? data.error : `Request failed (${res.status})`
+      );
     }
     return data;
   };
@@ -1084,9 +1104,11 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
           className="px-4 py-3.5 rounded-[10px] bg-[#FBE4DF] border border-[#E4B4AB] type-body text-[#8F241E] flex flex-wrap items-center justify-between gap-3"
         >
           <span>
-            {overviewStatus === 'database_unavailable' && !localErrorMsg
-              ? `Database unavailable (HTTP 503): ${errorMsg}`
-              : errorMsg}
+            {platformErrorCode === 'SERVER_WARMING_OR_HTML_RESPONSE' && !localErrorMsg
+              ? `Server warming up (${platformErrorCode}): ${errorMsg}`
+              : overviewStatus === 'database_unavailable' && !localErrorMsg
+                ? `Database unavailable (${platformErrorCode ?? 'HTTP 503'}): ${errorMsg}`
+                : errorMsg}
           </span>
           <div className="flex items-center gap-3 shrink-0">
             {(retryable || isOverviewUnavailable) && !localErrorMsg && (
@@ -2266,36 +2288,66 @@ export const ResearchPlatformView: React.FC<ResearchPlatformViewProps> = ({ sect
               <span
                 data-testid="nutrition-risk-readiness"
                 className={`shrink-0 rounded-xl border-2 px-3 py-1.5 type-meta font-semibold ${
-                  nutritionSummary?.readinessStatus === 'ready_for_worker'
-                    ? 'border-[#2D6A4F] bg-[#EAF3EE] text-[#173A2B]'
-                    : 'border-[#D9BE82] bg-[#FAF4E4] text-[#613C08]'
+                  nutritionSummaryError
+                    ? 'border-[#C97B73] bg-[#FBE4DF] text-[#7D1D18]'
+                    : nutritionSummary?.readinessStatus === 'ready_for_worker'
+                      ? 'border-[#2D6A4F] bg-[#EAF3EE] text-[#173A2B]'
+                      : 'border-[#D9BE82] bg-[#FAF4E4] text-[#613C08]'
                 }`}
               >
                 {nutritionSummaryLoading && !nutritionSummary
                   ? 'Checking reviewed outcomes…'
-                  : nutritionSummary?.readinessLabel ?? 'Awaiting reviewed outcomes'}
+                  : nutritionSummaryError
+                    ? `Unavailable (${nutritionSummaryError.code})`
+                    : nutritionSummary?.readinessLabel ?? 'Awaiting reviewed outcomes'}
               </span>
             </div>
+
+            {nutritionSummaryError && (
+              <div
+                role="alert"
+                data-testid="nutrition-summary-error-banner"
+                className="rounded-xl border border-[#E4B4AB] bg-[#FBE4DF] px-4 py-3 type-body text-[#7D1D18] flex flex-wrap items-center justify-between gap-3"
+              >
+                <span>
+                  <code className="type-data text-[12px] font-semibold mr-1.5">
+                    {nutritionSummaryError.code}
+                  </code>
+                  {nutritionSummaryError.message}
+                </span>
+                {nutritionSummaryError.retryable && (
+                  <button
+                    type="button"
+                    data-testid="nutrition-summary-retry-btn"
+                    onClick={() => void loadNutritionSummary()}
+                    disabled={nutritionSummaryLoading}
+                    className="underline type-label text-[#7D1D18] cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="wf-cartoon-card rounded-xl p-3.5">
                 <p className="type-meta font-semibold text-[#425048]">Eligible outcomes</p>
                 <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
-                  {nutritionSummary?.eligibleReviewedOutcomes ?? 0}
+                  {nutritionSummary ? nutritionSummary.eligibleReviewedOutcomes : '—'}
                 </p>
                 <p className="type-meta mt-0.5">14–42d after fed</p>
               </div>
               <div className="wf-cartoon-card rounded-xl p-3.5">
                 <p className="type-meta font-semibold text-[#425048]">Specimen groups</p>
                 <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
-                  {nutritionSummary?.distinctSpecimenGroups ?? 0}
+                  {nutritionSummary ? nutritionSummary.distinctSpecimenGroups : '—'}
                 </p>
                 <p className="type-meta mt-0.5">Zero-overlap splits</p>
               </div>
               <div className="wf-cartoon-card rounded-xl p-3.5">
                 <p className="type-meta font-semibold text-[#425048]">Unknown / unobserved</p>
                 <p className="mt-1 type-kpi text-[22px] text-[#141E18]">
-                  {nutritionSummary?.unknownOrUnobservedOutcomes ?? 0}
+                  {nutritionSummary ? nutritionSummary.unknownOrUnobservedOutcomes : '—'}
                 </p>
                 <p className="type-meta mt-0.5">Never filled as no harm</p>
               </div>

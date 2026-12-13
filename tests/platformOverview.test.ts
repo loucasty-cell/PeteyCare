@@ -452,17 +452,29 @@ test('Client validator rejects malformed HTTP 200 payloads and handles partial H
     assert.equal(res.ok, false, `Expected malformed rejection for ${JSON.stringify(bad)}`);
   }
 
-  // 2. Non-JSON HTML HTTP 200 response
+  // 2a. Cloud Run / proxy HTML interstitial on HTTP 200 -> SERVER_WARMING_OR_HTML_RESPONSE (no SyntaxError)
   const htmlOutcome = await fetchPlatformOverviewState(async () => {
-    return new Response('<html><body>502 Bad Gateway</body></html>', {
+    return new Response('<!doctype html><html><body>Starting Server...</body></html>', {
       status: 200,
-      headers: { 'Content-Type': 'text/html' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
   });
-  assert.equal(htmlOutcome.status, 'malformed');
+  assert.equal(htmlOutcome.status, 'database_unavailable');
   assert.equal(htmlOutcome.overview, null);
-  assert.equal(htmlOutcome.errorCode, 'MALFORMED_RESPONSE');
+  assert.equal(htmlOutcome.errorCode, 'SERVER_WARMING_OR_HTML_RESPONSE');
   assert.equal(htmlOutcome.retryable, true);
+
+  // 2b. Non-HTML invalid JSON on HTTP 200 -> MALFORMED_RESPONSE
+  const invalidJsonOutcome = await fetchPlatformOverviewState(async () => {
+    return new Response('not valid json payload', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  assert.equal(invalidJsonOutcome.status, 'malformed');
+  assert.equal(invalidJsonOutcome.overview, null);
+  assert.equal(invalidJsonOutcome.errorCode, 'MALFORMED_RESPONSE');
+  assert.equal(invalidJsonOutcome.retryable, true);
 
   // 3. Partial HTTP 200 (some sections omitted + one malformed item inside mlRuns)
   const partialOutcome = await fetchPlatformOverviewState(async () => {

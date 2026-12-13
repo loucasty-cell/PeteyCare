@@ -27,6 +27,12 @@ import type {
   PlatformTaxon,
   PlatformTelemetryRecord,
 } from '../lib/platformOverview.ts';
+import {
+  buildPeteyPlantExportReadinessSummary,
+  buildPeteyPlantMeasuredExport,
+  type PeteyPlantExportReadinessPayload,
+  type PeteyPlantMeasuredCandidateRow,
+} from '../lib/peteyPlantMeasuredExport.ts';
 import type { AnnotationTask } from '../types/annotation.ts';
 import {
   applyReviewIntent,
@@ -1486,3 +1492,73 @@ export async function updateSourceRightsStatus(sourceId: string, rightsStatus: s
     throw new Error('Could not update research source rights status.', { cause: error });
   }
 }
+
+/**
+ * Computes fail-closed PeteyPlant measured export readiness from persisted SQL
+ * telemetry without ever fabricating approval references, calibration ledger
+ * matches, partitions, or exposing private household/plant/sensor identifiers.
+ */
+export async function getPeteyPlantMeasuredExportReadiness(): Promise<PeteyPlantExportReadinessPayload> {
+  try {
+    const [telemetryRows, plantRows] = await Promise.all([
+      db
+        .select({
+          id: telemetryMeasurements.id,
+          plantInstanceId: telemetryMeasurements.plantInstanceId,
+          deviceModel: telemetryMeasurements.deviceModel,
+          calibrationStatus: telemetryMeasurements.calibrationStatus,
+          calibratedVwcPct: telemetryMeasurements.calibratedVwcPct,
+          waterAppliedMl: telemetryMeasurements.waterAppliedMl,
+          tempC: telemetryMeasurements.tempC,
+          humidityPct: telemetryMeasurements.humidityPct,
+          measurementOrigin: telemetryMeasurements.measurementOrigin,
+          observedAt: telemetryMeasurements.observedAt,
+        })
+        .from(telemetryMeasurements)
+        .orderBy(desc(telemetryMeasurements.observedAt))
+        .limit(2000),
+      db
+        .select({
+          id: plantInstances.id,
+          domain: plantInstances.domain,
+        })
+        .from(plantInstances),
+    ]);
+
+    const domainByPlantId = new Map(plantRows.map((p) => [p.id, p.domain]));
+
+    // Current SQL telemetry schema has no verified training-approval ledger or
+    // household partition assignment yet — map honestly with explicit nulls so
+    // the deterministic gate fails closed rather than inventing approvals.
+    const candidates: PeteyPlantMeasuredCandidateRow[] = telemetryRows.map((row) => ({
+      observation_id: `tel-${row.id}`,
+      household_id: null,
+      plant_id: row.plantInstanceId,
+      sensor_id: row.deviceModel,
+      recorded_at: row.observedAt.toISOString(),
+      partition: null,
+      evidence: row.measurementOrigin,
+      environment: domainByPlantId.get(row.plantInstanceId) ?? 'unknown',
+      approved_for_training: 'no',
+      approval_reference: null,
+      calibration_reference: null,
+      calibration_status: row.calibrationStatus,
+      watering_since_previous:
+        row.waterAppliedMl === null ? 'unknown' : row.waterAppliedMl > 0 ? 'yes' : 'no',
+      soil_vwc_pct: row.calibratedVwcPct,
+      temperature_c: row.tempC,
+      relative_humidity_pct: row.humidityPct,
+    }));
+
+    const bundle = buildPeteyPlantMeasuredExport(candidates, []);
+    return buildPeteyPlantExportReadinessSummary(bundle, true);
+  } catch (error) {
+    const classified = classifySqlError(error);
+    logDatabaseRouteError('repository.getPeteyPlantMeasuredExportReadiness', {
+      category: classified.category,
+      code: classified.code,
+    });
+    throw new Error('Could not evaluate PeteyPlant measured export readiness.', { cause: error });
+  }
+}
+

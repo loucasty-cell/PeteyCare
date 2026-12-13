@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLab } from '../store/LabContext';
 import { usePlatform } from '../store/PlatformContext';
+import { parseSafeJsonResponse } from '../lib/safeJsonFetch';
 import { compareRuleVersions, getSpeciesById } from '../engine/careEngine';
 import {
   CleaningDisposition,
@@ -194,11 +195,11 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({
   }, [tasks, dbLoaded, setLabTasksCached]);
 
   const handleReloadFromMcpServer = useCallback(() => {
-    fetch('/api/lab/state')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data.tasks)) {
-          setTasks(data.tasks as AnnotationTask[]);
+    fetch('/api/lab/state', { cache: 'no-store' })
+      .then((r) => (r.ok ? parseSafeJsonResponse<{ tasks?: AnnotationTask[] }>(r) : null))
+      .then((parsed) => {
+        if (parsed?.ok && parsed.data && Array.isArray(parsed.data.tasks)) {
+          setTasks(parsed.data.tasks);
           setDbStatusText('Refreshed');
         }
       })

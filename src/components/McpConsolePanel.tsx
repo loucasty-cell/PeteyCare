@@ -5,6 +5,7 @@ import {
   MCP_RESOURCES,
   MCP_TOOLS,
 } from '../mcp/mcpServerCore';
+import { parseSafeJsonResponse } from '../lib/safeJsonFetch';
 
 interface McpHealthState {
   ok: boolean;
@@ -133,10 +134,11 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
   const fetchHealth = async () => {
     setHealthError(null);
     try {
-      const res = await fetch('/api/mcp/health');
+      const res = await fetch('/api/mcp/health', { cache: 'no-store' });
+      const parsed = await parseSafeJsonResponse<McpHealthState>(res);
+      if (!parsed.ok) throw new Error(`${parsed.code}: ${parsed.error}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as McpHealthState;
-      setHealth(data);
+      setHealth(parsed.data);
     } catch (err) {
       setHealthError(
         err instanceof Error ? err.message : 'Unable to reach /api/mcp/health'
@@ -171,7 +173,8 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.ok ? parsed.data : { ok: false, code: parsed.code, error: parsed.error };
       setRpcOutput(JSON.stringify(data, null, 2));
       fetchHealth();
       if (
@@ -210,7 +213,8 @@ export const McpConsolePanel: React.FC<McpConsolePanelProps> = ({
           params: { uri },
         }),
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.ok ? parsed.data : { ok: false, code: parsed.code, error: parsed.error };
       setRpcOutput(JSON.stringify(data, null, 2));
     } catch (err) {
       setRpcOutput(String(err));

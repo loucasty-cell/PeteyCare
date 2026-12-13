@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnnotationTask } from '../types/annotation';
 import { useAuth } from './AuthContext';
+import { parseSafeJsonResponse } from '../lib/safeJsonFetch';
 import {
   fetchPlatformOverviewState,
   type OverviewCollectionKey,
@@ -119,8 +120,10 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIsEmptyAuthorized(outcome.isEmptyAuthorized);
 
       if (labRes && labRes.ok) {
-        const labData = (await labRes.json().catch(() => ({}))) as { tasks?: AnnotationTask[] };
-        setLabTasks(Array.isArray(labData.tasks) ? labData.tasks : []);
+        const parsedLab = await parseSafeJsonResponse<{ tasks?: AnnotationTask[] }>(labRes);
+        if (parsedLab.ok && parsedLab.data && typeof parsedLab.data === 'object') {
+          setLabTasks(Array.isArray(parsedLab.data.tasks) ? parsedLab.data.tasks : []);
+        }
       }
 
       hasLoadedRef.current = true;

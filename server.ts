@@ -35,6 +35,7 @@ import {
   freezeVerifiedRelease,
   getAuthorizedPlatformOverviewData,
   getFrozenReleaseById,
+  getPeteyPlantMeasuredExportReadiness,
   getPublicPlatformOverviewCounts,
   listFrozenReleases,
   listPersistedTasks,
@@ -59,6 +60,12 @@ import {
   buildPublicOverviewAggregateResponse,
   type PlatformOverviewCounts,
 } from './src/lib/platformOverview.ts';
+import {
+  buildPeteyPlantExportReadinessSummary,
+  buildPeteyPlantMeasuredExport,
+  buildPeteyPlantN8nContract,
+  type PeteyPlantExportReadinessPayload,
+} from './src/lib/peteyPlantMeasuredExport.ts';
 import {
   getNutritionRiskLabSummary,
   recordTrustedWorkerRunReport,
@@ -142,6 +149,7 @@ export interface CreateAppOptions {
   sqlEnvOverride?: NodeJS.ProcessEnv;
   platformOverviewProvider?: PlatformOverviewDataProvider;
   assertSpecimenAccessOverride?: typeof assertSpecimenAccess;
+  peteyPlantExportReadinessProvider?: () => Promise<PeteyPlantExportReadinessPayload>;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -185,6 +193,8 @@ export function createApp(options: CreateAppOptions = {}) {
     getAuthorizedOverview: getAuthorizedPlatformOverviewData,
   };
   const checkSpecimenAccess = options.assertSpecimenAccessOverride ?? assertSpecimenAccess;
+  const peteyPlantReadinessProvider =
+    options.peteyPlantExportReadinessProvider ?? getPeteyPlantMeasuredExportReadiness;
 
   const sendMissingSqlConfig = (res: Response, route: string): void => {
     const missingEnv = getMissingSqlEnvVars(sqlEnv);
@@ -294,13 +304,10 @@ export function createApp(options: CreateAppOptions = {}) {
 
   // --- Authoritative Task Queue, Import, Review Intent & Adjudication API ---
   app.get('/api/tasks', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      if (!hasSqlEnvConfig()) {
-        res.status(503).json({
-          ok: false,
-          durable: false,
-          error: 'PostgreSQL persistence is not configured on this server.',
-        });
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/tasks');
         return;
       }
       const bucket = String(req.query.bucket ?? 'all') as DatasetBucket;
@@ -330,8 +337,12 @@ export function createApp(options: CreateAppOptions = {}) {
         ...page,
       });
     } catch (err) {
-      console.error('Paginated tasks error:', err);
-      res.status(500).json({ ok: false, error: 'Could not query persisted annotation tasks.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/tasks',
+        err,
+        'Could not query persisted annotation tasks.'
+      );
     }
   });
 
@@ -1067,13 +1078,10 @@ export function createApp(options: CreateAppOptions = {}) {
   };
 
   app.get('/api/ml/nutrition-risk/summary', async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      if (!hasSqlEnvConfig()) {
-        res.status(503).json({
-          ok: false,
-          durable: false,
-          error: 'PostgreSQL persistence is not configured on this server.',
-        });
+      if (!isSqlConfigured()) {
+        sendMissingSqlConfig(res, '/api/ml/nutrition-risk/summary');
         return;
       }
       const workerReportTokenConfigured =
@@ -1086,8 +1094,66 @@ export function createApp(options: CreateAppOptions = {}) {
       });
       res.json({ ok: true, durable: true, summary });
     } catch (err) {
-      console.error('Nutrition risk summary error:', err);
-      res.status(500).json({ ok: false, error: 'Could not compute Nutrition Risk Research summary.' });
+      handleDatabaseRouteError(
+        res,
+        '/api/ml/nutrition-risk/summary',
+        err,
+        'Could not compute Nutrition Risk Research summary.'
+      );
+    }
+  });
+
+  // --- PeteyPlant & n8n Measured Intake Export + Orchestration Contract (Read-Only, Fail-Closed) ---
+  app.get('/api/peteyplant/n8n-contract', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(buildPeteyPlantN8nContract());
+  });
+
+  app.get('/api/peteyplant/export-readiness', async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (!isSqlConfigured()) {
+        const missingEnv = getMissingSqlEnvVars(sqlEnv);
+        logDatabaseRouteError('/api/peteyplant/export-readiness', {
+          category: 'missing_sql_config',
+          code: 'DATABASE_NOT_CONFIGURED',
+          missingEnv,
+        });
+        const emptyBundle = buildPeteyPlantMeasuredExport([], []);
+        const emptyReadiness = buildPeteyPlantExportReadinessSummary(emptyBundle, false);
+        res.status(503).json({
+          ...buildDatabaseUnavailableErrorPayload('DATABASE_NOT_CONFIGURED'),
+          readiness_status: emptyReadiness.readiness_status,
+          release_status: emptyReadiness.release_status,
+          ready_for_training: false,
+          csv_column_count: emptyReadiness.csv_column_count,
+          csv_columns: emptyReadiness.csv_columns,
+          eligible_row_count: 0,
+          rejected_row_count: 0,
+          total_independent_households: 0,
+          min_households_per_partition: emptyReadiness.min_households_per_partition,
+          min_total_households: emptyReadiness.min_total_households,
+          total_household_shortfall: emptyReadiness.total_household_shortfall,
+          partitions: emptyReadiness.partitions,
+          snapshot: emptyReadiness.snapshot,
+          blockers: [
+            'PostgreSQL persistence is not configured on this server (DATABASE_NOT_CONFIGURED).',
+            ...emptyReadiness.blockers,
+          ],
+          evidence_separation_note: emptyReadiness.evidence_separation_note,
+        });
+        return;
+      }
+
+      const readiness = await peteyPlantReadinessProvider();
+      res.json(readiness);
+    } catch (err) {
+      handleDatabaseRouteError(
+        res,
+        '/api/peteyplant/export-readiness',
+        err,
+        'Could not evaluate PeteyPlant measured export readiness.'
+      );
     }
   });
 

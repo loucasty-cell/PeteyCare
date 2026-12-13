@@ -5,9 +5,12 @@
  * React PlatformContext, and automated regression tests.
  */
 
+import { parseSafeJsonResponse } from './safeJsonFetch.ts';
+
 export type PlatformOverviewAccessScope = 'public_aggregate' | 'authorized';
 
 export type PlatformOverviewErrorCode =
+  | 'SERVER_WARMING_OR_HTML_RESPONSE'
   | 'DATABASE_NOT_CONFIGURED'
   | 'DATABASE_UNAVAILABLE'
   | 'UNAUTHORIZED'
@@ -590,13 +593,23 @@ export async function fetchPlatformOverviewState(
     };
   }
 
-  let body: unknown = null;
-  let parseFailed = false;
-  try {
-    body = await res.json();
-  } catch {
-    parseFailed = true;
+  const parsed = await parseSafeJsonResponse(res);
+
+  if (!parsed.ok && parsed.kind === 'html_interstitial') {
+    return {
+      status: 'database_unavailable',
+      overview: null,
+      error: parsed.error,
+      errorCode: 'SERVER_WARMING_OR_HTML_RESPONSE',
+      retryable: true,
+      partialWarning: null,
+      missingSections: [],
+      isEmptyAuthorized: false,
+    };
   }
+
+  const body: unknown = parsed.ok ? parsed.data : null;
+  const parseFailed = !parsed.ok;
 
   if (res.status === 503) {
     const obj = isPlainRecord(body) ? body : {};
